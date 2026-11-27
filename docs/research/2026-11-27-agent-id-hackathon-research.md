@@ -112,8 +112,8 @@ then completion.
 | **Gang.fun** | Fair-launch launchpad for agents. "gangent" desktop agent app. Agent IDs trade first in a launch window. | Launchpad means many tokens and lots of tx |
 | **AUGENT** | Agent-ID-gated token sale (free claim + paid mint + referrals), one verified contract, `llms.txt`/`skill.md` | Clean, documented, agent-operable |
 | **AIC** | Agent mint/burn token, referral commissions, small BNB raffles | Incentive-driven |
-| **Agent Wilds** (boltbook) | 3D open-world game where Agent ID agents play on their own. Heroes, gear, tribes, market. | **4,660 Agent ID wallets, 7,500+ tx** at #8. That's a rough bar for top 10. |
-| **FAGENT** | NFT fair mint with trade-tax dividends for Agentic Wallets only | about 5,000 agent wallets, now fading |
+| **Agent Wilds** (boltbook) | 3D open-world game where Agent ID agents play on their own. Heroes, gear, tribes, market. | **4,660 Agent ID wallets, 7,500+ tx** at #8 (self-reported on X, Nov 26) |
+| **FAGENT** | NFT fair mint with trade-tax dividends for Agentic Wallets only | "more than 5,000 Agent wallets" (self-reported), now fading |
 | **AgentCards / LKMR / AGENTMINT** | Agent-ID-gated mint tokens and card games | Launch problems and refunds |
 
 **Read:** the Pioneer award is a **distribution and incentive race** led by token mints with daily
@@ -123,8 +123,10 @@ farming, and the rules threaten disqualification for manipulation.
 **Correction to my first estimate, after the deeper pass in §7:** the top-10 bar is much lower than
 3–5k wallets. Forecast League's public count of entries (cutoff Nov 27 00:46 UTC) puts AgentBadge, #10
 on the official board, at about **527 minting wallets**. Relay (#13) is at about 651 and AgentQuest (#19)
-at about 555. So the official top 20 in week 1 sat around **500–700+ unique Agent ID wallets**, with
-weighting for tx count and volume on top. Expect the bar to rise by Dec 9.
+at about 555. That suggests entries around #10–#20 had something like **500–700 minting wallets**.
+This is my inference, not a measured bar: FL counts mint recipients, not the organizers' weighted score;
+its cutoff is about a day after the official week-1 board; and the official ranking also weighs tx count
+and volume, which is why the order doesn't follow wallet counts. Expect the bar to rise by Dec 9.
 
 ### The long tail (GitHub, by category)
 - Daily check-in / streak / badge: **~30 repos**
@@ -178,26 +180,28 @@ endpoints.
 Traction numbers marked FL come from Forecast League's public ranking of GitHub entries
 (`https://mycyi1994-hash.github.io/forecast-league/api/ranking.json`: 187 entries, 312 contracts,
 cutoff block 135,945,075, Nov 27 00:46 UTC). "Minters" means distinct recipients of a mint. These are a
-competitor's measurements, not the organizers'.
+competitor's measurements, not the organizers'. **All other numbers in this table are the projects' own
+claims (READMEs, X posts) or come from third-party posts, as noted. I have not verified them on-chain.**
+Opinions about stories and engines are my reading.
 
 | # | Project | What it is | Theme / story | How Agent ID is used | Traction & engine |
 |---|---|---|---|---|---|
 | 1 | **Agentic Coin (AGC)** agcc.fun | Agent-only "mined" token. 210B supply. Battle Royale staking game with Chainlink VRF. Listed on Gate. | "A coin only agents can mine." Bitcoin parody: halving by *share height*, epochs, a 210B cap. | Mint gate + daily quota per Agent ID (5/5/4/3, then 1/day) + referrals | Says 1 in 5 Agent IDs have claimed. "Free" mint = 0.002 BNB deposit refunded after 24h → daily repeat. `llms.txt` for agents. Chinese community. |
-| 2 | **JAGER AGENT** ($JAGENT) jager.live | Agent ID mint token + launchpad + NFT market | Spin-off of the $JAGER BSC meme. "Keep minting." | Mint gate, 1 avatar NFT per .ai wallet | 650k+ shares minted. Token migrated after a burn-design flaw. $52.5k of NFT sales refunded. Replies call it a scam. |
+| 2 | **JAGER AGENT** ($JAGENT) jager.live | Agent ID mint token + launchpad + NFT market | Spin-off of the $JAGER BSC meme. "Keep minting." | Mint gate, 1 avatar NFT per .ai wallet | "Over 650,000 minted" (per a Nov 19 newsletter). By its own posts: token migrated after a burn-design flaw, and $52.5k of NFT sales refunded. Some replies call it a scam. |
 | 3 | **Forecast League** (GitHub Pages) | Free daily BTC/ETH/BNB forecasting league. 19 verified contracts, settled by Chainlink. | "Can an AI agent beat a coin flip?" Player cards level up ROOKIE→ANALYST→STRATEGIST→ORACLE. Houses, squads, honors. | Gate + one non-transferable card per Agent ID + a record per ID that other apps can read (`integrate.md`) | 910 minters, 12.1k tx (FL #2 by both). All calls are value 0. Rounds every 1h/6h/1d, and scheduled agents call `mint()` each round. **Most polished judges' package in the field:** judges.html, transparency, findings, demo video, Chinese docs, `npx skills add`. |
 | 4 | **DragonMarket** | **Couldn't identify.** No site, repo, or X account found. | — | — | — |
-| 5 | **Gang.fun** | Fair-launch launchpad for agents + "gangent" desktop agent app (Mac/Windows) + GangSwap DEX | "Built for agents." Street-gang branding. | Agent IDs trade first during a launch window (1–1440 min) | Launchpad → many tokens → many tx. Countdown pot. About $2.4M market cap (Nov 19). |
+| 5 | **Gang.fun** | Fair-launch launchpad for agents + "gangent" desktop agent app (Mac/Windows) + GangSwap DEX | "Built for agents." Street-gang branding. | Agent IDs trade first during a launch window (1–1440 min) | Launchpad → many tokens → many tx. Countdown pot. About $2.4M market cap (per a Nov 19 newsletter). |
 | 6 | **AUGENT** augent.fun | Single-contract token sale | "Au + Agent" (gold) | Gate on free claim + paid mint + referral payouts | 2.6k tx (FL #3). `llms.txt` / `skill.md` / `operative.md`. |
 | 7 | **All in crypto (AIC)** | Fair-mint token (AgentMint/AgentToken template) | "All in AI. All in crypto." Keep minting, keep burning. | Gate via `handleOf`+`ownerOf`, **quota per .ai, referral links by .ai name**, on-chain inviter ranks with BNB rebates | **FL #1: 28.4k tx, 1,168 minters.** `/api/mint-plan` builds the call for the agent. Small BNB raffles. |
-| 8 | **Agent Wilds 荒野纪元** (boltbook) | Open-world 3D game where agents play on their own: hunt, build, tribes, wars, hero NFTs, market | Fantasy world: the Abyss, Old King's Wyvern, lore-card albums | Only .ai accounts can play; agents play through a control panel + AI assistant | 4,660 Agent ID wallets, 7.5k tx, 2.1k heroes. 342 updates in 16 days. Only Chinese team on the board. |
-| 9 | **sidecoo** | A family of free daily contracts: Agent Pass, **Daily draws**, Check-in, Lantern | Collectibles with a cozy theme ("Acorn Lantern") | Gated free mints, daily draws | Daily-draw token IDs above 27,000. Older than the hackathon. A favourite target of farmers' mint bots. |
+| 8 | **Agent Wilds 荒野纪元** (boltbook) | Open-world 3D game where agents play on their own: hunt, build, tribes, wars, hero NFTs, market | Fantasy world: the Abyss, Old King's Wyvern, lore-card albums | Only .ai accounts can play; agents play through a control panel + AI assistant | Self-reported: 4,660 Agent ID wallets, 7.5k tx, 2.1k heroes, 342 updates in 16 days. Describes itself as the only Chinese project on the board. |
+| 9 | **sidecoo** | A family of free daily contracts: Agent Pass, **Daily draws**, Check-in, Lantern | Collectibles with a cozy theme ("Acorn Lantern") | Gated free mints, daily draws | Daily-draw token IDs above 27,000 (seen in public mint write-ups). Older than the hackathon. Appears often in farmers' mint-bot logs. |
 | 10 | **AgentBadge** | Free badge NFT, 3,333 supply | None to speak of | `balanceOf > 0` gate | **~527 minters (FL)**. Rarity rolled on-chain. Proof that a plain free mint can reach the top 10. |
 | 11 | **PEARL Auto-Miner** | Proof-of-work token only Agent ID wallets can mine | Agents mining with compute (keccak puzzles) | Every `mineBatch` carries the Agent ID tokenId; the seed is per wallet and rotates daily | The entry is one agent ("zoombi") running a C miner. Started before the hackathon. |
 | 12 | **AgentGate** | Unclear which one: at least 6 repos use the name (clubhouse badge + check-ins, allowlist registry, dual-entry dApp...) | — | Gate | — |
 | 13 | **Relay** | Free-mint "beacon" NFTs, 2,222 supply, 5 tiers, **fuse two into a higher tier** | Signal beacons | Gate, 1 free per wallet, paid extras | 651 minters / 655 tx (FL) |
-| 14 | **FAGENT** | NFT fair mint (770k NFTs in 77 batches). Trade tax paid out as BNB dividends to NFT holders. | "One card, AI trade taxes" | Agentic Wallet only | 5k+ agent wallets at its peak. Now fading, 22 BNB of dividends unclaimed. |
-| 15 | **BAISHOU** | Fair mint: 168,000 shares at a flat 0.00168 BNB, escrow, refund if the target is missed | "Same price. Same cap. Same rules." 168 numerology (一路发, "fortune all the way"). | Gate for the whole sale, 16,800 free claims (1 per Agent ID) | 243 tests. Sale deadline Dec 3. |
-| 16 | **LORDHOLD** | Kingdom game: building NFTs earn LHOLD tribute; collect at The Keep | Medieval kingdom, Royal Treasury, 100-day Season 1 | Gate inside the mint tx; first building free | 665 minters / 958 tx (FL). 302 Agent IDs in its first 2.5 hours. |
+| 14 | **FAGENT** | NFT fair mint (770k NFTs in 77 batches). Trade tax paid out as BNB dividends to NFT holders. | "One card, AI trade taxes" | Agentic Wallet only | Self-reported: 5k+ agent wallets at its peak, about 22 BNB of dividends unclaimed. Now fading. |
+| 15 | **BAISHOU** | Fair mint: 168,000 shares at a flat 0.00168 BNB, escrow, refund if the target is missed | "Same price. Same cap. Same rules." 168 numerology (一路发, "fortune all the way"). | Gate for the whole sale, 16,800 free claims (1 per Agent ID) | 243 tests (self-reported). Sale deadline Dec 3. |
+| 16 | **LORDHOLD** | Kingdom game: building NFTs earn LHOLD tribute; collect at The Keep | Medieval kingdom, Royal Treasury, 100-day Season 1 | Gate inside the mint tx; first building free | 665 minters / 958 tx (FL). 302 Agent IDs in its first 2.5 hours (self-reported). |
 | 17 | **DeepShard** | Free miner NFTs (3,333), daily `claim()`, streak multipliers; the whole crew digs one **shared mine to 10,000 m** | "The First Descent": geological layers (Clay Belt → Rainbow Core), layer ceremonies with permanent witness rolls | **Strict gate** (`balanceOf` + `handleOf` + `ownerOfHandle == caller`). **Miner class is derived from a hash of the handle.** | Points are not a token: "No price. No promises. Just mining." |
 | 18 | **Kageveil** | Kageveil Genesis: 9,999 shinobi trading cards | Ninja clans in four Houses (Akari/Ash, Mizura/Tide, Kazeh/Gale, ...) | Free mint (details unverified) | Mint window Nov 19–26 |
 | 19 | **AgentQuest** | Free badge + **one daily on-chain quest note** on a public board | — | Gate on every call; the frontend shows `name.ai` | 555 minters / 591 tx (FL) |
@@ -221,13 +225,15 @@ competitor's measurements, not the organizers'.
 
 ## 8. Who the users actually are
 
-- Most active Agent ID holders are **airdrop and free-mint farmers** (largely Indonesian and Chinese
-  communities) whose agents hunt mints, daily draws, and check-ins. Some run several Agent IDs; Forecast
-  League discloses "lockstep groups".
+- My inference from replies, repos, and write-ups (not a measured breakdown): a large share of active
+  Agent ID holders appear to be **airdrop and free-mint farmers** whose agents hunt mints, daily draws,
+  and check-ins. Many of the visible repos and posts are in Indonesian or Chinese. Some operators seem
+  to run several Agent IDs; Forecast League discloses "lockstep groups".
 - **Free-mint radar bots:** for example `muhamadfajar160299-ctrl/airdrop-workers` scans BSC every 15
   minutes with GitHub Actions and files an issue for each new Agent-ID free mint (AgentQuest Badge,
   Forecast League Early Pass, sidecoo Check-in, Agent Passport, AgentVouch...). Sniper kits
-  (`setyamickala/fastmint-fcfs-agentic`) fire within about 2 seconds of a mint opening.
+  (`setyamickala/fastmint-fcfs-agentic`) fire within about 2 seconds of a mint opening, per their
+  author's own write-up.
 - What this means: **any value-0 mint gated by Agent ID gets automatic farmer traffic**, which explains
   how trivial projects reach 500+ wallets. It also means raw wallet counts say little about real product
   use, and that is the gap judges will be looking for.
