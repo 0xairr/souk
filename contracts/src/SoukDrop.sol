@@ -73,9 +73,32 @@ contract SoukDrop is ERC721 {
     uint256 private _price;
 
     mapping(bytes32 labelhash => bool) public allowed;
+    /// @notice Tokens minted per address. Agent IDs are soulbound, so one address = one person.
+    mapping(address => uint256) public mintedBy;
+    mapping(uint256 tokenId => bytes32 packedHandle) private _minterHandle;
+
+    event Minted(address indexed minter, uint256 firstId, uint256 qty);
+    event AllowlistChanged(bytes32 indexed labelhash, bool allowed);
+    event MintEnded(uint64 at);
+    event Withdrawn(address indexed to, uint256 amount);
 
     error AlreadyInitialized();
     error BadConfig(string field);
+    error ZeroQty();
+    error NotStarted();
+    error Ended();
+    error NotAllowlisted();
+    error OverPerPerson();
+    error SoldOut();
+    error WrongPayment();
+    error NotCreator();
+    error NotAllowlistDrop();
+    error WithdrawFailed();
+
+    modifier onlyCreator() {
+        if (msg.sender != creator) revert NotCreator();
+        _;
+    }
 
     /// @dev The implementation is locked at deployment; only clones are initialised (by the launchpad).
     constructor(IAgentIdRegistry registry_) ERC721("", "") {
@@ -107,7 +130,62 @@ contract SoukDrop is ERC721 {
         for (uint256 i; i < cfg.allowlist.length; i++) allowed[cfg.allowlist[i]] = true;
     }
 
+    // ---------------------------------------------------------------- minting
+
+    /// @notice Mint `qty` tokens for exactly `price * qty`. Agent ID required; limits count per Agent ID.
+    function mint(uint256 qty) external payable {
+        if (qty == 0) revert ZeroQty();
+        string memory handle = AgentIdLib.handle(registry, msg.sender);
+        if (block.timestamp < _start) revert NotStarted();
+        if (_ended()) revert Ended();
+        if (_allowlistOnly && !allowed[AgentIdLib.labelhash(handle)]) revert NotAllowlisted();
+        if (mintedBy[msg.sender] + qty > _perPerson) revert OverPerPerson();
+        uint256 firstId = uint256(_totalMinted) + 1;
+        if (firstId - 1 + qty > _maxSupply) revert SoldOut();
+        if (msg.value != _price * qty) revert WrongPayment();
+
+        mintedBy[msg.sender] += qty;
+        _totalMinted += uint32(qty);
+        bytes32 packed = AgentIdLib.pack(handle);
+        for (uint256 i; i < qty; i++) {
+            _minterHandle[firstId + i] = packed;
+            _mint(msg.sender, firstId + i);
+        }
+        emit Minted(msg.sender, firstId, qty);
+    }
+
+    // ---------------------------------------------------------------- creator powers
+
+    function allow(bytes32[] calldata labelhashes) external onlyCreator {
+        _setAllowed(labelhashes, true);
+    }
+
+    function disallow(bytes32[] calldata labelhashes) external onlyCreator {
+        _setAllowed(labelhashes, false);
+    }
+
+    /// @notice End the mint now. It can't be reopened.
+    function endMint() external onlyCreator {
+        if (_ended()) revert Ended();
+        _end = uint64(block.timestamp);
+        emit MintEnded(_end);
+    }
+
+    /// @notice Send all mint proceeds to the creator. Anyone may call it; the money only goes to the creator.
+    function withdraw() external {
+        uint256 amount = address(this).balance;
+        (bool ok,) = creator.call{value: amount}("");
+        if (!ok) revert WithdrawFailed();
+        emit Withdrawn(creator, amount);
+    }
+
     // ---------------------------------------------------------------- views
+
+    /// @notice The `.ai` handle (without ".ai") that minted `tokenId`.
+    function minterHandleOf(uint256 tokenId) external view returns (string memory) {
+        _requireOwned(tokenId);
+        return AgentIdLib.unpack(_minterHandle[tokenId]);
+    }
 
     function name() public view override returns (string memory) {
         return _dropName;
@@ -135,6 +213,20 @@ contract SoukDrop is ERC721 {
             totalMinted: _totalMinted,
             allowlistOnly: _allowlistOnly
         });
+    }
+
+    // ---------------------------------------------------------------- internals
+
+    function _ended() private view returns (bool) {
+        return _end != 0 && block.timestamp >= _end;
+    }
+
+    function _setAllowed(bytes32[] calldata labelhashes, bool value) private {
+        if (!_allowlistOnly) revert NotAllowlistDrop();
+        for (uint256 i; i < labelhashes.length; i++) {
+            allowed[labelhashes[i]] = value;
+            emit AllowlistChanged(labelhashes[i], value);
+        }
     }
 
     // ---------------------------------------------------------------- validation
