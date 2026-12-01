@@ -2,6 +2,8 @@
 pragma solidity 0.8.28;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
+import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IAgentIdRegistry} from "./IAgentIdRegistry.sol";
 import {AgentIdLib} from "./AgentIdLib.sol";
 
@@ -185,6 +187,29 @@ contract SoukDrop is ERC721 {
     function minterHandleOf(uint256 tokenId) external view returns (string memory) {
         _requireOwned(tokenId);
         return AgentIdLib.unpack(_minterHandle[tokenId]);
+    }
+
+    /// @notice On-chain JSON, built on read. Strings were validated at creation, so no escaping is needed.
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        _requireOwned(tokenId);
+        string memory id = Strings.toString(tokenId);
+        string memory img = _perTokenImage ? string.concat(_image, id, _imageExt) : _image;
+        string memory json = string.concat(
+            '{"name":"',
+            _dropName,
+            " #",
+            id,
+            '","description":"',
+            _description,
+            '","image":"',
+            img,
+            '","attributes":[{"trait_type":"Minted by","value":"',
+            AgentIdLib.unpack(_minterHandle[tokenId]),
+            '.ai"},{"trait_type":"Created by","value":"',
+            AgentIdLib.unpack(_creatorHandle),
+            '.ai"}]}'
+        );
+        return string.concat("data:application/json;base64,", Base64.encode(bytes(json)));
     }
 
     function name() public view override returns (string memory) {
