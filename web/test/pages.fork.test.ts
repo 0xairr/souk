@@ -2,12 +2,17 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
+import { soukDropAbi, soukLaunchpadAbi } from "@/lib/abi";
+import { souk } from "@/lib/chain";
+import { AGENT_AI, OTHER_AI, forkClient, forkCtx, impersonate } from "./anvil";
 
 const webRoot = path.resolve(import.meta.dirname, "..");
 const nextBin = path.join(webRoot, "node_modules", "next", "dist", "bin", "next");
 const RELAY = "0xdb514d1a00662fda0dc531a4cf69cd908b7e84a9";
 let server: ChildProcess | undefined;
 let base = "";
+let visibleDrop = "" as `0x${string}`;
+let hiddenDrop = "" as `0x${string}`;
 
 async function waitFor(url: string, tries = 120) {
   for (let i = 0; i < tries; i++) {
@@ -24,6 +29,35 @@ async function waitFor(url: string, tries = 120) {
 
 beforeAll(async () => {
   if (!process.env.SOUK_SKIP_BUILD) execFileSync(process.execPath, [nextBin, "build"], { cwd: webRoot, stdio: "ignore" });
+  const client = forkClient();
+  const ctx = forkCtx();
+  const creator = await impersonate(AGENT_AI);
+  const cfg = (name: string) => ({
+    name,
+    symbol: "PG",
+    description: "A page test drop.",
+    image: "ipfs://bafypagetest",
+    imageExt: "",
+    perTokenImage: false,
+    maxSupply: 5,
+    perPerson: 1,
+    price: 0n,
+    start: 0n,
+    end: 0n,
+    allowlist: [],
+  });
+  for (const name of ["Visible Lanterns", "Hidden Lanterns"]) {
+    await client.waitForTransactionReceipt({
+      hash: await creator.writeContract({ address: ctx.launchpad, abi: soukLaunchpadAbi, functionName: "createDrop", args: [cfg(name)] }),
+    });
+  }
+  const all = await souk(ctx).getDrops();
+  visibleDrop = all.find((d) => d.name === "Visible Lanterns")!.address;
+  hiddenDrop = all.find((d) => d.name === "Hidden Lanterns")!.address;
+  await client.waitForTransactionReceipt({
+    hash: await (await impersonate(OTHER_AI)).writeContract({ address: visibleDrop, abi: soukDropAbi, functionName: "mint", args: [1n] }),
+  });
+
   const port = 3100 + Math.floor(Math.random() * 800);
   server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
     cwd: webRoot,
@@ -33,6 +67,7 @@ beforeAll(async () => {
       SOUK_RPC_URL: inject("FORK_RPC"),
       SOUK_MARKET: inject("FORK_MARKET"),
       SOUK_LAUNCHPAD: inject("FORK_LAUNCHPAD"),
+      SOUK_HIDDEN_DROPS: hiddenDrop,
     },
   });
   base = `http://127.0.0.1:${port}`;
@@ -81,5 +116,30 @@ describe("pages", () => {
 
   it("junk collection addresses 404", async () => {
     expect((await page("/c/not-an-address")).status).toBe(404);
+  });
+
+  it("drops list shows visible drops and never hidden ones; hidden drop pages 404", async () => {
+    const list = await page("/drops");
+    expect(list.status).toBe(200);
+    expect(list.html).toContain("Visible Lanterns");
+    expect(list.html).not.toContain("Hidden Lanterns");
+    expect((await page(`/drops/${hiddenDrop}`)).status).toBe(404);
+  });
+
+  it("a drop page shows who minted it and a mint prompt", async () => {
+    const d = await page(`/drops/${visibleDrop}`);
+    expect(d.status).toBe(200);
+    expect(d.html).toContain("Visible Lanterns");
+    expect(d.html).toContain("Minted by");
+    expect(d.html).toContain("/api/plan/mint");
+  });
+
+  it("create, transparency and agents pages render", async () => {
+    expect((await page("/create")).html).toContain("Create a drop");
+    const t = await page("/transparency");
+    expect(t.status).toBe(200);
+    expect(t.html).toContain("no owner");
+    expect(t.html).toContain(inject("FORK_MARKET"));
+    expect((await page("/agents")).html).toContain("/llms.txt");
   });
 });

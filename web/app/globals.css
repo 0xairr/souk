@@ -471,6 +471,75 @@ nav a:hover {
   margin-bottom: 2rem;
 }
 
+.minters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 14rem;
+  column-gap: 2rem;
+}
+
+.minters li {
+  padding: 0.2rem 0;
+  break-inside: avoid;
+}
+
+.form {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 640px;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.field label,
+.field legend {
+  font-weight: 600;
+}
+
+.field input:not([type="radio"]):not([type="checkbox"]),
+.field textarea {
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+}
+
+.choice {
+  font-weight: 400 !important;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.field-error {
+  color: var(--henna);
+  font-weight: 500;
+}
+
+.plain {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: var(--measure);
+}
+
+code {
+  font-family: inherit;
+  font-weight: 600;
+  background: var(--plaster-dark);
+  padding: 0 0.25rem;
+}
+
 /* ---------- footer: the one zellige band ---------- */
 
 .zellige {

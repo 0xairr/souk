@@ -7,7 +7,7 @@ import { soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
-import type { CollectionLabel } from "./prompts";
+import { nameRisk, type CollectionLabel } from "./prompts";
 import { readerCtx } from "./server";
 
 const { memo } = createMemo(30_000, 5_000);
@@ -18,6 +18,7 @@ export const listings = () => memo("listings", () => reader().getListings());
 export const offers = () => memo("offers", () => reader().getOffers());
 export const sales = () => memo("sales", () => reader().getSales(200));
 export const drops = () => memo("drops", () => reader().getDrops());
+export const dropMinters = (d: Address) => memo(`minters:${d}`, () => reader().getDropMinters(d));
 export const handleOf = (a: Address) => memo(`handle:${a}`, () => reader().handleOf(a));
 export const shopListings = (handle: string) => memo(`shop:${handle}`, () => reader().shopListings(handle));
 export const meta = (c: Address, id: bigint): Promise<TokenMeta | null> =>
@@ -60,9 +61,8 @@ export const collectionLabel = (c: Address) =>
     if (isDrop && !ctx.hiddenDrops.has(c)) {
       const d = (await drops()).find((x) => x.address === c);
       if (d) {
-        const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const copiesVerified = ctx.verified.some((x) => norm(x.name) === norm(d.name));
-        return { name: d.name, kind: "drop", creatorHandle: d.creatorHandle, copiesVerified };
+        const risk = nameRisk(d.name, ctx.verified.map((x) => x.name));
+        return { name: d.name, kind: "drop", creatorHandle: d.creatorHandle, ...risk };
       }
     }
     return null;

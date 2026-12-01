@@ -14,6 +14,9 @@ export function CollectionMark({ label }: { label: CollectionLabel | null }) {
         {label.copiesVerified && (
           <span className="unverified"> Not the verified collection with the same name; compare the address.</span>
         )}
+        {label.unusualChars && !label.copiesVerified && (
+          <span className="unverified"> Its name uses unusual characters that can imitate other names; compare the address.</span>
+        )}
       </p>
     );
   }

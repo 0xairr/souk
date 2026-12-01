@@ -1,0 +1,69 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { PLAN_ACTIONS, RISK_WARNING } from "@/lib/plan";
+import { checkDropConfig, decodeConfig, encodeConfig, type DropForm } from "@/lib/dropConfig";
+
+const MARKET = "0x5b73c5498c1e3b4dba84de0f1833c4a029d90519";
+
+beforeAll(() => {
+  process.env.SOUK_MARKET = MARKET;
+  process.env.SOUK_LAUNCHPAD = "0x7fa9385be102ac3eac297483dd6233d62b3e1496";
+});
+
+describe("agent docs", () => {
+  it("llms.txt lists every plan action, the safety flow and the market address", async () => {
+    const { GET } = await import("@/app/llms.txt/route");
+    const text = await (await GET()).text();
+    for (const a of PLAN_ACTIONS) expect(text).toContain(`/api/plan/${a}`);
+    expect(text).toContain("Developer Mode");
+    expect(text).toContain(MARKET);
+    expect(text).toContain(RISK_WARNING);
+  });
+
+  it("skill.md walks the agent through check, plan, yes, preview, execute and warns about transferFrom", async () => {
+    const { GET } = await import("@/app/skill.md/route");
+    const res = await GET();
+    const text = await res.text();
+    expect(res.headers.get("content-type")).toContain("text/markdown");
+    for (const s of ["baw wallet settings --json", "Developer Mode", "/api/plan/", "say yes", "baw contract-call preview", "baw contract-call execute"]) {
+      expect(text).toContain(s);
+    }
+    expect(text).toMatch(/never[^.]*transferFrom/i);
+    expect(text).toContain(RISK_WARNING);
+  });
+});
+
+describe("create-a-drop checks mirror the contract", () => {
+  const base: DropForm = {
+    name: "Cats",
+    symbol: "CAT",
+    description: "Nine lives.",
+    image: "ipfs://bafyart",
+    imageExt: "",
+    perTokenImage: false,
+    maxSupply: 100,
+    perPerson: 1,
+    price: "0",
+    allowlist: [],
+  };
+
+  it("accepts a valid edition and round-trips through the plan URL encoding", () => {
+    expect(checkDropConfig(base)).toEqual([]);
+    expect(decodeConfig(encodeConfig(base))).toEqual(base);
+  });
+
+  it("names each field the contract would reject", () => {
+    const bad = (patch: Partial<DropForm>) => checkDropConfig({ ...base, ...patch }).map((e) => e.field);
+    expect(bad({ name: 'Say "hi"' })).toEqual(["name"]);
+    expect(bad({ description: "two\nlines" })).toEqual(["description"]);
+    expect(bad({ image: "https://x.io/a.png" })).toEqual(["image"]);
+    expect(bad({ perTokenImage: true, image: "ipfs://bafyfolder", imageExt: ".png" })).toEqual(["image"]);
+    expect(bad({ perTokenImage: true, image: "ipfs://bafyfolder/", imageExt: "png" })).toEqual(["imageExt"]);
+    expect(bad({ imageExt: ".png" })).toEqual(["imageExt"]);
+    expect(bad({ maxSupply: 0 })).toEqual(["maxSupply"]);
+    expect(bad({ perPerson: 101 })).toEqual(["perPerson"]);
+    expect(bad({ maxSupply: 3, perPerson: 4 })).toEqual(["perPerson"]);
+    expect(bad({ price: "abc" })).toEqual(["price"]);
+    expect(bad({ allowlist: ["Bob"] })).toEqual(["allowlist"]);
+    expect(bad({ start: 2_000, end: 1_000 })).toEqual(["end"]);
+  });
+});

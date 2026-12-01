@@ -16,7 +16,22 @@ export type CollectionLabel = {
   kind: "verified" | "drop";
   creatorHandle?: string;
   copiesVerified?: boolean;
+  unusualChars?: boolean;
 };
+
+/**
+ * Look-alike checks for a creator-written drop name. NFKC folds compatibility forms (fullwidth letters, ligatures)
+ * before comparing with verified names; any remaining non-ASCII character is flagged as unusual rather than
+ * dropped, so homoglyphs like a Cyrillic "е" in "Rеlay" are surfaced instead of passing silently.
+ */
+export function nameRisk(name: string, verifiedNames: string[]): { copiesVerified: boolean; unusualChars: boolean } {
+  const folded = name.normalize("NFKC");
+  const norm = (x: string) => x.normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+  return {
+    copiesVerified: verifiedNames.some((v) => norm(v) === norm(folded)),
+    unusualChars: /[^\x20-\x7e]/.test(name), // anything outside printable ASCII
+  };
+}
 
 /**
  * How an agent instruction may refer to a collection. Only Souk-verified names (our own list) are ever put into

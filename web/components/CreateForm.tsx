@@ -1,0 +1,204 @@
+"use client";
+import { useMemo, useState } from "react";
+import { checkDropConfig, encodeConfig, type DropForm, type FieldError } from "@/lib/dropConfig";
+import { agentPrompt } from "@/lib/prompts";
+import { AgentPrompt } from "./AgentPrompt";
+import { NftImage } from "./NftImage";
+
+const ON_CHAIN_SVG_CAP = 8 * 1024; // until the live wallet test measures the real cap
+
+type Upload = { state: "idle" } | { state: "uploading" } | { state: "done"; image: string; note: string } | { state: "error"; message: string };
+
+function gatewayPreview(image: string) {
+  if (image.startsWith("data:image/")) return image;
+  if (image.startsWith("ipfs://")) return `https://ipfs.io/ipfs/${image.slice(7)}`;
+  return null;
+}
+
+/** One labelled form field. Defined at module level so inputs keep focus while typing. */
+function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children}
+      {hint && <p className="note">{hint}</p>}
+      {error && <p className="field-error">{error}</p>}
+    </div>
+  );
+}
+
+/** Everything a drop needs. The page builds the agent sentence; the creator's own agent sends it after a yes. */
+export function CreateForm() {
+  const [f, setF] = useState({
+    name: "",
+    symbol: "",
+    description: "",
+    kind: "edition" as "edition" | "collection",
+    folder: "",
+    imageExt: ".png",
+    maxSupply: "100",
+    perPerson: "1",
+    price: "0",
+    end: "",
+    allowlist: "",
+  });
+  const [upload, setUpload] = useState<Upload>({ state: "idle" });
+  const [onChain, setOnChain] = useState(false);
+  const [svgData, setSvgData] = useState<string | null>(null);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setF({ ...f, [k]: e.target.value });
+
+  async function onFile(file: File) {
+    setSvgData(null);
+    setOnChain(false);
+    if (file.type === "image/svg+xml" && file.size <= ON_CHAIN_SVG_CAP) {
+      const text = await file.text();
+      setSvgData(`data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(text)))}`);
+    }
+    setUpload({ state: "uploading" });
+    try {
+      const signed = await fetch("/api/upload-url", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ type: file.type, size: file.size, name: file.name }),
+      });
+      const s = await signed.json();
+      if (!signed.ok) throw new Error(s.error ?? "Upload refused");
+      const body = new FormData();
+      body.append("file", file, file.name);
+      body.append("network", "public");
+      body.append("name", file.name);
+      const up = await fetch(s.url, { method: "POST", body });
+      const u = await up.json();
+      const cid = u?.data?.cid;
+      if (!up.ok || !cid) throw new Error("The upload did not finish. Try again.");
+      setUpload({ state: "done", image: `ipfs://${cid}`, note: `Uploaded to IPFS as ${cid}` });
+    } catch (e) {
+      setUpload({ state: "error", message: e instanceof Error ? e.message : "Upload failed" });
+    }
+  }
+
+  const config: DropForm = useMemo(() => {
+    const image =
+      f.kind === "collection"
+        ? f.folder.trim()
+        : onChain && svgData
+          ? svgData
+          : upload.state === "done"
+            ? upload.image
+            : "";
+    const end = f.end ? Math.floor(new Date(f.end).getTime() / 1000) : undefined;
+    return {
+      name: f.name.trim(),
+      symbol: f.symbol.trim(),
+      description: f.description.trim(),
+      image,
+      imageExt: f.kind === "collection" ? f.imageExt.trim() : "",
+      perTokenImage: f.kind === "collection",
+      maxSupply: Number(f.maxSupply),
+      perPerson: Number(f.perPerson),
+      price: f.price.trim(),
+      ...(end ? { end } : {}),
+      allowlist: f.allowlist
+        .split(/[\s,]+/)
+        .map((h) => h.trim().toLowerCase().replace(/\.ai$/, ""))
+        .filter(Boolean),
+    };
+  }, [f, upload, onChain, svgData]);
+
+  const errors: FieldError[] = checkDropConfig(config);
+  const errorFor = (field: keyof DropForm) => errors.find((e) => e.field === field)?.message;
+  const ready = errors.length === 0;
+  const origin = typeof window === "undefined" ? undefined : window.location.origin;
+  const preview = config.perTokenImage && config.image ? gatewayPreview(`${config.image}1${config.imageExt}`) : gatewayPreview(config.image);
+
+  // show a field's error only once the creator has typed something there
+  const shown = (id: keyof DropForm) => (config[id] !== "" ? errorFor(id) : undefined);
+
+  return (
+    <div className="item">
+      <div className="stack">
+        <NftImage src={preview} alt={config.name || "Your drop"} size="large" />
+        <div className="sign">
+          <span className="sign-name">{config.name || "Your drop"}</span>
+          <span className="sign-price">{Number(config.price) > 0 ? `${config.price} BNB` : "Free"}</span>
+          <span className="sign-seller">{`${config.maxSupply || 0} max, ${config.perPerson || 0} per person`}</span>
+        </div>
+      </div>
+
+      <form className="form" onSubmit={(e) => e.preventDefault()}>
+        <Field id="name" error={shown("name")} label="Name">
+          <input id="name" value={f.name} onChange={set("name")} maxLength={64} />
+        </Field>
+        <Field id="symbol" error={shown("symbol")} label="Symbol" hint="A short ticker, like CATS.">
+          <input id="symbol" value={f.symbol} onChange={set("symbol")} maxLength={16} />
+        </Field>
+        <Field id="description" error={shown("description")} label="Description">
+          <textarea id="description" value={f.description} onChange={set("description")} maxLength={1000} rows={3} />
+        </Field>
+
+        <fieldset className="field">
+          <legend>Art</legend>
+          <label className="choice">
+            <input type="radio" name="kind" value="edition" checked={f.kind === "edition"} onChange={set("kind")} /> One image for every token
+          </label>
+          <label className="choice">
+            <input type="radio" name="kind" value="collection" checked={f.kind === "collection"} onChange={set("kind")} /> A different image per token (an IPFS folder)
+          </label>
+        </fieldset>
+
+        {f.kind === "edition" ? (
+          <Field id="image" error={shown("image")} label="Image" hint="PNG, JPEG, GIF, WebP or SVG, up to 5 MB. It is uploaded to IPFS.">
+            <input id="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+            {upload.state === "uploading" && <p className="note">Uploading…</p>}
+            {upload.state === "done" && <p className="note">{upload.note}</p>}
+            {upload.state === "error" && <p className="field-error">{upload.message}</p>}
+            {svgData && (
+              <label className="choice">
+                <input type="checkbox" checked={onChain} onChange={(e) => setOnChain(e.target.checked)} /> Store this SVG fully on-chain instead (no IPFS)
+              </label>
+            )}
+          </Field>
+        ) : (
+          <>
+            <Field id="image" error={shown("image")} label="IPFS folder" hint="Images named 1.png, 2.png, …; token N shows image N. Link like ipfs://bafy…/">
+              <input id="image" value={f.folder} onChange={set("folder")} placeholder="ipfs://" />
+            </Field>
+            <Field id="imageExt" error={shown("imageExt")} label="File extension">
+              <input id="imageExt" value={f.imageExt} onChange={set("imageExt")} maxLength={8} />
+            </Field>
+          </>
+        )}
+
+        <Field id="maxSupply" error={shown("maxSupply")} label="Supply">
+          <input id="maxSupply" type="number" min={1} max={100000} value={f.maxSupply} onChange={set("maxSupply")} />
+        </Field>
+        <Field id="perPerson" error={shown("perPerson")} label="Per person" hint="Each Agent ID is one person, so this really is per person.">
+          <input id="perPerson" type="number" min={1} max={100} value={f.perPerson} onChange={set("perPerson")} />
+        </Field>
+        <Field id="price" error={shown("price")} label="Price per token (BNB)" hint="0 for a free drop.">
+          <input id="price" value={f.price} onChange={set("price")} inputMode="decimal" />
+        </Field>
+        <Field id="end" error={shown("end")} label="Mint ends (optional)">
+          <input id="end" type="datetime-local" value={f.end} onChange={set("end")} />
+        </Field>
+        <Field id="allowlist" error={shown("allowlist")} label="Allowlist (optional)" hint="Only these .ai names can mint. Leave empty to open it to every Agent ID.">
+          <textarea id="allowlist" value={f.allowlist} onChange={set("allowlist")} rows={3} placeholder="alice.ai, bob.ai" />
+        </Field>
+
+        {ready ? (
+          <AgentPrompt
+            title="Ask your agent to create it"
+            prompt={agentPrompt("Create my Souk drop", "create-drop", { config: encodeConfig(config) }, origin)}
+          />
+        ) : (
+          <p className="note">Fill in the fields above; the sentence for your agent appears when everything is valid.</p>
+        )}
+        <p className="note">
+          Price, supply and limits can never change after creation. You can edit the allowlist, end the mint early, and
+          collect the proceeds.
+        </p>
+      </form>
+    </div>
+  );
+}
