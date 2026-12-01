@@ -64,13 +64,16 @@ export default async function Home() {
                 <span className="note">{STAT_NOTES.agentIdsActive}</span>
               </dd>
             </div>
-            <div>
-              <dt>{st.trades}</dt>
-              <dd>
-                {st.trades === 1 ? "trade" : "trades"}, worth {bnb(st.volumeWei)}
-                <span className="note">{STAT_NOTES.trades}</span>
-              </dd>
-            </div>
+            {st.trades > 0 && (
+              <div>
+                <dt>{st.trades}</dt>
+                <dd>
+                  {st.trades === 1 ? "trade" : "trades"}, worth {bnb(st.volumeWei)}
+                  <span className="note">{STAT_NOTES.trades}</span>
+                </dd>
+              </div>
+            )}
+            {st.trades === 0 && <p className="empty">No trades yet.</p>}
             <div>
               <dt>{st.minters}</dt>
               <dd>

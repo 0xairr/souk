@@ -5,14 +5,14 @@ import { ListingCard } from "@/components/ListingCard";
 import { EscrowNote } from "@/components/RiskNote";
 import { CollectionMark } from "@/components/CollectionMark";
 import { collectionFloor } from "@/lib/chain";
-import { ago, bnb, byCollection, collectionLabel, handleOf, listings, offers, parseCollection, sales, short } from "@/lib/data";
+import { ago, bnb, byCollection, collectionLabel, handleOf, isHidden, listings, offers, parseCollection, sales, short } from "@/lib/data";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
 
 export default async function CollectionPage({ params }: { params: Promise<{ collection: string }> }) {
   const c = parseCollection((await params).collection);
-  if (!c) notFound();
+  if (!c || isHidden(c)) notFound();
   const [label, allListings, allOffers, allSales] = await Promise.all([collectionLabel(c), listings(), offers(), sales()]);
   const here = byCollection(allListings, c);
   const floor = collectionFloor(allListings, c);

@@ -1,6 +1,6 @@
 // Read-only access to Souk's contracts. Every function reads chain state directly (paged views + multicall);
 // there is no database. Pages wrap these in a 30 s cache; the functions themselves stay uncached and testable.
-import { zeroAddress, type Address, type Hex, type PublicClient } from "viem";
+import { BaseError, HttpRequestError, RpcRequestError, TimeoutError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { agentIdRegistryAbi, erc721Abi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 
 export type ReaderCtx = {
@@ -65,7 +65,18 @@ export function collectionFloor(listings: Listing[], collection: Address): bigin
   return floor;
 }
 
-/** Multicall in batches of 500; a failed call becomes `undefined` instead of failing the batch. */
+/** True if an error came from the network or the RPC node, rather than from a contract reverting. */
+function isTransportError(e: unknown): boolean {
+  return (
+    e instanceof BaseError &&
+    !!e.walk((x) => x instanceof HttpRequestError || x instanceof TimeoutError || x instanceof RpcRequestError)
+  );
+}
+
+/**
+ * Multicall in batches of 500. A call that reverts becomes `undefined`; a network or RPC failure THROWS, because
+ * treating "the node didn't answer" as "this doesn't exist" can be destructive (e.g. unpinning every drop's art).
+ */
 export async function multicallAll<T>(client: PublicClient, contracts: readonly unknown[]): Promise<(T | undefined)[]> {
   const out: (T | undefined)[] = [];
   for (let i = 0; i < contracts.length; i += MULTICALL_BATCH) {
@@ -75,7 +86,11 @@ export async function multicallAll<T>(client: PublicClient, contracts: readonly 
       allowFailure: true,
       batchSize: 0,
     });
-    for (const r of res) out.push(r.status === "success" ? (r.result as T) : undefined);
+    for (const r of res) {
+      if (r.status === "success") out.push(r.result as T);
+      else if (isTransportError(r.error)) throw r.error;
+      else out.push(undefined);
+    }
   }
   return out;
 }
@@ -182,15 +197,24 @@ export function souk(ctx: ReaderCtx) {
     }
   }
 
+  /** Every drop's info, hidden ones included. A drop whose info can't be read is an error, never "missing". */
+  async function allDrops(): Promise<DropSummary[]> {
+    const addrs = await dropAddresses();
+    const infos = await chunkedMulticall<DropSummary>(addrs.map((address) => ({ address, abi: soukDropAbi, functionName: "info" })));
+    return infos.map((info, i) => {
+      if (!info) throw new Error(`could not read drop ${addrs[i]}`);
+      return { ...info, address: addrs[i], creator: lc(info.creator) };
+    });
+  }
+
   /** All Souk drops except hidden ones, oldest first. */
   async function getDrops(): Promise<DropSummary[]> {
-    const addrs = (await dropAddresses()).filter((a) => !ctx.hiddenDrops.has(a));
-    const infos = await chunkedMulticall<DropSummary>(addrs.map((address) => ({ address, abi: soukDropAbi, functionName: "info" })));
-    const out: DropSummary[] = [];
-    infos.forEach((info, i) => {
-      if (info) out.push({ ...info, address: addrs[i], creator: lc(info.creator) });
-    });
-    return out;
+    return (await allDrops()).filter((d) => !ctx.hiddenDrops.has(d.address));
+  }
+
+  /** Images of every drop, hidden ones too: hiding a drop must not get its art unpinned. */
+  async function getAllDropImages(): Promise<string[]> {
+    return (await allDrops()).map((d) => d.image);
   }
 
   /** The `.ai` handles that minted each token of a drop, in token order. */
@@ -218,9 +242,10 @@ export function souk(ctx: ReaderCtx) {
     return h ? h : null;
   }
 
-  /** Verified collections plus Souk drops: the only collections shops and stats count. */
+  /** Verified collections plus visible Souk drops: the only collections shops and stats count. */
   async function trustedCollections(): Promise<Set<string>> {
-    return new Set([...ctx.verified.map((v) => v.address), ...(await dropAddresses())]);
+    const drops = (await dropAddresses()).filter((a) => !ctx.hiddenDrops.has(a));
+    return new Set([...ctx.verified.map((v) => v.address), ...drops]);
   }
 
   /** A `.ai` shop: only that person's active listings in trusted collections. Never their holdings. */
@@ -253,6 +278,6 @@ export function souk(ctx: ReaderCtx) {
     return out;
   }
 
-  return { getListings, getOffers, getSales, getDrops, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
+  return { getListings, getOffers, getSales, getDrops, getAllDropImages, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
 }
 

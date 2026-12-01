@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
+import { encodeAbiParameters, erc721Abi, zeroHash } from "viem";
 import { soukDropAbi, soukLaunchpadAbi } from "@/lib/abi";
 import { souk } from "@/lib/chain";
 import { AGENT_AI, OTHER_AI, forkClient, forkCtx, impersonate } from "./anvil";
@@ -13,6 +14,7 @@ let server: ChildProcess | undefined;
 let base = "";
 let visibleDrop = "" as `0x${string}`;
 let hiddenDrop = "" as `0x${string}`;
+let otherHandle = "";
 
 async function waitFor(url: string, tries = 120) {
   for (let i = 0; i < tries; i++) {
@@ -54,9 +56,19 @@ beforeAll(async () => {
   const all = await souk(ctx).getDrops();
   visibleDrop = all.find((d) => d.name === "Visible Lanterns")!.address;
   hiddenDrop = all.find((d) => d.name === "Hidden Lanterns")!.address;
+  const minter = await impersonate(OTHER_AI);
   await client.waitForTransactionReceipt({
-    hash: await (await impersonate(OTHER_AI)).writeContract({ address: visibleDrop, abi: soukDropAbi, functionName: "mint", args: [1n] }),
+    hash: await minter.writeContract({ address: visibleDrop, abi: soukDropAbi, functionName: "mint", args: [1n] }),
   });
+  // a hidden drop with a live listing: it must not appear anywhere on the site
+  await client.waitForTransactionReceipt({
+    hash: await minter.writeContract({ address: hiddenDrop, abi: soukDropAbi, functionName: "mint", args: [1n] }),
+  });
+  const listData = encodeAbiParameters([{ type: "uint8" }, { type: "uint256" }, { type: "bytes32" }], [1, 10n ** 16n, zeroHash]);
+  await client.waitForTransactionReceipt({
+    hash: await minter.writeContract({ address: hiddenDrop, abi: erc721Abi, functionName: "safeTransferFrom", args: [OTHER_AI, ctx.market, 1n, listData] }),
+  });
+  otherHandle = (await souk(ctx).handleOf(OTHER_AI))!;
 
   const port = 3100 + Math.floor(Math.random() * 800);
   server = spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
@@ -125,6 +137,11 @@ describe("pages", () => {
     expect(list.html).toContain("Visible Lanterns");
     expect(list.html).not.toContain("Hidden Lanterns");
     expect((await page(`/drops/${hiddenDrop}`)).status).toBe(404);
+    expect((await page(`/c/${hiddenDrop}`)).status).toBe(404);
+    expect((await page(`/c/${hiddenDrop}/1`)).status).toBe(404);
+    const shop = await page(`/shop/${otherHandle}`);
+    expect(shop.status).toBe(200);
+    expect(shop.html).not.toContain(`/c/${hiddenDrop}/1`);
   });
 
   it("a drop page shows who minted it and a mint prompt", async () => {

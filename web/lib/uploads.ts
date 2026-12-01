@@ -6,6 +6,8 @@ import { PinataSDK } from "pinata";
 export const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"] as const;
 export const MAX_BYTES = 5 * 1024 * 1024;
 const KEEP_UNUSED_MS = 48 * 3_600_000;
+/** A run that wants to unpin more than this stops and deletes nothing: that many orphans means something is wrong. */
+export const MAX_UNPIN_PER_RUN = 25;
 
 export type UploadCheck =
   | { ok: true; type: (typeof ALLOWED_TYPES)[number]; size: number }
@@ -74,7 +76,8 @@ export function issueUploadUrl(pinata: Pick<PinataLike, "createSignedURL">, r: {
 
 /** Ids of uploads older than 48 h whose CID no drop image uses (`ipfs://<cid>` exactly, or a folder `ipfs://<cid>/...`). */
 export function selectUnused(pinned: PinnedFile[], dropImages: string[], now: number): string[] {
-  const used = (cid: string) => dropImages.some((img) => img === `ipfs://${cid}` || img.startsWith(`ipfs://${cid}/`));
+  const paths = dropImages.filter((img) => img.startsWith("ipfs://")).map((img) => img.slice(7).replace(/^ipfs\//, ""));
+  const used = (cid: string) => paths.some((p) => p === cid || p.startsWith(`${cid}/`));
   return pinned
     .filter((f) => f.cid !== "pending" && now - new Date(f.createdAt).getTime() > KEEP_UNUSED_MS && !used(f.cid))
     .map((f) => f.id);
@@ -82,6 +85,9 @@ export function selectUnused(pinned: PinnedFile[], dropImages: string[], now: nu
 
 export async function cleanup(pinata: Pick<PinataLike, "listSoukFiles" | "delete">, dropImages: string[], now = Date.now()) {
   const ids = selectUnused(await pinata.listSoukFiles(), dropImages, now);
+  if (ids.length > MAX_UNPIN_PER_RUN) {
+    throw new Error(`refusing to unpin ${ids.length} files in one run (limit ${MAX_UNPIN_PER_RUN}); check by hand`);
+  }
   if (ids.length) await pinata.delete(ids);
   return ids;
 }

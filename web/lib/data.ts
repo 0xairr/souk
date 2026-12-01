@@ -23,6 +23,9 @@ export const drops = () => memo("drops", () => reader().getDrops());
 export const dropMinters = (d: Address) => memo(`minters:${d}`, () => reader().getDropMinters(d));
 export const handleOf = (a: Address) => memo(`handle:${a}`, () => reader().handleOf(a));
 export const shopListings = (handle: string) => memo(`shop:${handle}`, () => reader().shopListings(handle));
+export const holdings = (wallet: Address) => memo(`holdings:${wallet}`, () => reader().holdings(wallet));
+/** Souk has hidden this drop: its pages 404 and nothing on the site offers it. */
+export const isHidden = (c: Address) => readerCtx().hiddenDrops.has(c);
 export const meta = (c: Address, id: bigint): Promise<TokenMeta | null> =>
   memo(`meta:${c}:${id}`, () => tokenMeta(readerCtx(), c, id));
 

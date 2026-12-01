@@ -74,6 +74,6 @@ export function computeStats(i: StatsInput): Stats {
     trades,
     volumeWei,
     liveListings: liveListings.length,
-    drops: i.dropMinters.size,
+    drops: [...i.dropMinters.values()].filter((h) => h.length > 0).length, // drops someone has minted from
   };
 }

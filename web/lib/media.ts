@@ -13,7 +13,18 @@ export type TokenMeta = {
   attributes: { trait_type: string; value: string | number }[];
 };
 
-/** A URI that is safe to show in an <img>: data:image/*, ipfs:// (via the gateway) or https://. Else null. */
+/** What an <img> on Souk should load: IPFS goes through Souk's cached, sandboxed image route; https and data:image as is. */
+export function displayUri(uri: string): string | null {
+  const u = (uri ?? "").trim();
+  if (u.startsWith("ipfs://")) {
+    let path = u.slice("ipfs://".length);
+    if (path.startsWith("ipfs/")) path = path.slice("ipfs/".length);
+    return path ? `/api/img/${path}` : null;
+  }
+  return resolveUri(u);
+}
+
+/** A URI that is safe to fetch or show: data:image/*, ipfs:// (via the gateway) or https://. Else null. */
 export function resolveUri(uri: string, gateway = process.env.PINATA_GATEWAY || "ipfs.io"): string | null {
   const u = (uri ?? "").trim();
   if (u.startsWith("data:image/")) return u;
@@ -53,7 +64,7 @@ export async function tokenMeta(
     return null;
   }
   const json = await loadJson(uri, opts);
-  return json ? normalise(json, opts.gateway) : null;
+  return json ? normalise(json) : null;
 }
 
 async function loadJson(uri: string, opts: MetaOpts): Promise<unknown> {
@@ -76,12 +87,12 @@ async function loadJson(uri: string, opts: MetaOpts): Promise<unknown> {
   }
 }
 
-function normalise(raw: unknown, gateway?: string): TokenMeta {
+function normalise(raw: unknown): TokenMeta {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const attrs = Array.isArray(o.attributes) ? o.attributes : [];
   return {
     name: typeof o.name === "string" ? o.name : null,
-    image: typeof o.image === "string" ? resolveUri(o.image, gateway) : null,
+    image: typeof o.image === "string" ? displayUri(o.image) : null,
     attributes: attrs
       .filter(
         (a): a is { trait_type: string; value: string | number } =>

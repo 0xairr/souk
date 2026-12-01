@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NftImage } from "@/components/NftImage";
 import { bnb, drops } from "@/lib/data";
-import { resolveUri } from "@/lib/media";
+import { displayUri } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export default async function DropsPage() {
         <div className="stalls">
           {all.map((d) => (
             <Link key={d.address} className="stall" href={`/drops/${d.address}`}>
-              <NftImage src={resolveUri(d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image)} alt={d.name} />
+              <NftImage src={displayUri(d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image)} alt={d.name} />
               <div className="sign">
                 <span className="sign-name">{d.name}</span>
                 <span className="sign-price">{d.price === 0n ? "Free" : bnb(d.price)}</span>

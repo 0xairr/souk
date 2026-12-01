@@ -61,7 +61,7 @@ describe("tokenMeta", () => {
     });
     expect(meta).toEqual({
       name: "Cats #1",
-      image: "https://souk.mypinata.cloud/ipfs/bafyart",
+      image: "/api/img/bafyart",
       attributes: [{ trait_type: "Minted by", value: "bob.ai" }],
     });
     expect(fetchSpy).not.toHaveBeenCalled();

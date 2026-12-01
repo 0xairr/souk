@@ -143,3 +143,46 @@ it("plan rejects a buy from a wallet without enough BNB, in plain words", async 
   await impersonate(buyer); // refund the test wallet
   await send(owner, await plan(ctx, "cancel", q({ from: owner, collection: RELAY, tokenId: "714" })));
 });
+
+describe("review fixes (C2, I1, I3)", () => {
+  async function relayNamedDrop() {
+    const creator = await impersonate(AGENT_AI);
+    const config = Buffer.from(
+      JSON.stringify({ name: "Relay", symbol: "RLY", description: "Not the real one.", image: "ipfs://bafyfake", maxSupply: 5, perPerson: 1, price: "0" }),
+    ).toString("base64url");
+    await send(AGENT_AI, await plan(ctx, "create-drop", q({ from: AGENT_AI, config })));
+    void creator;
+    const drops = await souk(ctx).getDrops();
+    return drops.filter((d) => d.name === "Relay").at(-1)!.address;
+  }
+
+  it("C2: a drop named like a verified collection is never presented as it", async () => {
+    const fake = await relayNamedDrop();
+    await send(OTHER_AI, await plan(ctx, "mint", q({ from: OTHER_AI, drop: fake, qty: "1" })));
+    await send(OTHER_AI, await plan(ctx, "list", q({ from: OTHER_AI, collection: fake, tokenId: "1", price: "0.5" })));
+    const r = await plan(ctx, "buy", q({ from: AGENT_AI, collection: fake, tokenId: "1" }));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.summary).not.toMatch(/Buy Relay/);
+      expect(r.summary).toContain(fake);
+      expect(r.warnings.join(" ")).toMatch(/not the verified collection/i);
+    }
+  });
+
+  it("I1: plans refuse anything on a hidden drop", async () => {
+    const fake = await relayNamedDrop();
+    const r = await plan({ ...ctx, hiddenDrops: new Set([fake]) }, "mint", q({ from: OTHER_AI, drop: fake, qty: "1" }));
+    expect(r).toMatchObject({ ok: false, code: "HIDDEN" });
+  });
+
+  it("I3: buy refuses when the price changed since the user copied it", async () => {
+    const owner = await ownerOf714();
+    const buyer = (await actors()).find((a) => a !== owner)!;
+    await send(owner, await plan(ctx, "list", q({ from: owner, collection: RELAY, tokenId: "714", price: "0.03" })));
+    const stale = await plan(ctx, "buy", q({ from: buyer, collection: RELAY, tokenId: "714", price: "0.02" }));
+    expect(stale).toMatchObject({ ok: false, code: "PRICE_CHANGED" });
+    const fresh = await plan(ctx, "buy", q({ from: buyer, collection: RELAY, tokenId: "714", price: "0.03" }));
+    expect(fresh.ok).toBe(true);
+    await send(owner, await plan(ctx, "cancel", q({ from: owner, collection: RELAY, tokenId: "714" })));
+  });
+});

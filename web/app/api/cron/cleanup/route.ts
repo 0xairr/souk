@@ -10,7 +10,11 @@ export async function GET(req: Request) {
   }
   const pinata = pinataClient();
   if (!pinata) return Response.json({ unpinned: [], note: "uploads not configured" });
-  const drops = await souk(readerCtx()).getDrops();
-  const unpinned = await cleanup(pinata, drops.map((d) => d.image));
-  return Response.json({ unpinned });
+  try {
+    // every drop, hidden ones included; any read failure throws, so nothing is deleted on a bad RPC day
+    const images = await souk(readerCtx()).getAllDropImages();
+    return Response.json({ unpinned: await cleanup(pinata, images) });
+  } catch (e) {
+    return Response.json({ unpinned: [], error: e instanceof Error ? e.message : "cleanup failed" }, { status: 503 });
+  }
 }

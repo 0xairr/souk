@@ -4,7 +4,8 @@ import { AgentPrompt } from "@/components/AgentPrompt";
 import { NftImage } from "@/components/NftImage";
 import { EscrowNote } from "@/components/RiskNote";
 import { CollectionMark } from "@/components/CollectionMark";
-import { ago, bnb, collectionLabel, handleOf, listings, meta, offers, ownerOf, parseCollection, sales, short } from "@/lib/data";
+import { ago, bnb, collectionLabel, handleOf, isHidden, listings, meta, offers, ownerOf, parseCollection, sales, short } from "@/lib/data";
+import { formatEther } from "viem";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function ItemPage({ params }: { params: Promise<{ collection: string; id: string }> }) {
   const p = await params;
   const c = parseCollection(p.collection);
-  if (!c || !/^\d{1,78}$/.test(p.id)) notFound();
+  if (!c || isHidden(c) || !/^\d{1,78}$/.test(p.id)) notFound();
   const id = BigInt(p.id);
   const [label, allListings, allOffers, allSales, owner] = await Promise.all([
     collectionLabel(c),
@@ -52,7 +53,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
             </dd>
           </dl>
           {listing ? (
-            <AgentPrompt title="Buy it" prompt={agentPrompt(`Buy ${subject} for ${bnb(listing.price)}`, "buy", params_)} />
+            <AgentPrompt title="Buy it" prompt={agentPrompt(`Buy ${subject} for ${bnb(listing.price)}`, "buy", { ...params_, price: formatEther(listing.price) })} />
           ) : (
             <AgentPrompt
               title="Own it? List it"

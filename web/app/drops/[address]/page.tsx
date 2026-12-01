@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { NftImage } from "@/components/NftImage";
 import { bnb, dropMinters, drops, parseCollection } from "@/lib/data";
-import { resolveUri } from "@/lib/media";
+import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
   return (
     <section className="section">
       <div className="item">
-        <NftImage src={resolveUri(drop.perTokenImage ? `${drop.image}1${drop.imageExt}` : drop.image)} alt={drop.name} size="large" />
+        <NftImage src={displayUri(drop.perTokenImage ? `${drop.image}1${drop.imageExt}` : drop.image)} alt={drop.name} size="large" />
         <div className="stack">
           <h1>{drop.name}</h1>
           <p className="note">Souk drop by {drop.creatorHandle}.ai. Price, supply and limits can never change.</p>
