@@ -41,11 +41,21 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     Key[] private _active;
     mapping(bytes32 key => uint256 indexPlusOne) private _activeIndex;
 
+    /// @notice BNB waiting for an address whose direct payment failed; claim with `withdraw()`.
+    mapping(address => uint256) public owed;
+    /// @notice Completed trades (as buyer or seller, including accepted offers) per address.
+    mapping(address => uint256) public trades;
+
     event Listed(
         address indexed collection, uint256 indexed tokenId, address indexed seller, uint256 price, bytes32 reservedFor
     );
     event PriceChanged(address indexed collection, uint256 indexed tokenId, uint256 price);
     event Cancelled(address indexed collection, uint256 indexed tokenId, address indexed seller);
+    event Sold(
+        address indexed collection, uint256 indexed tokenId, address indexed seller, address buyer, uint256 price
+    );
+    event Credited(address indexed to, uint256 amount);
+    event Withdrawn(address indexed to, uint256 amount);
 
     error NotOwnerSending();
     error BadData();
@@ -54,6 +64,11 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     error ZeroPrice();
     error NotListed();
     error NotSeller();
+    error WrongPayment();
+    error OwnListing();
+    error NotReservedForYou();
+    error NothingOwed();
+    error PaymentFailed();
 
     constructor(IAgentIdRegistry registry_) {
         registry = registry_;
@@ -94,6 +109,35 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         if (price == 0) revert ZeroPrice();
         _listings[collection][tokenId].price = price;
         emit PriceChanged(collection, tokenId, price);
+    }
+
+    // ---------------------------------------------------------------- buying
+
+    /// @notice Buy a listed NFT for exactly its price. A reserved listing can only be bought by the named `.ai`.
+    function buy(address collection, uint256 tokenId) external payable nonReentrant {
+        Listing memory l = _listings[collection][tokenId];
+        if (l.seller == address(0)) revert NotListed();
+        if (msg.value != l.price) revert WrongPayment();
+        string memory buyerHandle = AgentIdLib.handle(registry, msg.sender);
+        if (msg.sender == l.seller) revert OwnListing();
+        if (l.reservedFor != 0 && AgentIdLib.labelhash(buyerHandle) != l.reservedFor) revert NotReservedForYou();
+
+        _unlist(collection, tokenId);
+        trades[l.seller]++;
+        trades[msg.sender]++;
+        emit Sold(collection, tokenId, l.seller, msg.sender, l.price);
+        IERC721(collection).transferFrom(address(this), msg.sender, tokenId);
+        _pay(l.seller, l.price);
+    }
+
+    /// @notice Claim BNB credited to you after a direct payment to you failed.
+    function withdraw() external nonReentrant {
+        uint256 amount = owed[msg.sender];
+        if (amount == 0) revert NothingOwed();
+        owed[msg.sender] = 0;
+        (bool ok,) = msg.sender.call{value: amount}("");
+        if (!ok) revert PaymentFailed();
+        emit Withdrawn(msg.sender, amount);
     }
 
     // ---------------------------------------------------------------- views
@@ -141,6 +185,15 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         }
         _active.pop();
         delete _activeIndex[k];
+    }
+
+    /// @dev Push first; if the recipient refuses, keep the BNB for them in `owed` so the trade still completes.
+    function _pay(address to, uint256 amount) private {
+        (bool ok,) = to.call{value: amount}("");
+        if (!ok) {
+            owed[to] += amount;
+            emit Credited(to, amount);
+        }
     }
 
     function _requireSeller(address collection, uint256 tokenId) private view returns (Listing memory l) {
