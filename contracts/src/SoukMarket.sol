@@ -35,6 +35,18 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         uint256 tokenId;
     }
 
+    struct Offer {
+        address maker;
+        uint64 expiry; // live while block.timestamp < expiry
+        bool anyToken; // collection offer: any token of `collection`
+        bool open;
+        address collection;
+        uint256 tokenId; // ignored when anyToken
+        uint256 amount; // wei held by this contract
+    }
+
+    uint64 public constant MAX_OFFER_DURATION = 30 days;
+
     IAgentIdRegistry public immutable registry;
 
     mapping(address collection => mapping(uint256 tokenId => Listing)) private _listings;
@@ -46,6 +58,10 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     /// @notice Completed trades (as buyer or seller, including accepted offers) per address.
     mapping(address => uint256) public trades;
 
+    Offer[] private _offers;
+    uint256[] private _openOffers;
+    mapping(uint256 offerId => uint256 indexPlusOne) private _openIndex;
+
     event Listed(
         address indexed collection, uint256 indexed tokenId, address indexed seller, uint256 price, bytes32 reservedFor
     );
@@ -53,6 +69,24 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     event Cancelled(address indexed collection, uint256 indexed tokenId, address indexed seller);
     event Sold(
         address indexed collection, uint256 indexed tokenId, address indexed seller, address buyer, uint256 price
+    );
+    event OfferMade(
+        uint256 indexed offerId,
+        address indexed maker,
+        address indexed collection,
+        uint256 tokenId,
+        bool anyToken,
+        uint256 amount,
+        uint64 expiry
+    );
+    event OfferCancelled(uint256 indexed offerId);
+    event OfferAccepted(
+        uint256 indexed offerId,
+        address indexed collection,
+        uint256 indexed tokenId,
+        address seller,
+        address maker,
+        uint256 amount
     );
     event Credited(address indexed to, uint256 amount);
     event Withdrawn(address indexed to, uint256 amount);
@@ -69,6 +103,13 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     error NotReservedForYou();
     error NothingOwed();
     error PaymentFailed();
+    error BadExpiry();
+    error ZeroAmount();
+    error OfferNotOpen();
+    error OfferExpired();
+    error OfferMismatch();
+    error OwnOffer();
+    error NotYourOffer();
 
     constructor(IAgentIdRegistry registry_) {
         registry = registry_;
@@ -91,6 +132,9 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         if (action == LIST && data.length == 96) {
             (, uint256 price, bytes32 reservedFor) = abi.decode(data, (uint8, uint256, bytes32));
             _list(msg.sender, tokenId, from, price, reservedFor);
+        } else if (action == ACCEPT && data.length == 64) {
+            (, uint256 offerId) = abi.decode(data, (uint8, uint256));
+            _fillOffer(offerId, msg.sender, tokenId, from);
         } else {
             revert BadData();
         }
@@ -140,6 +184,40 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         emit Withdrawn(msg.sender, amount);
     }
 
+    // ---------------------------------------------------------------- offers
+
+    /// @notice Offer `msg.value` for one token. Accept by sending the token with ACCEPT data, or `acceptOffer` if listed.
+    function makeOffer(address collection, uint256 tokenId, uint64 expiry)
+        external
+        payable
+        nonReentrant
+        returns (uint256)
+    {
+        return _makeOffer(collection, tokenId, false, expiry);
+    }
+
+    /// @notice Offer `msg.value` for any one token of `collection`.
+    function makeCollectionOffer(address collection, uint64 expiry) external payable nonReentrant returns (uint256) {
+        return _makeOffer(collection, 0, true, expiry);
+    }
+
+    /// @notice The maker can cancel any time; anyone can once it has expired. The BNB always goes back to the maker.
+    function cancelOffer(uint256 offerId) external nonReentrant {
+        Offer storage o = _openOffer(offerId);
+        if (msg.sender != o.maker && block.timestamp < o.expiry) revert NotYourOffer();
+        _closeOffer(offerId);
+        emit OfferCancelled(offerId);
+        _pay(o.maker, o.amount);
+    }
+
+    /// @notice Accept an offer for a token you have listed here; the listing is removed.
+    function acceptOffer(uint256 offerId, uint256 tokenId) external nonReentrant {
+        address collection = _openOffer(offerId).collection;
+        _requireSeller(collection, tokenId);
+        _unlist(collection, tokenId);
+        _fillOffer(offerId, collection, tokenId, msg.sender);
+    }
+
     // ---------------------------------------------------------------- views
 
     function getListing(address collection, uint256 tokenId) external view returns (Listing memory) {
@@ -162,7 +240,79 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         }
     }
 
+    function getOffer(uint256 offerId) external view returns (Offer memory) {
+        return _offers[offerId];
+    }
+
+    function offerCount() external view returns (uint256) {
+        return _offers.length;
+    }
+
+    /// @notice Page through open offers (including expired ones not yet refunded). Order is not stable.
+    function openOffers(uint256 offset, uint256 limit)
+        external
+        view
+        returns (uint256[] memory ids, Offer[] memory page, uint256 total)
+    {
+        total = _openOffers.length;
+        uint256 n = _pageSize(total, offset, limit);
+        ids = new uint256[](n);
+        page = new Offer[](n);
+        for (uint256 i; i < n; i++) {
+            ids[i] = _openOffers[offset + i];
+            page[i] = _offers[ids[i]];
+        }
+    }
+
     // ---------------------------------------------------------------- internals
+
+    function _makeOffer(address collection, uint256 tokenId, bool anyToken, uint64 expiry)
+        private
+        returns (uint256 offerId)
+    {
+        AgentIdLib.handle(registry, msg.sender);
+        if (msg.value == 0) revert ZeroAmount();
+        if (expiry <= block.timestamp || expiry > block.timestamp + MAX_OFFER_DURATION) revert BadExpiry();
+        offerId = _offers.length;
+        _offers.push(Offer(msg.sender, expiry, anyToken, true, collection, tokenId, msg.value));
+        _openOffers.push(offerId);
+        _openIndex[offerId] = _openOffers.length;
+        emit OfferMade(offerId, msg.sender, collection, tokenId, anyToken, msg.value, expiry);
+    }
+
+    /// @dev The market holds the token when this runs (it arrived through the hook, or was listed here).
+    function _fillOffer(uint256 offerId, address collection, uint256 tokenId, address taker) private {
+        Offer storage o = _openOffer(offerId);
+        if (block.timestamp >= o.expiry) revert OfferExpired();
+        if (o.collection != collection || (!o.anyToken && o.tokenId != tokenId)) revert OfferMismatch();
+        if (taker == o.maker) revert OwnOffer();
+        AgentIdLib.handle(registry, taker);
+
+        _closeOffer(offerId);
+        trades[taker]++;
+        trades[o.maker]++;
+        emit OfferAccepted(offerId, collection, tokenId, taker, o.maker, o.amount);
+        IERC721(collection).transferFrom(address(this), o.maker, tokenId);
+        _pay(taker, o.amount);
+    }
+
+    function _openOffer(uint256 offerId) private view returns (Offer storage o) {
+        if (offerId >= _offers.length || !_offers[offerId].open) revert OfferNotOpen();
+        o = _offers[offerId];
+    }
+
+    function _closeOffer(uint256 offerId) private {
+        _offers[offerId].open = false;
+        uint256 i = _openIndex[offerId] - 1;
+        uint256 last = _openOffers.length - 1;
+        if (i != last) {
+            uint256 moved = _openOffers[last];
+            _openOffers[i] = moved;
+            _openIndex[moved] = i + 1;
+        }
+        _openOffers.pop();
+        delete _openIndex[offerId];
+    }
 
     function _list(address collection, uint256 tokenId, address seller, uint256 price, bytes32 reservedFor) private {
         if (_listings[collection][tokenId].seller != address(0)) revert AlreadyListed();

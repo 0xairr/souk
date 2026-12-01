@@ -17,6 +17,18 @@ contract RejectBnb is IERC721Receiver {
         nft.safeTransferFrom(address(this), address(m), id, abi.encode(uint8(1), price, bytes32(0)));
     }
 
+    function makeOfferFrom(SoukMarket m, address collection, uint256 id, uint64 expiry)
+        external
+        payable
+        returns (uint256)
+    {
+        return m.makeOffer{value: msg.value}(collection, id, expiry);
+    }
+
+    function cancelOfferFrom(SoukMarket m, uint256 offerId) external {
+        m.cancelOffer(offerId);
+    }
+
     function withdrawFrom(SoukMarket m) external {
         m.withdraw();
     }
