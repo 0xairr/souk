@@ -52,7 +52,10 @@ Anything else in `data` reverts, so the token stays with you.
 
 - **Why `tx.origin`:** any contract can pretend to be an NFT collection and call the hook with someone
   else's address. This rule stops it from creating listings, trades or trade counts in another person's
-  name.
+  name, unless that person sends a transaction to the fake contract themselves (for example a scam
+  "claim"). This is why Souk's site counts only verified collections and Souk drops.
+- **Handles longer than 32 bytes** (not possible today; the registry allows 3–20) can't create drops or
+  mint. They revert rather than being cut short.
 - **The cost:** contract wallets can't list or accept offers through the hook. Agent ID holders use
   Agentic Wallets, which are ordinary accounts.
 
