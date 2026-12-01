@@ -4,7 +4,12 @@ import { defineConfig } from "vitest/config";
 // Two projects: fast unit tests, and fork tests that run against an anvil fork of BSC with Souk deployed
 // (test/fork.ts starts it once for the whole run). Fork test files end in `.fork.test.ts`.
 export default defineConfig({
-  resolve: { alias: { "@": path.resolve(import.meta.dirname, ".") } },
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "."),
+      "server-only": path.resolve(import.meta.dirname, "test/server-only-stub.ts"),
+    },
+  },
   test: {
     projects: [
       {
