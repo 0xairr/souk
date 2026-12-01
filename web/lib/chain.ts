@@ -1,0 +1,250 @@
+// Read-only access to Souk's contracts. Every function reads chain state directly (paged views + multicall);
+// there is no database. Pages wrap these in a 30 s cache; the functions themselves stay uncached and testable.
+import { zeroAddress, type Address, type Hex, type PublicClient } from "viem";
+import { agentIdRegistryAbi, erc721Abi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+
+export type ReaderCtx = {
+  client: PublicClient;
+  market: Address;
+  launchpad: Address;
+  registry: Address;
+  verified: { address: Address; name: string }[];
+  hiddenDrops: Set<string>;
+};
+
+export type Listing = { collection: Address; tokenId: bigint; seller: Address; reservedFor: Hex; price: bigint };
+export type Offer = {
+  id: bigint;
+  maker: Address;
+  expiry: bigint;
+  anyToken: boolean;
+  open: boolean;
+  collection: Address;
+  tokenId: bigint;
+  amount: bigint;
+  expired: boolean;
+};
+export type Sale = {
+  collection: Address;
+  tokenId: bigint;
+  seller: Address;
+  buyer: Address;
+  price: bigint;
+  time: bigint;
+  viaOffer: boolean;
+};
+export type DropSummary = {
+  address: Address;
+  creator: Address;
+  creatorHandle: string;
+  name: string;
+  symbol: string;
+  description: string;
+  image: string;
+  imageExt: string;
+  perTokenImage: boolean;
+  maxSupply: number;
+  perPerson: number;
+  price: bigint;
+  start: bigint;
+  end: bigint;
+  totalMinted: number;
+  allowlistOnly: boolean;
+};
+
+const PAGE = 200n;
+const OWNER_SCAN_CAP = 5_000;
+const MULTICALL_BATCH = 500;
+const lc = (a: string) => a.toLowerCase() as Address;
+
+/** Cheapest active listing price in a collection, or null if none. */
+export function collectionFloor(listings: Listing[], collection: Address): bigint | null {
+  const c = lc(collection);
+  let floor: bigint | null = null;
+  for (const l of listings) if (l.collection === c && (floor === null || l.price < floor)) floor = l.price;
+  return floor;
+}
+
+/** Multicall in batches of 500; a failed call becomes `undefined` instead of failing the batch. */
+export async function multicallAll<T>(client: PublicClient, contracts: readonly unknown[]): Promise<(T | undefined)[]> {
+  const out: (T | undefined)[] = [];
+  for (let i = 0; i < contracts.length; i += MULTICALL_BATCH) {
+    const res = await client.multicall({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      contracts: contracts.slice(i, i + MULTICALL_BATCH) as any,
+      allowFailure: true,
+      batchSize: 0,
+    });
+    for (const r of res) out.push(r.status === "success" ? (r.result as T) : undefined);
+  }
+  return out;
+}
+
+async function exists(client: PublicClient, collection: Address, id: number): Promise<boolean> {
+  try {
+    await client.readContract({ address: collection, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(id)] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Highest minted token id, for collections without totalSupply (7 of the 8 verified ones). Probes powers of
+ * two in one multicall, then binary-searches. Assumes ids are minted in sequence (true for these collections);
+ * a burned id exactly at a probe point can make it stop early.
+ */
+export async function highestId(client: PublicClient, collection: Address): Promise<number> {
+  const probes = Array.from({ length: 13 }, (_, i) => 2 ** i); // 1 .. 4096
+  const owners = await multicallAll<Address>(
+    client,
+    probes.map((id) => ({ address: collection, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(id)] })),
+  );
+  const firstMissing = owners.findIndex((o) => o === undefined);
+  if (firstMissing === 0) return 0; // no token 1: empty, or only token 0
+  if (firstMissing === -1) return OWNER_SCAN_CAP;
+  let lo = probes[firstMissing - 1];
+  let hi = probes[firstMissing];
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (await exists(client, collection, mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Token ids in [first, last] (capped at 5,000 ids) that `wallet` owns in `collection`. */
+export async function ownedIn(
+  client: PublicClient,
+  collection: Address,
+  wallet: Address,
+  first: number,
+  last: number,
+): Promise<bigint[]> {
+  last = Math.min(last, first + OWNER_SCAN_CAP - 1);
+  const ids = Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => BigInt(first + i));
+  const owners = await multicallAll<Address>(
+    client,
+    ids.map((id) => ({ address: collection, abi: erc721Abi, functionName: "ownerOf", args: [id] })),
+  );
+  return ids.filter((_, i) => owners[i] !== undefined && lc(owners[i]!) === lc(wallet));
+}
+
+export function souk(ctx: ReaderCtx) {
+  const { client } = ctx;
+  const market = { address: ctx.market, abi: soukMarketAbi } as const;
+  const launchpad = { address: ctx.launchpad, abi: soukLaunchpadAbi } as const;
+  const registry = { address: ctx.registry, abi: agentIdRegistryAbi } as const;
+
+  const chunkedMulticall = <T,>(contracts: readonly unknown[]) => multicallAll<T>(client, contracts);
+
+  async function getListings(): Promise<Listing[]> {
+    const all: Listing[] = [];
+    for (let offset = 0n; ; offset += PAGE) {
+      const [page, total] = await client.readContract({ ...market, functionName: "activeListings", args: [offset, PAGE] });
+      for (const l of page) {
+        all.push({ collection: lc(l.collection), tokenId: l.tokenId, seller: lc(l.seller), reservedFor: l.reservedFor, price: l.price });
+      }
+      if (offset + PAGE >= total) return all;
+    }
+  }
+
+  async function getOffers(): Promise<Offer[]> {
+    const now = (await client.getBlock()).timestamp;
+    const all: Offer[] = [];
+    for (let offset = 0n; ; offset += PAGE) {
+      const [ids, page, total] = await client.readContract({ ...market, functionName: "openOffers", args: [offset, PAGE] });
+      page.forEach((o, i) =>
+        all.push({ ...o, id: ids[i], maker: lc(o.maker), collection: lc(o.collection), expiry: BigInt(o.expiry), expired: BigInt(o.expiry) <= now }),
+      );
+      if (offset + PAGE >= total) return all;
+    }
+  }
+
+  /** Completed trades, newest first. */
+  async function getSales(limit?: number): Promise<Sale[]> {
+    const count = await client.readContract({ ...market, functionName: "saleCount" });
+    const want = limit === undefined ? count : BigInt(Math.min(limit, Number(count)));
+    const out: Sale[] = [];
+    for (let offset = count - want; offset < count; offset += PAGE) {
+      const [page] = await client.readContract({ ...market, functionName: "sales", args: [offset, PAGE] });
+      for (const s of page) out.push({ ...s, collection: lc(s.collection), seller: lc(s.seller), buyer: lc(s.buyer), time: BigInt(s.time) });
+    }
+    return out.slice(0, Number(want)).reverse();
+  }
+
+  async function dropAddresses(): Promise<Address[]> {
+    const all: Address[] = [];
+    for (let offset = 0n; ; offset += PAGE) {
+      const [page, total] = await client.readContract({ ...launchpad, functionName: "dropsPage", args: [offset, PAGE] });
+      all.push(...page.map(lc));
+      if (offset + PAGE >= total) return all;
+    }
+  }
+
+  /** All Souk drops except hidden ones, oldest first. */
+  async function getDrops(): Promise<DropSummary[]> {
+    const addrs = (await dropAddresses()).filter((a) => !ctx.hiddenDrops.has(a));
+    const infos = await chunkedMulticall<DropSummary>(addrs.map((address) => ({ address, abi: soukDropAbi, functionName: "info" })));
+    const out: DropSummary[] = [];
+    infos.forEach((info, i) => {
+      if (info) out.push({ ...info, address: addrs[i], creator: lc(info.creator) });
+    });
+    return out;
+  }
+
+  /** The `.ai` handles that minted each token of a drop, in token order. */
+  async function getDropMinters(drop: Address): Promise<string[]> {
+    const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+    const calls = Array.from({ length: info.totalMinted }, (_, i) => ({
+      address: drop,
+      abi: soukDropAbi,
+      functionName: "minterHandleOf",
+      args: [BigInt(i + 1)],
+    }));
+    return (await chunkedMulticall<string>(calls)).filter((h): h is string => !!h);
+  }
+
+  async function handleOf(who: Address): Promise<string | null> {
+    const h = await client.readContract({ ...registry, functionName: "handleOf", args: [who] });
+    return h ? h : null;
+  }
+
+  /** Verified collections plus Souk drops: the only collections shops and stats count. */
+  async function trustedCollections(): Promise<Set<string>> {
+    return new Set([...ctx.verified.map((v) => v.address), ...(await dropAddresses())]);
+  }
+
+  /** A `.ai` shop: only that person's active listings in trusted collections. Never their holdings. */
+  async function shopListings(handle: string): Promise<Listing[]> {
+    const owner = await client.readContract({ ...registry, functionName: "ownerOfHandle", args: [handle] });
+    if (owner === zeroAddress) return [];
+    const trusted = await trustedCollections();
+    return (await getListings()).filter((l) => l.seller === lc(owner) && trusted.has(l.collection));
+  }
+
+  /**
+   * NFTs a wallet holds in trusted collections (address in, never a name). Scans ownerOf over each
+   * collection's id range: Souk drops 1..totalMinted, others 0..highest minted id, capped at 5,000 ids.
+   */
+  async function holdings(wallet: Address, only?: Address[]): Promise<{ collection: Address; tokenId: bigint }[]> {
+    const drops = new Set(await dropAddresses());
+    const collections = (only ?? [...(await trustedCollections())]).map(lc);
+    const out: { collection: Address; tokenId: bigint }[] = [];
+    for (const collection of collections) {
+      let first = 0;
+      let last: number;
+      if (drops.has(collection)) {
+        first = 1;
+        last = (await client.readContract({ address: collection, abi: soukDropAbi, functionName: "info" })).totalMinted;
+      } else {
+        last = await highestId(client, collection);
+      }
+      for (const tokenId of await ownedIn(client, collection, wallet, first, last)) out.push({ collection, tokenId });
+    }
+    return out;
+  }
+
+  return { getListings, getOffers, getSales, getDrops, getDropMinters, handleOf, shopListings, holdings, trustedCollections };
+}
+
