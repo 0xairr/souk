@@ -151,6 +151,12 @@ contract MarketInvariantTest is Test {
 
     /// forge-config: default.invariant.runs = 64
     /// forge-config: default.invariant.depth = 64
+    function invariant_salesMatchTrades() public view {
+        assertEq(market.trades(alice) + market.trades(bob) + market.trades(carol), 2 * market.saleCount());
+    }
+
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 64
     function invariant_bnbFullyBacked() public view {
         (, SoukMarket.Offer[] memory open, uint256 n) = market.openOffers(0, type(uint256).max);
         uint256 sum;

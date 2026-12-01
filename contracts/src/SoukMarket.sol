@@ -45,6 +45,17 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         uint256 amount; // wei held by this contract
     }
 
+    /// @notice One completed trade. For an accepted offer, `seller` is the taker and `buyer` the offer maker.
+    struct Sale {
+        address collection;
+        uint256 tokenId;
+        address seller;
+        address buyer;
+        uint256 price;
+        uint64 time;
+        bool viaOffer;
+    }
+
     uint64 public constant MAX_OFFER_DURATION = 30 days;
 
     IAgentIdRegistry public immutable registry;
@@ -58,6 +69,7 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     /// @notice Completed trades (as buyer or seller, including accepted offers) per address.
     mapping(address => uint256) public trades;
 
+    Sale[] private _sales;
     Offer[] private _offers;
     uint256[] private _openOffers;
     mapping(uint256 offerId => uint256 indexPlusOne) private _openIndex;
@@ -172,6 +184,7 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         _unlist(collection, tokenId);
         trades[l.seller]++;
         trades[msg.sender]++;
+        _sales.push(Sale(collection, tokenId, l.seller, msg.sender, l.price, uint64(block.timestamp), false));
         emit Sold(collection, tokenId, l.seller, msg.sender, l.price);
         IERC721(collection).transferFrom(address(this), msg.sender, tokenId);
         _pay(l.seller, l.price);
@@ -243,6 +256,18 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         }
     }
 
+    function saleCount() external view returns (uint256) {
+        return _sales.length;
+    }
+
+    /// @notice Completed trades, oldest first (index 0 = the first sale ever).
+    function sales(uint256 offset, uint256 limit) external view returns (Sale[] memory page, uint256 total) {
+        total = _sales.length;
+        uint256 n = _pageSize(total, offset, limit);
+        page = new Sale[](n);
+        for (uint256 i; i < n; i++) page[i] = _sales[offset + i];
+    }
+
     function getOffer(uint256 offerId) external view returns (Offer memory) {
         return _offers[offerId];
     }
@@ -294,6 +319,7 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         _closeOffer(offerId);
         trades[taker]++;
         trades[o.maker]++;
+        _sales.push(Sale(collection, tokenId, taker, o.maker, o.amount, uint64(block.timestamp), true));
         emit OfferAccepted(offerId, collection, tokenId, taker, o.maker, o.amount);
         IERC721(collection).transferFrom(address(this), o.maker, tokenId);
         _pay(taker, o.amount);
