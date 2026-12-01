@@ -1,26 +1,511 @@
 @import "tailwindcss";
 
+/* Souk. A Moroccan souk, not a crypto dashboard: Majorelle-blue walls, tadelakt plaster, saffron, zellige green.
+   Flat painted colour only: no glow, gradients or drop shadows. One ornament: the zellige band. One motif: the
+   horseshoe arch every NFT sits in. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --majorelle: #2c3e9e;
+  --majorelle-deep: #22307c;
+  --saffron: #e5a03a;
+  --zellige: #1f6e5b;
+  --henna: #8e3b24;
+  --plaster: #eeede6;
+  --plaster-dark: #e1dfd4;
+  --ink: #1a1e3a;
+  --ink-soft: #4a4f6e;
+  --measure: 68ch;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--plaster);
+  color: var(--ink);
+  font-family: var(--font-text), system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: var(--plaster);
+}
+
+a {
+  color: var(--majorelle);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--saffron);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+.wordmark {
+  font-family: var(--font-display), serif;
+  font-weight: 400;
+  line-height: 1.08;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(2.4rem, 6vw, 4.4rem);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: clamp(1.6rem, 3.2vw, 2.2rem);
+}
+
+h3 {
+  font-size: 1.25rem;
+}
+
+p {
+  max-width: var(--measure);
+  margin: 0;
+}
+
+main {
+  display: block;
+}
+
+.section {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.section > h2 {
+  margin-bottom: 1.25rem;
+}
+
+.lede {
+  font-size: 1.15rem;
+  color: var(--ink-soft);
+  margin-top: 1rem;
+}
+
+/* ---------- the wall: header + hero share the painted Majorelle wall ---------- */
+
+.wall {
+  background: var(--majorelle);
+  color: var(--plaster);
+}
+
+.wall a {
+  color: var(--plaster);
+}
+
+.wall-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+
+.wordmark {
+  font-size: 2.1rem;
+  color: var(--saffron) !important;
+  text-decoration: none;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+nav a {
+  text-decoration: none;
+  font-weight: 500;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+.hero {
+  background: var(--majorelle);
+  color: var(--plaster);
+  border-top: 1px solid var(--majorelle-deep);
+}
+
+.hero-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 3.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: end;
+}
+
+@media (min-width: 900px) {
+  .hero-inner {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+}
+
+.hero h1 {
+  color: var(--plaster);
+}
+
+.hero .lede {
+  color: #d9dcef;
+}
+
+.hero-stalls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+
+.hero-stalls .stall:nth-child(2) {
+  transform: translateY(-1.5rem);
+}
+
+@media (max-width: 600px) {
+  .hero-stalls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-stalls > :nth-child(3) {
+    display: none;
+  }
+
+  .hero-stalls .stall:nth-child(2) {
+    transform: none;
+  }
+}
+
+/* ---------- the arch: every NFT sits in a horseshoe arch ---------- */
+
+.arch {
+  --arch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130' preserveAspectRatio='none'%3E%3Cpath d='M10 130V62A44 44 0 1 1 90 62V130Z'/%3E%3C/svg%3E");
+  aspect-ratio: 10 / 13;
+  background: var(--majorelle-deep);
+  mask-image: var(--arch);
+  mask-size: 100% 100%;
+  -webkit-mask-image: var(--arch);
+  -webkit-mask-size: 100% 100%;
+  padding: 7px;
+  box-sizing: border-box;
+}
+
+.hero .arch {
+  background: var(--saffron);
+}
+
+.arch-inner {
+  width: 100%;
+  height: 100%;
+  background: var(--plaster-dark);
+  mask-image: var(--arch);
+  mask-size: 100% 100%;
+  -webkit-mask-image: var(--arch);
+  -webkit-mask-size: 100% 100%;
+  display: grid;
+  place-items: center;
+}
+
+.arch-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.arch-empty {
+  width: 38%;
+  fill: none;
+  stroke: var(--zellige);
+  stroke-width: 1.5;
+}
+
+.arch-large {
+  max-width: 460px;
+  width: 100%;
+}
+
+/* ---------- stalls: a listing is an arch above a painted sign ---------- */
+
+.stalls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2rem 1.25rem;
+}
+
+.stall {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sign {
+  display: grid;
+  gap: 0.1rem;
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.7rem 0.6rem;
+  background: var(--plaster);
+  border: 2px solid var(--ink);
+  border-top-width: 5px;
+  border-top-color: var(--saffron);
+}
+
+.hero .sign {
+  color: var(--ink);
+}
+
+.sign-name {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.sign-price {
+  font-family: var(--font-display), serif;
+  font-size: 1.3rem;
+  color: var(--majorelle);
+  white-space: nowrap;
+}
+
+.sign-seller,
+.sign-reserved {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.stall:hover .sign,
+.stall:focus-visible .sign {
+  border-color: var(--majorelle);
+  border-top-color: var(--saffron);
+}
+
+/* ---------- how it works: a real sequence, so it is numbered ---------- */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  counter-reset: step;
+}
+
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.6rem 1fr;
+  gap: 0 0.8rem;
+}
+
+.steps li::before {
+  content: counter(step);
+  grid-row: span 2;
+  font-family: var(--font-display), serif;
+  font-size: 2.4rem;
+  line-height: 1;
+  color: var(--zellige);
+}
+
+.steps h3 {
+  margin-bottom: 0.25rem;
+}
+
+/* ---------- the agent prompt: a tile the visitor copies ---------- */
+
+.prompt {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  background: #fff;
+  border: 2px solid var(--zellige);
+  display: grid;
+  gap: 0.7rem;
+  max-width: 72ch;
+}
+
+.prompt figcaption {
+  font-weight: 600;
+}
+
+.prompt-text {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.button {
+  justify-self: start;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+  background: var(--saffron);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #f0b555;
+}
+
+/* ---------- tables: sales, offers, history ---------- */
+
+.ledger {
+  width: 100%;
+  max-width: 980px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.ledger th {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.4rem 0.6rem 0.4rem 0;
+  border-bottom: 2px solid var(--ink);
+}
+
+.ledger td {
+  padding: 0.45rem 0.6rem 0.45rem 0;
+  border-bottom: 1px solid var(--plaster-dark);
+  vertical-align: top;
+}
+
+.ledger td.num,
+.ledger th.num {
+  text-align: right;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+/* ---------- item and collection pages ---------- */
+
+.item {
+  display: grid;
+  gap: 2.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 860px) {
+  .item {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1.25rem;
+  margin: 1.25rem 0;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.price-big {
+  font-family: var(--font-display), serif;
+  font-size: 2rem;
+  color: var(--majorelle);
+}
+
+.stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--zellige);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.verified svg {
+  fill: var(--zellige);
+}
+
+.unverified {
+  color: var(--henna);
+  font-weight: 600;
+}
+
+.empty {
+  padding: 1.25rem 0;
+  color: var(--ink-soft);
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.risk {
+  color: var(--henna);
+  font-weight: 500;
+}
+
+.page-head {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 2rem;
+}
+
+/* ---------- footer: the one zellige band ---------- */
+
+.zellige {
+  height: 34px;
+  background-color: var(--zellige);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg fill='%23e5a03a'%3E%3Crect x='10' y='10' width='14' height='14'/%3E%3Crect x='10' y='10' width='14' height='14' transform='rotate(45 17 17)'/%3E%3C/g%3E%3Ccircle cx='17' cy='17' r='3.5' fill='%232c3e9e'/%3E%3Cg fill='%23eeede6'%3E%3Cpath d='M0 -5l5 5-5 5-5-5zM34 -5l5 5-5 5-5-5zM0 29l5 5-5 5-5-5zM34 29l5 5-5 5-5-5z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 34px 34px;
+  border-top: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+}
+
+footer {
+  margin-top: 3rem;
+  background: var(--majorelle);
+  color: var(--plaster);
+}
+
+footer a {
+  color: var(--plaster);
+}
+
+.footer-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 2.5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+footer .risk {
+  color: #ffd9a0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

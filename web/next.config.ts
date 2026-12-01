@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Every page shows live chain state and must return real 404s, so pages render per request
+  // (export const dynamic = "force-dynamic") instead of using Cache Components.
   turbopack: {
     rules: {
       "*.css": {

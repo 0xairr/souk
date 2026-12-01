@@ -1,0 +1,22 @@
+// The sentence a person pastes to their agent. It names the action, points at the plan API, and tells the agent
+// to show the summary and wait for a yes. The site never signs anything and never asks for a wallet connection.
+import type { PlanAction } from "./plan";
+
+export const WALLET_PLACEHOLDER = "MY_WALLET_ADDRESS";
+
+export function siteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+  if (explicit) return explicit.replace(/\/$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return vercel ? `https://${vercel}` : "https://souk.example";
+}
+
+export function planUrl(action: PlanAction, params: Record<string, string>): string {
+  const qs = new URLSearchParams({ ...params, from: WALLET_PLACEHOLDER }).toString();
+  return `${siteUrl()}/api/plan/${action}?${qs}`;
+}
+
+/** e.g. "Buy Relay #714 on Souk. Get the transaction from <url> (put my wallet address in from), …" */
+export function agentPrompt(what: string, action: PlanAction, params: Record<string, string>): string {
+  return `${what} on Souk. Get the transaction from ${planUrl(action, params)} with my Agentic Wallet address as "from", show me its summary and warnings, and send it with baw contract-call only after I say yes.`;
+}

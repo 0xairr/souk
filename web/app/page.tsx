@@ -1,69 +1,154 @@
-import Image from "next/image";
+import Link from "next/link";
+import { AgentPrompt } from "@/components/AgentPrompt";
+import { ListingCard } from "@/components/ListingCard";
+import { NftImage } from "@/components/NftImage";
+import { EscrowNote } from "@/components/RiskNote";
+import { ago, bnb, collectionLabel, drops, handleOf, listings, sales, short } from "@/lib/data";
+import { agentPrompt } from "@/lib/prompts";
+import type { Address } from "viem";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+async function trusted<T extends { collection: Address }>(items: T[]): Promise<T[]> {
+  const labels = await Promise.all(items.map((i) => collectionLabel(i.collection)));
+  return items.filter((_, i) => labels[i] !== null);
+}
+
+export default async function Home() {
+  const [allListings, allSales, allDrops] = await Promise.all([listings(), sales(), drops()]);
+  const onMarket = await trusted(allListings);
+  const recent = (await trusted(allSales)).slice(0, 8);
+  const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
+  const genesis = allDrops.find((d) => d.address === genesisAddr);
+  const heroStalls = onMarket.slice(0, 3);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <section className="hero">
+        <div className="hero-inner">
+          <div>
+            <h1>Trade NFTs through your agent.</h1>
+            <p className="lede">
+              Souk is an NFT market on BNB Chain where every buyer and seller holds an Agent ID. You tell your agent
+              what to buy or sell, it shows you the exact transaction, and nothing moves until you say yes.
+            </p>
+          </div>
+          <div className="hero-stalls">
+            {heroStalls.map((l) => (
+              <ListingCard key={`${l.collection}-${l.tokenId}`} listing={l} />
+            ))}
+            {Array.from({ length: 3 - heroStalls.length }, (_, i) => (
+              <div className="stall" key={`open-${i}`}>
+                <NftImage src={null} alt="An open stall" />
+                <div className="sign">
+                  <span className="sign-name">Open stall</span>
+                  <span className="sign-seller">Your listing could be here</span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+      </section>
+
+      <section className="section">
+        <h2>How it works</h2>
+        <ol className="steps">
+          <li>
+            <h3>Ask your agent</h3>
+            <p>Say what you want, like “list my Relay #714 on Souk for 0.02 BNB”.</p>
+          </li>
+          <li>
+            <h3>Check the plan</h3>
+            <p>Your agent gets the exact transaction from Souk and shows you what moves, and where.</p>
+          </li>
+          <li>
+            <h3>Say yes</h3>
+            <p>It sends it from your Agentic Wallet. You can cancel a listing or an offer any time.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section className="section">
+        {onMarket.length ? (
+          <>
+            <h2>On the market</h2>
+            <div className="stalls">
+              {onMarket.map((l) => (
+                <ListingCard key={`${l.collection}-${l.tokenId}`} listing={l} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="stack">
+            <h2>Nothing is listed yet</h2>
+            <p>List an NFT from any hackathon collection by asking your agent. Buyers see it here right away.</p>
+            <AgentPrompt
+              title="List an NFT"
+              prompt={agentPrompt("List my NFT", "list", { collection: "COLLECTION_ADDRESS", tokenId: "TOKEN_ID", price: "PRICE_IN_BNB" })}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </div>
+        )}
+        <div style={{ marginTop: "1.25rem" }}>
+          <EscrowNote />
         </div>
-      </main>
-    </div>
+      </section>
+
+      {genesis && (
+        <section className="section">
+          <div className="item">
+            <NftImage src={genesis.image.startsWith("data:image/") ? genesis.image : null} alt="Souk Genesis" size="large" />
+            <div className="stack">
+              <h2>Souk Genesis</h2>
+              <p>
+                Free, one per Agent ID. Each token records the .ai name that minted it. {genesis.totalMinted} of{" "}
+                {genesis.maxSupply} minted.
+              </p>
+              <AgentPrompt title="Mint Souk Genesis" prompt={agentPrompt("Mint 1 Souk Genesis", "mint", { drop: genesis.address, qty: "1" })} />
+              <Link href={`/drops/${genesis.address}`}>See who minted it</Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="section">
+        <h2>Recent sales</h2>
+        {recent.length ? (
+          <div className="table-wrap">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th>NFT</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th className="num">Price</th>
+                  <th>When</th>
+                </tr>
+              </thead>
+              <tbody>
+                {await Promise.all(
+                  recent.map(async (s, i) => {
+                    const [label, seller, buyer] = await Promise.all([collectionLabel(s.collection), handleOf(s.seller), handleOf(s.buyer)]);
+                    const name = `${label?.name} #${s.tokenId}`;
+                    return (
+                      <tr key={i}>
+                        <td>
+                          <Link href={`/c/${s.collection}/${s.tokenId}`}>{name}</Link>
+                        </td>
+                        <td>{seller ? `${seller}.ai` : short(s.seller)}</td>
+                        <td>{buyer ? `${buyer}.ai` : short(s.buyer)}</td>
+                        <td className="num">{bnb(s.price)}</td>
+                        <td>{ago(s.time)}</td>
+                      </tr>
+                    );
+                  }),
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="empty">No sales yet. The first one will show here.</p>
+        )}
+      </section>
+    </>
   );
 }
