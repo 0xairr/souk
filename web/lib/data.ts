@@ -9,6 +9,8 @@ import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
 import { nameRisk, type CollectionLabel } from "./prompts";
 import { readerCtx } from "./server";
+import { loadConfig } from "./config";
+import { computeStats, type Stats } from "./stats";
 
 const { memo } = createMemo(30_000, 5_000);
 
@@ -89,3 +91,18 @@ export function ago(unixSeconds: bigint, now = Date.now() / 1000) {
 }
 
 export const byCollection = (ls: Listing[], c: Address) => ls.filter((l) => l.collection === c);
+
+/** Honest public figures (lib/stats.ts), recomputed at most every 30 s from every sale, listing, offer and mint. */
+export const stats = (): Promise<Stats> =>
+  memo("stats", async () => {
+    const r = reader();
+    const [allSales, ls, os, ds] = await Promise.all([r.getSales(), listings(), offers(), drops()]);
+    const minters = new Map(await Promise.all(ds.map(async (d) => [d.address, await dropMinters(d.address)] as const)));
+    const handles = [...new Set([...minters.values()].flat())];
+    const addrs = await r.ownerOfHandles(handles);
+    const handleToAddress = new Map<string, string>();
+    handles.forEach((h, i) => addrs[i] && handleToAddress.set(h, addrs[i]!));
+    const ctx = readerCtx();
+    const trusted = new Set<string>([...ctx.verified.map((v) => v.address), ...ds.map((d) => d.address)]);
+    return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own: loadConfig().ownWallets });
+  });

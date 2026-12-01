@@ -91,6 +91,7 @@ describe("pages", () => {
     expect(html).toContain("NFT prices can go to zero.");
     expect(html.includes("Nothing is listed yet") || html.includes("On the market")).toBe(true);
     expect(html).toContain("sits in the Souk contract, not your wallet");
+    expect(html).toContain("Souk so far");
   });
 
   it("a verified collection page names the collection", async () => {

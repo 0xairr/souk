@@ -3,7 +3,8 @@ import { AgentPrompt } from "@/components/AgentPrompt";
 import { ListingCard } from "@/components/ListingCard";
 import { NftImage } from "@/components/NftImage";
 import { EscrowNote } from "@/components/RiskNote";
-import { ago, bnb, collectionLabel, drops, handleOf, listings, sales, short } from "@/lib/data";
+import { ago, bnb, collectionLabel, drops, handleOf, listings, sales, short, stats } from "@/lib/data";
+import { STAT_NOTES } from "@/lib/stats";
 import { agentPrompt } from "@/lib/prompts";
 import type { Address } from "viem";
 
@@ -15,7 +16,7 @@ async function trusted<T extends { collection: Address }>(items: T[]): Promise<T
 }
 
 export default async function Home() {
-  const [allListings, allSales, allDrops] = await Promise.all([listings(), sales(), drops()]);
+  const [allListings, allSales, allDrops, st] = await Promise.all([listings(), sales(), drops(), stats()]);
   const onMarket = await trusted(allListings);
   const recent = (await trusted(allSales)).slice(0, 8);
   const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
@@ -48,6 +49,37 @@ export default async function Home() {
             ))}
           </div>
         </div>
+      </section>
+
+      <section className="section">
+        <h2>Souk so far</h2>
+        {st.agentIdsActive === 0 ? (
+          <p className="empty">No trades yet. Every figure here will come straight from the chain.</p>
+        ) : (
+          <dl className="figures">
+            <div>
+              <dt>{st.agentIdsActive}</dt>
+              <dd>
+                Agent ID holders have used Souk
+                <span className="note">{STAT_NOTES.agentIdsActive}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>{st.trades}</dt>
+              <dd>
+                {st.trades === 1 ? "trade" : "trades"}, worth {bnb(st.volumeWei)}
+                <span className="note">{STAT_NOTES.trades}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>{st.minters}</dt>
+              <dd>
+                people minted from {st.drops} {st.drops === 1 ? "drop" : "drops"}
+                <span className="note">{STAT_NOTES.minters}</span>
+              </dd>
+            </div>
+          </dl>
+        )}
       </section>
 
       <section className="section">

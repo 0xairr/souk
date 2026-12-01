@@ -205,6 +205,14 @@ export function souk(ctx: ReaderCtx) {
     return (await chunkedMulticall<string>(calls)).filter((h): h is string => !!h);
   }
 
+  /** Address of each .ai handle (null if none), in one multicall. */
+  async function ownerOfHandles(handles: string[]): Promise<(Address | null)[]> {
+    const res = await chunkedMulticall<Address>(
+      handles.map((h) => ({ ...registry, functionName: "ownerOfHandle", args: [h] })),
+    );
+    return res.map((a) => (a && a !== zeroAddress ? lc(a) : null));
+  }
+
   async function handleOf(who: Address): Promise<string | null> {
     const h = await client.readContract({ ...registry, functionName: "handleOf", args: [who] });
     return h ? h : null;
@@ -245,6 +253,6 @@ export function souk(ctx: ReaderCtx) {
     return out;
   }
 
-  return { getListings, getOffers, getSales, getDrops, getDropMinters, handleOf, shopListings, holdings, trustedCollections };
+  return { getListings, getOffers, getSales, getDrops, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
 }
 
