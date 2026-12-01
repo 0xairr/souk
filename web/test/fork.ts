@@ -2,13 +2,12 @@
 // real hackathon NFTs) with Souk freshly deployed from ../contracts/out. Holders are impersonated only locally.
 import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import type { TestProject } from "vitest/node";
 import { createPublicClient, createWalletClient, http, type Abi, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bsc } from "viem/chains";
 
-const PORT = 8547;
-const RPC = `http://127.0.0.1:${PORT}`;
 const REGISTRY = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f";
 // anvil's well-known first dev account (public test key, local fork only)
 const DEV_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
@@ -47,8 +46,22 @@ async function waitForRpc(url: string, tries = 60): Promise<void> {
 
 let anvil: ChildProcess | undefined;
 
+/** A free local port, so a previous run's anvil that is still shutting down never blocks this one. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const { port } = srv.address() as { port: number };
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
 export default async function setup(project: TestProject) {
   const forkUrl = process.env.SOUK_FORK_RPC ?? "https://bsc-rpc.publicnode.com";
+  const PORT = await freePort();
+  const RPC = `http://127.0.0.1:${PORT}`;
   anvil = spawn("anvil", ["--fork-url", forkUrl, "--chain-id", "56", "--port", String(PORT), "--silent"], {
     stdio: "ignore",
   });

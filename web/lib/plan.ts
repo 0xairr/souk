@@ -1,0 +1,480 @@
+// The agent plan API: turns "list my Relay #714 for 0.02" into the exact transaction, a ready
+// `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
+// the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
+import {
+  BaseError,
+  decodeErrorResult,
+  encodeAbiParameters,
+  encodeFunctionData,
+  erc721Abi,
+  formatEther,
+  isAddress,
+  keccak256,
+  parseEther,
+  toBytes,
+  zeroAddress,
+  zeroHash,
+  type Abi,
+  type Address,
+  type Hex,
+} from "viem";
+import { agentIdRegistryAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import type { ReaderCtx } from "./chain";
+
+export const PLAN_ACTIONS = [
+  "list",
+  "buy",
+  "cancel",
+  "set-price",
+  "offer",
+  "collection-offer",
+  "accept",
+  "cancel-offer",
+  "withdraw",
+  "create-drop",
+  "mint",
+  "drop-withdraw",
+] as const;
+export type PlanAction = (typeof PLAN_ACTIONS)[number];
+
+export const RISK_WARNING = "NFT prices can go to zero. Souk doesn't vet unverified collections and promises no returns.";
+export const UNVERIFIED_WARNING = "This collection is not verified by Souk; check the address.";
+export const ESCROW_NOTE = "While listed, the NFT sits in the Souk market contract, not your wallet.";
+
+export type PlanTx = { to: Address; value: string; inputData: Hex };
+export type PlanOk = { ok: true; action: PlanAction; summary: string; tx: PlanTx; command: string; warnings: string[] };
+export type PlanErr = { ok: false; action: string; error: string; code: string };
+export type PlanResult = PlanOk | PlanErr;
+
+/** Malformed request (HTTP 400), as opposed to a well-formed request that would fail on-chain (ok:false). */
+export class PlanInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PlanInputError";
+  }
+}
+
+// ------------------------------------------------------------------ revert reasons in plain English
+
+const ERROR_TEXT: Record<string, string> = {
+  NoAgentId: "This wallet doesn't hold an Agent ID. Souk is only for Agent ID holders.",
+  HandleTooLong: "This .ai name is too long for Souk drops.",
+  NotOwnerSending: "Only the NFT's owner can do this, sending from their own wallet.",
+  BadData: "The transfer data is malformed.",
+  NotReceived: "The market did not receive the NFT.",
+  AlreadyListed: "This NFT is already listed.",
+  ZeroPrice: "The price must be more than 0.",
+  NotListed: "This NFT isn't listed on Souk.",
+  NotSeller: "Only the seller can do this.",
+  WrongPayment: "The amount sent doesn't match the price.",
+  OwnListing: "You can't buy your own listing.",
+  NotReservedForYou: "This listing is reserved for another .ai name.",
+  NothingOwed: "Souk isn't holding any BNB for this wallet.",
+  PaymentFailed: "Sending the BNB to this wallet failed.",
+  BadExpiry: "Offers must last between 1 and 30 days.",
+  ZeroAmount: "The offer must be more than 0 BNB.",
+  OfferNotOpen: "This offer is no longer open.",
+  OfferExpired: "This offer has expired.",
+  OfferMismatch: "This offer is for a different NFT or collection.",
+  OwnOffer: "You can't accept your own offer.",
+  NotYourOffer: "Only the offer's maker can cancel it before it expires.",
+  ZeroQty: "Mint at least 1.",
+  NotStarted: "This drop's mint hasn't started yet.",
+  Ended: "This drop's mint has ended.",
+  NotAllowlisted: "Your .ai name isn't on this drop's allowlist.",
+  OverPerPerson: "That's more than this drop allows per person.",
+  SoldOut: "There aren't enough left in this drop.",
+  NotCreator: "Only the drop's creator can do this.",
+  NotAllowlistDrop: "This drop has no allowlist.",
+  WithdrawFailed: "Sending the proceeds to the creator failed.",
+  ERC721NonexistentToken: "That token doesn't exist.",
+  ERC721IncorrectOwner: "This wallet doesn't own that NFT.",
+  ERC721InsufficientApproval: "This wallet can't move that NFT.",
+  ERC721InvalidReceiver: "The NFT contract refused the transfer.",
+};
+
+const CONFIG_HINT: Record<string, string> = {
+  name: "Use 1-64 characters without quotes, backslashes or line breaks.",
+  symbol: "Use 1-16 characters without quotes, backslashes or line breaks.",
+  description: "Use at most 1000 characters without quotes, backslashes or line breaks.",
+  image: "Use an ipfs:// link or a data:image/ URI (a collection needs an ipfs:// folder ending in /).",
+  imageExt: "A collection needs a file extension like .png; a single-image drop needs none.",
+  maxSupply: "Use 1 to 100,000.",
+  perPerson: "Use 1 to 100, and no more than the supply.",
+  end: "The end must be after the start.",
+  allowlist: "Use at most 1000 names.",
+};
+
+const LIB_ERRORS = [
+  { type: "error", name: "NoAgentId", inputs: [] },
+  { type: "error", name: "HandleTooLong", inputs: [] },
+] as const;
+
+const ERRORS_ABI: Abi = (() => {
+  const seen = new Set<string>();
+  const out: Abi[number][] = [];
+  for (const item of [...soukMarketAbi, ...soukDropAbi, ...soukLaunchpadAbi, ...LIB_ERRORS] as Abi) {
+    if (item.type === "error" && !seen.has(item.name)) {
+      seen.add(item.name);
+      out.push(item);
+    }
+  }
+  return out;
+})();
+
+function revertData(err: unknown): Hex | undefined {
+  if (!(err instanceof BaseError)) return undefined;
+  const found = err.walk((e) => {
+    const d = (e as { data?: unknown }).data;
+    return typeof d === "string" ? d.startsWith("0x") : typeof (d as { data?: unknown })?.data === "string";
+  }) as { data?: unknown } | null;
+  const d = found?.data;
+  if (typeof d === "string") return d as Hex;
+  const inner = (d as { data?: unknown })?.data;
+  return typeof inner === "string" ? (inner as Hex) : undefined;
+}
+
+function explainRevert(action: string, err: unknown): PlanErr {
+  const message = err instanceof BaseError ? `${err.shortMessage} ${err.details ?? ""}` : String(err);
+  if (/exceeds the balance|insufficient funds/i.test(message)) {
+    return { ok: false, action, code: "INSUFFICIENT_FUNDS", error: "This wallet doesn't have enough BNB to pay for this and its gas." };
+  }
+  const data = revertData(err);
+  if (data && data !== "0x") {
+    try {
+      const decoded = decodeErrorResult({ abi: ERRORS_ABI, data });
+      if (decoded.errorName === "BadConfig") {
+        const field = String(decoded.args?.[0] ?? "");
+        return { ok: false, action, code: "BadConfig", error: `The drop's ${field} isn't allowed. ${CONFIG_HINT[field] ?? ""}`.trim() };
+      }
+      const text = ERROR_TEXT[decoded.errorName];
+      if (text) return { ok: false, action, code: decoded.errorName, error: text };
+      return { ok: false, action, code: decoded.errorName, error: `The transaction would fail on-chain (${decoded.errorName}).` };
+    } catch {
+      // not one of ours
+    }
+  }
+  const short = err instanceof BaseError ? err.shortMessage : String(err);
+  return { ok: false, action, code: "REVERTED", error: `The transaction would fail on-chain: ${short}` };
+}
+
+// ------------------------------------------------------------------ params
+
+const fail = (action: string, code: string, error: string): PlanErr => ({ ok: false, action, code, error });
+
+function addr(p: URLSearchParams, key: string): Address {
+  const v = p.get(key)?.trim();
+  if (!v || !isAddress(v, { strict: false })) throw new PlanInputError(`${key} must be a 0x address`);
+  return v.toLowerCase() as Address;
+}
+
+function uint(p: URLSearchParams, key: string): bigint {
+  const v = p.get(key)?.trim();
+  if (!v || !/^\d{1,78}$/.test(v)) throw new PlanInputError(`${key} must be a whole number`);
+  return BigInt(v);
+}
+
+function bnb(p: URLSearchParams, key: string): bigint {
+  const v = p.get(key)?.trim();
+  if (!v || !/^\d{1,12}(\.\d{1,18})?$/.test(v)) throw new PlanInputError(`${key} must be an amount in BNB, like 0.01`);
+  return parseEther(v);
+}
+
+const fmt = (wei: bigint) => formatEther(wei);
+
+// ------------------------------------------------------------------ builders (pure)
+
+export function bawCommand(from: Address, tx: PlanTx): string {
+  return `baw contract-call preview --binanceChainId 56 --from ${from} --to ${tx.to} --value ${tx.value} --inputData ${tx.inputData} --json`;
+}
+
+export function buildListTx(
+  market: Address,
+  o: { from: Address; collection: Address; tokenId: bigint; price: bigint; reservedFor?: string },
+): PlanTx {
+  const data = encodeAbiParameters(
+    [{ type: "uint8" }, { type: "uint256" }, { type: "bytes32" }],
+    [1, o.price, o.reservedFor ? keccak256(toBytes(o.reservedFor)) : zeroHash],
+  );
+  return {
+    to: o.collection,
+    value: "0",
+    inputData: encodeFunctionData({ abi: erc721Abi, functionName: "safeTransferFrom", args: [o.from, market, o.tokenId, data] }),
+  };
+}
+
+function buildAcceptViaHookTx(market: Address, o: { from: Address; collection: Address; tokenId: bigint; offerId: bigint }): PlanTx {
+  const data = encodeAbiParameters([{ type: "uint8" }, { type: "uint256" }], [2, o.offerId]);
+  return {
+    to: o.collection,
+    value: "0",
+    inputData: encodeFunctionData({ abi: erc721Abi, functionName: "safeTransferFrom", args: [o.from, market, o.tokenId, data] }),
+  };
+}
+
+function marketTx(market: Address, value: bigint, data: Hex): PlanTx {
+  return { to: market, value: value.toString(), inputData: data };
+}
+
+// ------------------------------------------------------------------ the planner
+
+type DropJson = {
+  name: string;
+  symbol: string;
+  description?: string;
+  image: string;
+  imageExt?: string;
+  perTokenImage?: boolean;
+  maxSupply: number;
+  perPerson: number;
+  price?: string;
+  start?: number;
+  end?: number;
+  allowlist?: string[];
+};
+
+function parseDropConfig(raw: string | null) {
+  if (!raw) throw new PlanInputError("config is required (base64url JSON)");
+  let c: DropJson;
+  try {
+    c = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+  } catch {
+    throw new PlanInputError("config must be base64url-encoded JSON");
+  }
+  const str = (v: unknown, k: string) => {
+    if (typeof v !== "string") throw new PlanInputError(`config.${k} must be text`);
+    return v;
+  };
+  const int = (v: unknown, k: string, dflt?: number) => {
+    if (v === undefined && dflt !== undefined) return dflt;
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 0) throw new PlanInputError(`config.${k} must be a whole number`);
+    return v;
+  };
+  const price = c.price === undefined ? "0" : str(c.price, "price");
+  if (!/^\d{1,12}(\.\d{1,18})?$/.test(price)) throw new PlanInputError("config.price must be an amount in BNB, like 0.01");
+  const allow = c.allowlist ?? [];
+  if (!Array.isArray(allow) || allow.some((h) => typeof h !== "string" || !/^[a-z0-9]{1,64}$/.test(h))) {
+    throw new PlanInputError("config.allowlist must be a list of .ai names without the .ai");
+  }
+  return {
+    handles: allow,
+    cfg: {
+      name: str(c.name, "name"),
+      symbol: str(c.symbol, "symbol"),
+      description: c.description === undefined ? "" : str(c.description, "description"),
+      image: str(c.image, "image"),
+      imageExt: c.imageExt === undefined ? "" : str(c.imageExt, "imageExt"),
+      perTokenImage: c.perTokenImage === true,
+      maxSupply: int(c.maxSupply, "maxSupply"),
+      perPerson: int(c.perPerson, "perPerson"),
+      price: parseEther(price),
+      start: BigInt(int(c.start, "start", 0)),
+      end: BigInt(int(c.end, "end", 0)),
+      allowlist: allow.map((h) => keccak256(toBytes(h))),
+    },
+  };
+}
+
+export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams): Promise<PlanResult> {
+  if (!(PLAN_ACTIONS as readonly string[]).includes(actionRaw)) {
+    throw new PlanInputError(`unknown action "${actionRaw}"; use one of ${PLAN_ACTIONS.join(", ")}`);
+  }
+  const action = actionRaw as PlanAction;
+  const from = addr(p, "from");
+  const { client } = ctx;
+  const market = { address: ctx.market, abi: soukMarketAbi } as const;
+
+  // ---- validate everything we can before touching the chain
+  let price = 0n;
+  let days = 0;
+  if (action === "list" || action === "set-price") {
+    price = bnb(p, "price");
+    if (price === 0n) return fail(action, "BAD_PRICE", "The price must be more than 0 BNB.");
+  }
+  if (action === "offer" || action === "collection-offer") {
+    price = bnb(p, "amount");
+    if (price === 0n) return fail(action, "BAD_PRICE", "The offer must be more than 0 BNB.");
+    const d = p.get("days")?.trim() ?? "";
+    if (!/^\d{1,3}$/.test(d)) throw new PlanInputError("days must be a whole number of days");
+    days = Number(d);
+    if (days < 1 || days > 30) return fail(action, "BAD_DAYS", "Offers must last between 1 and 30 days.");
+  }
+  const needsToken = ["list", "buy", "cancel", "set-price", "offer", "accept"].includes(action);
+  const tokenId = needsToken ? uint(p, "tokenId") : 0n;
+  const collection = ["list", "buy", "cancel", "set-price", "offer", "collection-offer"].includes(action)
+    ? addr(p, "collection")
+    : (zeroAddress as Address);
+  const reservedFor = p.get("reservedFor")?.trim().replace(/\.ai$/, "") || undefined;
+  if (reservedFor !== undefined && !/^[a-z0-9]{1,64}$/.test(reservedFor)) {
+    throw new PlanInputError("reservedFor must be a .ai name like bob");
+  }
+  const offerId = action === "accept" || action === "cancel-offer" ? uint(p, "offerId") : 0n;
+  const drop = action === "mint" || action === "drop-withdraw" ? addr(p, "drop") : (zeroAddress as Address);
+  const qty = action === "mint" ? uint(p, "qty") : 0n;
+  const dropConfig = action === "create-drop" ? parseDropConfig(p.get("config")) : undefined;
+
+  // ---- chain helpers
+  const handleOf = async (a: Address) =>
+    (await client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "handleOf", args: [a] })) || null;
+  const ownerOf = async (c: Address, id: bigint) => {
+    try {
+      return ((await client.readContract({ address: c, abi: erc721Abi, functionName: "ownerOf", args: [id] })) as Address).toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+  const isDrop = (c: Address) => client.readContract({ address: ctx.launchpad, abi: soukLaunchpadAbi, functionName: "isDrop", args: [c] });
+  const trusted = async (c: Address) => ctx.verified.some((v) => v.address === c) || (await isDrop(c));
+  const nameOf = async (c: Address) => {
+    const v = ctx.verified.find((x) => x.address === c);
+    if (v) return v.name;
+    if (await isDrop(c)) return (await client.readContract({ address: c, abi: soukDropAbi, functionName: "name" })) as string;
+    try {
+      const n = (await client.readContract({ address: c, abi: erc721Abi, functionName: "name" })) as string;
+      return `${n} (unverified)`;
+    } catch {
+      return "Unverified collection";
+    }
+  };
+  const tradeWarnings = async (c: Address) => [RISK_WARNING, ...((await trusted(c)) ? [] : [UNVERIFIED_WARNING])];
+  const now = async () => (await client.getBlock()).timestamp;
+
+  const done = async (summary: string, tx: PlanTx, warnings: string[]): Promise<PlanResult> => {
+    try {
+      await client.call({ account: from, to: tx.to, data: tx.inputData, value: BigInt(tx.value) });
+    } catch (err) {
+      return explainRevert(action, err);
+    }
+    return { ok: true, action, summary, tx, command: bawCommand(from, tx), warnings };
+  };
+
+  switch (action) {
+    case "list": {
+      const owner = await ownerOf(collection, tokenId);
+      const name = await nameOf(collection);
+      if (owner !== from) {
+        const where = owner === ctx.market ? " It's listed on Souk already." : "";
+        return fail(action, "NOT_OWNER", `This wallet doesn't own ${name} #${tokenId}.${where}`);
+      }
+      if (reservedFor) {
+        const target = await client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "ownerOfHandle", args: [reservedFor] });
+        if (target === zeroAddress) return fail(action, "UNKNOWN_NAME", `${reservedFor}.ai isn't an Agent ID.`);
+      }
+      const summary =
+        `List ${name} #${tokenId} on Souk for ${fmt(price)} BNB. It moves into the Souk market contract until sold or cancelled; you can cancel any time. No approval needed.` +
+        (reservedFor ? ` Only ${reservedFor}.ai can buy it.` : "");
+      return done(summary, buildListTx(ctx.market, { from, collection, tokenId, price, reservedFor }), [...(await tradeWarnings(collection)), ESCROW_NOTE]);
+    }
+    case "buy": {
+      const l = await client.readContract({ ...market, functionName: "getListing", args: [collection, tokenId] });
+      const name = await nameOf(collection);
+      if (l.seller === zeroAddress) return fail(action, "NotListed", ERROR_TEXT.NotListed);
+      const seller = (await handleOf(l.seller)) ?? l.seller;
+      return done(
+        `Buy ${name} #${tokenId} for ${fmt(l.price)} BNB from ${seller}.ai.`,
+        marketTx(ctx.market, l.price, encodeFunctionData({ abi: soukMarketAbi, functionName: "buy", args: [collection, tokenId] })),
+        await tradeWarnings(collection),
+      );
+    }
+    case "cancel": {
+      const name = await nameOf(collection);
+      return done(
+        `Cancel your Souk listing of ${name} #${tokenId}; it comes back to your wallet.`,
+        marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "cancel", args: [collection, tokenId] })),
+        [],
+      );
+    }
+    case "set-price": {
+      const name = await nameOf(collection);
+      return done(
+        `Change the price of ${name} #${tokenId} on Souk to ${fmt(price)} BNB.`,
+        marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "setPrice", args: [collection, tokenId, price] })),
+        await tradeWarnings(collection),
+      );
+    }
+    case "offer":
+    case "collection-offer": {
+      const name = await nameOf(collection);
+      const expiry = (await now()) + BigInt(days) * 86_400n;
+      const data =
+        action === "offer"
+          ? encodeFunctionData({ abi: soukMarketAbi, functionName: "makeOffer", args: [collection, tokenId, expiry] })
+          : encodeFunctionData({ abi: soukMarketAbi, functionName: "makeCollectionOffer", args: [collection, expiry] });
+      const what = action === "offer" ? `${name} #${tokenId}` : `any one ${name} NFT`;
+      return done(
+        `Offer ${fmt(price)} BNB for ${what}, valid for ${days} day${days === 1 ? "" : "s"}. The BNB is held by the Souk market until the offer is accepted, cancelled, or refunded after it expires.`,
+        marketTx(ctx.market, price, data),
+        await tradeWarnings(collection),
+      );
+    }
+    case "accept": {
+      const count = await client.readContract({ ...market, functionName: "offerCount" });
+      if (offerId >= count) return fail(action, "OfferNotOpen", ERROR_TEXT.OfferNotOpen);
+      const o = await client.readContract({ ...market, functionName: "getOffer", args: [offerId] });
+      const c = o.collection.toLowerCase() as Address;
+      const name = await nameOf(c);
+      const maker = (await handleOf(o.maker)) ?? o.maker;
+      const summary = `Accept the ${fmt(o.amount)} BNB offer for ${name} #${tokenId} from ${maker}.ai. The NFT goes to them and the BNB to you.`;
+      const l = await client.readContract({ ...market, functionName: "getListing", args: [c, tokenId] });
+      if (l.seller.toLowerCase() === from) {
+        return done(
+          summary,
+          marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "acceptOffer", args: [offerId, tokenId] })),
+          await tradeWarnings(c),
+        );
+      }
+      if ((await ownerOf(c, tokenId)) !== from) return fail(action, "NOT_OWNER", `This wallet doesn't own ${name} #${tokenId}.`);
+      return done(summary, buildAcceptViaHookTx(ctx.market, { from, collection: c, tokenId, offerId }), await tradeWarnings(c));
+    }
+    case "cancel-offer": {
+      const count = await client.readContract({ ...market, functionName: "offerCount" });
+      if (offerId >= count) return fail(action, "OfferNotOpen", ERROR_TEXT.OfferNotOpen);
+      const o = await client.readContract({ ...market, functionName: "getOffer", args: [offerId] });
+      const maker = (await handleOf(o.maker)) ?? o.maker;
+      return done(
+        `Cancel offer #${offerId} and send its ${fmt(o.amount)} BNB back to ${maker}.ai.`,
+        marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "cancelOffer", args: [offerId] })),
+        [],
+      );
+    }
+    case "withdraw": {
+      const owed = await client.readContract({ ...market, functionName: "owed", args: [from] });
+      if (owed === 0n) return fail(action, "NothingOwed", ERROR_TEXT.NothingOwed);
+      return done(
+        `Withdraw ${fmt(owed)} BNB that Souk is holding for you.`,
+        marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "withdraw" })),
+        [],
+      );
+    }
+    case "create-drop": {
+      const { cfg, handles } = dropConfig!;
+      const priceText = cfg.price === 0n ? "free" : `${fmt(cfg.price)} BNB each`;
+      const allow = handles.length ? `, open only to ${handles.length} listed .ai name${handles.length === 1 ? "" : "s"}` : ", open to every Agent ID";
+      return done(
+        `Create the drop "${cfg.name}": up to ${cfg.maxSupply}, ${priceText}, ${cfg.perPerson} per person${allow}. You are the creator; price, supply and limits can't change later.`,
+        { to: ctx.launchpad, value: "0", inputData: encodeFunctionData({ abi: soukLaunchpadAbi, functionName: "createDrop", args: [cfg] }) },
+        [RISK_WARNING],
+      );
+    }
+    case "mint": {
+      if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
+      const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+      const total = info.price * qty;
+      return done(
+        `Mint ${qty} from "${info.name}" for ${total === 0n ? "free" : `${fmt(total)} BNB`}.`,
+        { to: drop, value: total.toString(), inputData: encodeFunctionData({ abi: soukDropAbi, functionName: "mint", args: [qty] }) },
+        [RISK_WARNING],
+      );
+    }
+    case "drop-withdraw": {
+      if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
+      const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+      const balance = await client.getBalance({ address: drop });
+      return done(
+        `Send ${fmt(balance)} BNB of mint proceeds from "${info.name}" to its creator ${info.creatorHandle}.ai.`,
+        { to: drop, value: "0", inputData: encodeFunctionData({ abi: soukDropAbi, functionName: "withdraw" }) },
+        [],
+      );
+    }
+  }
+}

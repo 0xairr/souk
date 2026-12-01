@@ -11,8 +11,9 @@ it("reads a real Relay listing, its sale and the buyer's holdings from the fork"
   const holder = await client.readContract({ address: RELAY, abi: erc721Abi, functionName: "ownerOf", args: [714n] });
   if (!(await reader.handleOf(holder))) t.skip();
 
-  expect(await reader.getListings()).toHaveLength(0);
-  expect(await reader.getSales()).toHaveLength(0);
+  // fork state is shared by every fork test file, so counts are relative
+  const listedBefore = (await reader.getListings()).length;
+  const soldBefore = (await reader.getSales()).length;
 
   const price = parseEther("0.01");
   const seller = await impersonate(holder);
@@ -20,7 +21,7 @@ it("reads a real Relay listing, its sale and the buyer's holdings from the fork"
     [{ type: "uint8" }, { type: "uint256" }, { type: "bytes32" }],
     [1, price, zeroHash],
   );
-  await client.waitForTransactionReceipt({
+  const listed = await client.waitForTransactionReceipt({
     hash: await seller.writeContract({
       address: RELAY,
       abi: erc721Abi,
@@ -28,16 +29,21 @@ it("reads a real Relay listing, its sale and the buyer's holdings from the fork"
       args: [holder, ctx.market, 714n, listData],
     }),
   });
+  expect(listed.status).toBe("success");
 
   const listings = await reader.getListings();
-  expect(listings).toHaveLength(1);
-  expect(listings[0]).toMatchObject({ collection: RELAY, tokenId: 714n, seller: holder.toLowerCase(), price });
+  expect(listings).toHaveLength(listedBefore + 1);
+  expect(listings.find((l) => l.collection === RELAY && l.tokenId === 714n)).toMatchObject({ collection: RELAY, tokenId: 714n, seller: holder.toLowerCase(), price });
   expect(collectionFloor(listings, RELAY)).toBe(price);
   expect(collectionFloor(listings, AGENT_AI)).toBeNull();
-  expect(await reader.shopListings((await reader.handleOf(holder))!)).toHaveLength(1);
+  expect(await reader.shopListings((await reader.handleOf(holder))!)).toContainEqual(
+    expect.objectContaining({ collection: RELAY, tokenId: 714n }),
+  );
 
-  const buyer = await impersonate(AGENT_AI);
-  await client.waitForTransactionReceipt({
+  // the buyer must not be the seller (fork state is shared, so the holder may already be AGENT_AI)
+  const buyerAddr = holder.toLowerCase() === AGENT_AI ? OTHER_AI : AGENT_AI;
+  const buyer = await impersonate(buyerAddr);
+  const bought = await client.waitForTransactionReceipt({
     hash: await buyer.writeContract({
       address: ctx.market,
       abi: soukMarketAbi,
@@ -46,10 +52,12 @@ it("reads a real Relay listing, its sale and the buyer's holdings from the fork"
       value: price,
     }),
   });
+  expect(bought.status).toBe("success");
 
-  expect(await reader.getListings()).toHaveLength(0);
+  expect(await reader.getListings()).toHaveLength(listedBefore);
+  expect(await reader.getSales()).toHaveLength(soldBefore + 1);
   const sales = await reader.getSales(1);
-  expect(sales[0]).toMatchObject({ collection: RELAY, tokenId: 714n, buyer: AGENT_AI, price, viaOffer: false });
+  expect(sales[0]).toMatchObject({ collection: RELAY, tokenId: 714n, buyer: buyerAddr, price, viaOffer: false });
   expect(await reader.handleOf(AGENT_AI)).toBe("agent");
   expect(await reader.handleOf("0x000000000000000000000000000000000000dEaD")).toBeNull();
 });

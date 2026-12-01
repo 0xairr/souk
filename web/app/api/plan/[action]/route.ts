@@ -1,0 +1,17 @@
+import type { NextRequest } from "next/server";
+import { plan, PlanInputError } from "@/lib/plan";
+import { readerCtx } from "@/lib/server";
+
+// Plans read live chain state, so they are never cached.
+export async function GET(req: NextRequest, { params }: { params: Promise<{ action: string }> }) {
+  const { action } = await params;
+  const headers = { "cache-control": "no-store" };
+  try {
+    return Response.json(await plan(readerCtx(), action, req.nextUrl.searchParams), { headers });
+  } catch (e) {
+    if (e instanceof PlanInputError) {
+      return Response.json({ ok: false, action, code: "BAD_PARAMS", error: e.message }, { status: 400, headers });
+    }
+    throw e;
+  }
+}
