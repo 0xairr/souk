@@ -6,20 +6,11 @@ import { erc721Abi } from "viem";
 import { soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
+import { createMemo } from "./memo";
+import type { CollectionLabel } from "./prompts";
 import { readerCtx } from "./server";
 
-const TTL = 30_000;
-const store = new Map<string, { at: number; value: Promise<unknown> }>();
-
-function memo<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const now = Date.now();
-  const hit = store.get(key);
-  if (hit && now - hit.at < TTL) return hit.value as Promise<T>;
-  const value = fn();
-  store.set(key, { at: now, value });
-  value.catch(() => store.delete(key));
-  return value;
-}
+const { memo } = createMemo(30_000, 5_000);
 
 const reader = () => souk(readerCtx());
 
@@ -56,16 +47,23 @@ export const ownerOf = (c: Address, id: bigint) =>
     }
   });
 
-/** What a collection is called on Souk: a verified name, a Souk drop's name, or null for an unverified one. */
+/**
+ * How Souk labels a collection: one of the checked hackathon collections ("verified"), a Souk drop (named by its
+ * creator, so never shown as verified, and flagged if it copies a verified name), or null for anything else.
+ */
 export const collectionLabel = (c: Address) =>
-  memo(`label:${c}`, async (): Promise<{ name: string; verified: boolean; isDrop: boolean } | null> => {
+  memo(`label:${c}`, async (): Promise<CollectionLabel | null> => {
     const ctx = readerCtx();
     const v = ctx.verified.find((x) => x.address === c);
-    if (v) return { name: v.name, verified: true, isDrop: false };
+    if (v) return { name: v.name, kind: "verified" };
     const isDrop = await ctx.client.readContract({ address: ctx.launchpad, abi: soukLaunchpadAbi, functionName: "isDrop", args: [c] });
     if (isDrop && !ctx.hiddenDrops.has(c)) {
       const d = (await drops()).find((x) => x.address === c);
-      if (d) return { name: d.name, verified: true, isDrop: true };
+      if (d) {
+        const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const copiesVerified = ctx.verified.some((x) => norm(x.name) === norm(d.name));
+        return { name: d.name, kind: "drop", creatorHandle: d.creatorHandle, copiesVerified };
+      }
     }
     return null;
   });

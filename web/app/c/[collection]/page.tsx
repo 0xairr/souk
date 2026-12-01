@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { ListingCard } from "@/components/ListingCard";
 import { EscrowNote } from "@/components/RiskNote";
-import { Verified } from "@/components/Verified";
+import { CollectionMark } from "@/components/CollectionMark";
 import { collectionFloor } from "@/lib/chain";
 import { ago, bnb, byCollection, collectionLabel, handleOf, listings, offers, parseCollection, sales, short } from "@/lib/data";
-import { agentPrompt } from "@/lib/prompts";
+import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +19,13 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
   const open = allOffers.filter((o) => o.collection === c && !o.expired);
   const sold = allSales.filter((s) => s.collection === c).slice(0, 20);
   const name = label?.name ?? "Unverified collection";
+  const subject = promptSubject(label, c);
 
   return (
     <section className="section">
       <div className="page-head">
         <h1>{name}</h1>
-        {label ? (
-          <Verified />
-        ) : (
-          <p className="unverified">Souk hasn&apos;t checked this collection. It could copy a real one; compare the address.</p>
-        )}
+        <CollectionMark label={label} />
         <p>
           Contract <a href={`https://bscscan.com/address/${c}`}>{c}</a>
         </p>
@@ -47,12 +44,12 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
         )}
         <EscrowNote />
         <AgentPrompt
-          title={`List one of your ${name} NFTs`}
-          prompt={agentPrompt(`List my ${name} #TOKEN_ID for PRICE BNB`, "list", { collection: c, tokenId: "TOKEN_ID", price: "PRICE" })}
+          title="List one of your NFTs from this collection"
+          prompt={agentPrompt(`List my NFT #TOKEN_ID from ${subject} for PRICE BNB`, "list", { collection: c, tokenId: "TOKEN_ID", price: "PRICE" })}
         />
         <AgentPrompt
-          title={`Offer on any ${name} NFT`}
-          prompt={agentPrompt(`Offer AMOUNT BNB for any ${name} NFT, valid for 7 days`, "collection-offer", { collection: c, amount: "AMOUNT", days: "7" })}
+          title="Offer on any NFT in this collection"
+          prompt={agentPrompt(`Offer AMOUNT BNB for any NFT from ${subject}, valid for 7 days`, "collection-offer", { collection: c, amount: "AMOUNT", days: "7" })}
         />
       </div>
 

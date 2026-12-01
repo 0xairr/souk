@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { NftImage } from "@/components/NftImage";
 import { EscrowNote } from "@/components/RiskNote";
-import { Verified } from "@/components/Verified";
+import { CollectionMark } from "@/components/CollectionMark";
 import { ago, bnb, collectionLabel, handleOf, listings, meta, offers, ownerOf, parseCollection, sales, short } from "@/lib/data";
-import { agentPrompt } from "@/lib/prompts";
+import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,8 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
   const listing = allListings.find((l) => l.collection === c && l.tokenId === id);
   const m = label ? await meta(c, id) : null;
   const name = `${label?.name ?? "Unverified collection"} #${id}`;
+  // instruction text never carries creator-written names: verified names, or the address
+  const subject = `${promptSubject(label, c)} #${id}`;
   const holder = listing ? listing.seller : owner;
   const holderName = await handleOf(holder);
   const who = holderName ? `${holderName}.ai` : short(holder);
@@ -38,7 +40,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
         <NftImage src={m?.image ?? null} alt={name} size="large" />
         <div className="stack">
           <h1>{name}</h1>
-          {label ? <Verified /> : <p className="unverified">Souk hasn&apos;t checked this collection. Compare the address.</p>}
+          <CollectionMark label={label} />
           <dl className="facts">
             <dt>{listing ? "Listed by" : "Owner"}</dt>
             <dd>{who}</dd>
@@ -50,16 +52,16 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
             </dd>
           </dl>
           {listing ? (
-            <AgentPrompt title="Buy it" prompt={agentPrompt(`Buy ${name} for ${bnb(listing.price)}`, "buy", params_)} />
+            <AgentPrompt title="Buy it" prompt={agentPrompt(`Buy ${subject} for ${bnb(listing.price)}`, "buy", params_)} />
           ) : (
             <AgentPrompt
               title="Own it? List it"
-              prompt={agentPrompt(`List my ${name} for PRICE BNB`, "list", { ...params_, price: "PRICE" })}
+              prompt={agentPrompt(`List my ${subject} for PRICE BNB`, "list", { ...params_, price: "PRICE" })}
             />
           )}
           <AgentPrompt
             title="Make an offer"
-            prompt={agentPrompt(`Offer AMOUNT BNB for ${name}, valid for 7 days`, "offer", { ...params_, amount: "AMOUNT", days: "7" })}
+            prompt={agentPrompt(`Offer AMOUNT BNB for ${subject}, valid for 7 days`, "offer", { ...params_, amount: "AMOUNT", days: "7" })}
           />
           <EscrowNote />
           {m?.attributes.length ? (
@@ -107,7 +109,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
           </div>
           <AgentPrompt
             title="Accept an offer (owner only)"
-            prompt={agentPrompt(`Accept offer #OFFER_ID for ${name}`, "accept", { offerId: "OFFER_ID", tokenId: id.toString() })}
+            prompt={agentPrompt(`Accept offer #OFFER_ID for ${subject}`, "accept", { offerId: "OFFER_ID", tokenId: id.toString() })}
           />
         </div>
       ) : (

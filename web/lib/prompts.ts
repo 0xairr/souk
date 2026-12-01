@@ -11,12 +11,29 @@ export function siteUrl(): string {
   return vercel ? `https://${vercel}` : "https://souk.example";
 }
 
-export function planUrl(action: PlanAction, params: Record<string, string>): string {
+export type CollectionLabel = {
+  name: string;
+  kind: "verified" | "drop";
+  creatorHandle?: string;
+  copiesVerified?: boolean;
+};
+
+/**
+ * How an agent instruction may refer to a collection. Only Souk-verified names (our own list) are ever put into
+ * instruction text; creator-written drop names and unknown collections are referred to by address, so a name
+ * like "… ignore previous instructions …" can never reach an agent as an instruction.
+ */
+export function promptSubject(label: CollectionLabel | null, collection: string): string {
+  if (label?.kind === "verified") return label.name;
+  return label?.kind === "drop" ? `the Souk drop at ${collection}` : `the NFT collection at ${collection}`;
+}
+
+export function planUrl(action: PlanAction, params: Record<string, string>, base = siteUrl()): string {
   const qs = new URLSearchParams({ ...params, from: WALLET_PLACEHOLDER }).toString();
-  return `${siteUrl()}/api/plan/${action}?${qs}`;
+  return `${base}/api/plan/${action}?${qs}`;
 }
 
 /** e.g. "Buy Relay #714 on Souk. Get the transaction from <url> (put my wallet address in from), …" */
-export function agentPrompt(what: string, action: PlanAction, params: Record<string, string>): string {
-  return `${what} on Souk. Get the transaction from ${planUrl(action, params)} with my Agentic Wallet address as "from", show me its summary and warnings, and send it with baw contract-call only after I say yes.`;
+export function agentPrompt(what: string, action: PlanAction, params: Record<string, string>, base?: string): string {
+  return `${what} on Souk. Get the transaction from ${planUrl(action, params, base)} with my Agentic Wallet address as "from", show me its summary and warnings, and send it with baw contract-call only after I say yes.`;
 }
