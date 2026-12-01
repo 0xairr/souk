@@ -47,9 +47,16 @@ LIST   = abi.encode(uint8(1), uint256 priceWei, bytes32 reservedFor) // reserved
 ACCEPT = abi.encode(uint8(2), uint256 offerId)
 ```
 
-The owner must send the token themselves (`operator == from`). Anything else in `data` reverts, so the
-token stays with you. Offers last at most 30 days. While an NFT is listed it sits in the market
-contract, not in your wallet.
+The owner must send the token themselves, from their own wallet (`operator == from == tx.origin`).
+Anything else in `data` reverts, so the token stays with you.
+
+- **Why `tx.origin`:** any contract can pretend to be an NFT collection and call the hook with someone
+  else's address. This rule stops it from creating listings, trades or trade counts in another person's
+  name.
+- **The cost:** contract wallets can't list or accept offers through the hook. Agent ID holders use
+  Agentic Wallets, which are ordinary accounts.
+
+Offers last at most 30 days. While an NFT is listed it sits in the market contract, not in your wallet.
 
 ## Powers (complete list)
 

@@ -28,7 +28,7 @@ contract MarketHandler is Test {
         price = bound(price, 1, 10 ether);
         bytes32 reservedFor = reserveSeed % 4 == 3 ? bytes32(0) : keccak256(bytes(names[reserveSeed % 4]));
         if (reserveSeed % 2 == 0) reservedFor = 0; // half of listings are public
-        vm.prank(owner);
+        vm.prank(owner, owner);
         nft.safeTransferFrom(owner, address(market), id, abi.encode(uint8(1), price, reservedFor));
     }
 
@@ -92,7 +92,7 @@ contract MarketHandler is Test {
         uint256 id = o.anyToken ? _id(idSeed) : o.tokenId;
         address owner = nft.ownerOf(id);
         if (owner == address(market) || owner == o.maker) return;
-        vm.prank(owner);
+        vm.prank(owner, owner);
         nft.safeTransferFrom(owner, address(market), id, abi.encode(uint8(2), offerId));
     }
 

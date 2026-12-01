@@ -5,6 +5,7 @@ import {DropFixture} from "./helpers/DropFixture.sol";
 import {SoukLaunchpad} from "../src/SoukLaunchpad.sol";
 import {SoukDrop, DropConfig, DropInfo} from "../src/SoukDrop.sol";
 import {AgentIdLib} from "../src/AgentIdLib.sol";
+import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 
 contract LaunchpadTest is DropFixture {
     function test_createDrop_clonesAndInitialises() public {
@@ -41,6 +42,14 @@ contract LaunchpadTest is DropFixture {
         address impl = launchpad.implementation();
         vm.expectRevert(SoukDrop.AlreadyInitialized.selector);
         SoukDrop(impl).initialize(bob, "bob", editionConfig());
+    }
+
+    /// @dev Final review I2: a third party must not clone the verified implementation and claim any creator name.
+    function test_initialize_onlyByLaunchpad() public {
+        SoukDrop fake = SoukDrop(Clones.clone(launchpad.implementation()));
+        vm.prank(nobody);
+        vm.expectRevert(SoukDrop.NotLaunchpad.selector);
+        fake.initialize(nobody, "alice", editionConfig());
     }
 
     function test_createDrop_allowlistStored() public {

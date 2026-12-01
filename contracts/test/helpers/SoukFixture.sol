@@ -41,7 +41,7 @@ abstract contract SoukFixture is Test {
     }
 
     function list(address who, uint256 id, uint256 price, bytes32 reservedFor) internal {
-        vm.prank(who);
+        vm.prank(who, who);
         nft.safeTransferFrom(who, address(market), id, listData(price, reservedFor));
     }
 }

@@ -23,7 +23,7 @@ contract MarketListTest is SoukFixture {
     }
 
     function test_list_revertsWithoutAgentId() public {
-        vm.prank(nobody);
+        vm.prank(nobody, nobody);
         vm.expectRevert(AgentIdLib.NoAgentId.selector);
         nft.safeTransferFrom(nobody, address(market), 9, listData(1 ether, 0));
     }
@@ -31,19 +31,19 @@ contract MarketListTest is SoukFixture {
     function test_list_revertsWhenOperatorIsNotOwner() public {
         vm.prank(alice);
         nft.setApprovalForAll(carol, true); // test-only: proves operators are refused
-        vm.prank(carol);
+        vm.prank(carol, carol);
         vm.expectRevert(SoukMarket.NotOwnerSending.selector);
         nft.safeTransferFrom(alice, address(market), 1, listData(1 ether, 0));
     }
 
     function test_list_revertsOnZeroPrice() public {
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.ZeroPrice.selector);
         nft.safeTransferFrom(alice, address(market), 1, listData(0, 0));
     }
 
     function test_list_revertsOnEmptyOrUnknownData() public {
-        vm.startPrank(alice);
+        vm.startPrank(alice, alice);
         vm.expectRevert(SoukMarket.BadData.selector);
         nft.safeTransferFrom(alice, address(market), 1, "");
         vm.expectRevert(SoukMarket.BadData.selector);
@@ -52,7 +52,7 @@ contract MarketListTest is SoukFixture {
     }
 
     function test_hook_directCallWithoutToken_reverts() public {
-        vm.prank(address(nft));
+        vm.prank(address(nft), alice); // origin = the claimed owner, so the custody check is what fails
         vm.expectRevert(SoukMarket.NotReceived.selector);
         market.onERC721Received(alice, alice, 1, listData(1 ether, 0));
     }

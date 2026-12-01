@@ -4,7 +4,6 @@ pragma solidity 0.8.28;
 import {SoukFixture} from "./helpers/SoukFixture.sol";
 import {SoukMarket} from "../src/SoukMarket.sol";
 import {AgentIdLib} from "../src/AgentIdLib.sol";
-import {RejectBnb} from "./mocks/RejectBnb.sol";
 
 contract MarketBuyTest is SoukFixture {
     function test_buy_movesNftAndPaysSeller() public {
@@ -54,26 +53,6 @@ contract MarketBuyTest is SoukFixture {
         vm.prank(bob);
         market.buy{value: 1 ether}(address(nft), 1);
         assertEq(nft.ownerOf(1), bob);
-    }
-
-    function test_buy_sellerRejectsBnb_creditsOwed() public {
-        RejectBnb r = new RejectBnb();
-        reg.set(address(r), "rejector");
-        nft.mint(address(r), 7);
-        r.list(nft, market, 7, 1 ether);
-        vm.expectEmit(address(market));
-        emit SoukMarket.Credited(address(r), 1 ether);
-        vm.prank(bob);
-        market.buy{value: 1 ether}(address(nft), 7);
-        assertEq(nft.ownerOf(7), bob);
-        assertEq(market.owed(address(r)), 1 ether);
-        assertEq(address(market).balance, 1 ether);
-        vm.expectRevert(SoukMarket.PaymentFailed.selector);
-        r.withdrawFrom(market);
-        r.setAccept(true);
-        r.withdrawFrom(market);
-        assertEq(market.owed(address(r)), 0);
-        assertEq(address(r).balance, 1 ether);
     }
 
     function test_withdraw_revertsWhenNothingOwed() public {

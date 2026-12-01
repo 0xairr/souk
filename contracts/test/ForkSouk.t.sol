@@ -48,7 +48,7 @@ contract ForkSoukTest is Test {
 
     function test_fork_relay_listAndBuy() public onlyFork {
         address seller = _holder(RELAY, RELAY_ID);
-        vm.prank(seller);
+        vm.prank(seller, seller);
         IERC721(RELAY).safeTransferFrom(seller, address(market), RELAY_ID, abi.encode(uint8(1), 0.01 ether, bytes32(0)));
         assertEq(IERC721(RELAY).ownerOf(RELAY_ID), address(market));
         uint256 before = seller.balance;
@@ -60,7 +60,7 @@ contract ForkSoukTest is Test {
 
     function test_fork_relay_reservedForAgent() public onlyFork {
         address seller = _holder(RELAY, RELAY_ID);
-        vm.prank(seller);
+        vm.prank(seller, seller);
         IERC721(RELAY).safeTransferFrom(
             seller, address(market), RELAY_ID, abi.encode(uint8(1), 0.01 ether, keccak256("agent"))
         );
@@ -77,7 +77,7 @@ contract ForkSoukTest is Test {
         vm.prank(OTHER_AI);
         uint256 offerId = market.makeCollectionOffer{value: 0.02 ether}(AGENTBADGE, uint64(block.timestamp + 1 days));
         uint256 before = holder.balance;
-        vm.prank(holder);
+        vm.prank(holder, holder);
         IERC721(AGENTBADGE).safeTransferFrom(holder, address(market), AGENTBADGE_ID, abi.encode(uint8(2), offerId));
         assertEq(IERC721(AGENTBADGE).ownerOf(AGENTBADGE_ID), OTHER_AI);
         assertEq(holder.balance - before, 0.02 ether);

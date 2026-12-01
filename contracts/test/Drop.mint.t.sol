@@ -153,6 +153,16 @@ contract DropMintTest is DropFixture {
         assertEq(address(d).balance, 0);
     }
 
+    /// @dev Final review I3: a handle that can't be stored whole must revert, never be cut (two people would share a name).
+    function test_mint_handleOver32Bytes_reverts() public {
+        SoukDrop d = create(alice, editionConfig());
+        address longName = makeAddr("longName");
+        reg.set(longName, "abcdefghijabcdefghijabcdefghijabzz"); // 34 bytes
+        vm.prank(longName);
+        vm.expectRevert(AgentIdLib.HandleTooLong.selector);
+        d.mint(1);
+    }
+
     function test_minterHandleOf_revertsForUnminted() public {
         SoukDrop d = create(alice, editionConfig());
         vm.expectRevert();

@@ -117,13 +117,16 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
 
     // ---------------------------------------------------------------- listing
 
-    /// @dev `msg.sender` is the collection. The owner must send the token themselves (operator == from).
+    /// @dev `msg.sender` is the collection. The owner must send the token themselves, from their own wallet:
+    ///      operator == from == tx.origin. A collection is untrusted (anyone can deploy one that calls this hook
+    ///      with any `from`), so `tx.origin` is what proves `from` really acted. Consequence: contract wallets
+    ///      cannot list or accept offers through the hook; Agent ID holders' Agentic Wallets are EOAs.
     function onERC721Received(address operator, address from, uint256 tokenId, bytes calldata data)
         external
         nonReentrant
         returns (bytes4)
     {
-        if (operator != from) revert NotOwnerSending();
+        if (operator != from || tx.origin != from) revert NotOwnerSending();
         if (data.length < 32) revert BadData();
         if (IERC721(msg.sender).ownerOf(tokenId) != address(this)) revert NotReceived();
         AgentIdLib.handle(registry, from);

@@ -62,6 +62,12 @@ contract AgentIdLibTest is Test {
         assertEq(h.labelhash("bob"), keccak256("bob"));
     }
 
+    function test_pack_revertsOver32Bytes() public {
+        assertEq(h.unpack(h.pack("abcdefghijabcdefghijabcdefghijab")), "abcdefghijabcdefghijabcdefghijab"); // 32 fits
+        vm.expectRevert(AgentIdLib.HandleTooLong.selector);
+        h.pack("abcdefghijabcdefghijabcdefghijabc"); // 33
+    }
+
     function test_packUnpack_roundTrips() public view {
         assertEq(h.unpack(h.pack("alice")), "alice");
         assertEq(h.unpack(h.pack("abcdefghij0123456789")), "abcdefghij0123456789");

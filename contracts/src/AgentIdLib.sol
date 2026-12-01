@@ -7,6 +7,7 @@ import {IAgentIdRegistry} from "./IAgentIdRegistry.sol";
 ///         the registry reports a token AND a non-empty handle (the handle is what Souk records and checks).
 library AgentIdLib {
     error NoAgentId();
+    error HandleTooLong();
 
     /// @return The caller's handle (without ".ai"). Reverts NoAgentId for non-holders or an empty handle.
     function handle(IAgentIdRegistry reg, address who) internal view returns (string memory) {
@@ -21,8 +22,10 @@ library AgentIdLib {
         return keccak256(bytes(h));
     }
 
-    /// @notice Packs a handle into one word. Handles are [a-z0-9]{3,20}, so they always fit.
+    /// @notice Packs a handle into one word. Handles are [a-z0-9]{3,20} today, but the registry owner can raise the
+    ///         maximum (up to 64), so a handle that doesn't fit reverts rather than being cut.
     function pack(string memory h) internal pure returns (bytes32) {
+        if (bytes(h).length > 32) revert HandleTooLong();
         return bytes32(bytes(h));
     }
 

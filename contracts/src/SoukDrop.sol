@@ -55,6 +55,8 @@ contract SoukDrop is ERC721 {
     uint256 public constant MAX_ALLOWLIST = 1000;
 
     IAgentIdRegistry public immutable registry;
+    /// @dev The launchpad that deployed the implementation. Clones share immutables, so only it can initialise one.
+    address private immutable _factory;
 
     bool private _initialized;
     address public launchpad;
@@ -85,6 +87,7 @@ contract SoukDrop is ERC721 {
     event Withdrawn(address indexed to, uint256 amount);
 
     error AlreadyInitialized();
+    error NotLaunchpad();
     error BadConfig(string field);
     error ZeroQty();
     error NotStarted();
@@ -105,11 +108,13 @@ contract SoukDrop is ERC721 {
     /// @dev The implementation is locked at deployment; only clones are initialised (by the launchpad).
     constructor(IAgentIdRegistry registry_) ERC721("", "") {
         registry = registry_;
+        _factory = msg.sender;
         _initialized = true;
     }
 
     function initialize(address creator_, string calldata creatorHandle_, DropConfig calldata cfg) external {
         if (_initialized) revert AlreadyInitialized();
+        if (msg.sender != _factory) revert NotLaunchpad();
         _initialized = true;
         uint64 start_ = cfg.start == 0 ? uint64(block.timestamp) : cfg.start;
         _validate(cfg, start_);

@@ -51,7 +51,7 @@ contract MarketOffersTest is SoukFixture {
         uint256 before = alice.balance;
         vm.expectEmit(address(market));
         emit SoukMarket.OfferAccepted(id, address(nft), 1, alice, bob, 1 ether);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         nft.safeTransferFrom(alice, address(market), 1, acceptData(id));
         assertEq(nft.ownerOf(1), bob);
         assertEq(alice.balance - before, 1 ether);
@@ -64,7 +64,7 @@ contract MarketOffersTest is SoukFixture {
         vm.prank(bob);
         uint256 id = market.makeCollectionOffer{value: 1 ether}(address(nft), exp);
         assertTrue(market.getOffer(id).anyToken);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         nft.safeTransferFrom(alice, address(market), 3, acceptData(id));
         assertEq(nft.ownerOf(3), bob);
     }
@@ -72,12 +72,12 @@ contract MarketOffersTest is SoukFixture {
     function test_accept_reverts_wrongTokenOrCollection() public {
         vm.prank(bob);
         uint256 id = market.makeOffer{value: 1 ether}(address(nft), 1, exp);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.OfferMismatch.selector);
         nft.safeTransferFrom(alice, address(market), 2, acceptData(id));
         MockERC721 other = new MockERC721();
         other.mint(alice, 1);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.OfferMismatch.selector);
         other.safeTransferFrom(alice, address(market), 1, acceptData(id));
     }
@@ -85,32 +85,32 @@ contract MarketOffersTest is SoukFixture {
     function test_accept_reverts_ownOfferExpiredClosedNoAgentId() public {
         vm.prank(alice);
         uint256 own = market.makeCollectionOffer{value: 1 ether}(address(nft), exp);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.OwnOffer.selector);
         nft.safeTransferFrom(alice, address(market), 1, acceptData(own));
 
         vm.prank(bob);
         uint256 id = market.makeCollectionOffer{value: 1 ether}(address(nft), exp);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         nft.safeTransferFrom(alice, address(market), 1, acceptData(id));
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.OfferNotOpen.selector);
         nft.safeTransferFrom(alice, address(market), 2, acceptData(id));
 
-        vm.prank(nobody);
+        vm.prank(nobody, nobody);
         vm.expectRevert(AgentIdLib.NoAgentId.selector);
         nft.safeTransferFrom(nobody, address(market), 9, acceptData(own));
 
         vm.prank(carol);
         uint256 late = market.makeCollectionOffer{value: 1 ether}(address(nft), exp);
         vm.warp(exp);
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.OfferExpired.selector);
         nft.safeTransferFrom(alice, address(market), 2, acceptData(late));
     }
 
     function test_accept_reverts_unknownOfferId() public {
-        vm.prank(alice);
+        vm.prank(alice, alice);
         vm.expectRevert(SoukMarket.OfferNotOpen.selector);
         nft.safeTransferFrom(alice, address(market), 1, acceptData(42));
     }
@@ -136,7 +136,7 @@ contract MarketOffersTest is SoukFixture {
         list(alice, 1, 2 ether, 0);
         vm.prank(bob);
         market.buy{value: 2 ether}(address(nft), 1);
-        vm.prank(bob);
+        vm.prank(bob, bob);
         nft.safeTransferFrom(bob, address(market), 1, acceptData(id));
         assertEq(nft.ownerOf(1), carol);
     }
