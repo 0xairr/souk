@@ -101,14 +101,6 @@ function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
 
 const noSubscribe = () => () => {};
 
-const ASKS = [
-  "What's for sale on Souk under 0.05 BNB?",
-  "List my Relay #714 on Souk for 0.02 BNB",
-  "Mint Souk Genesis for me",
-  "Give my AgentBadge #12 to alice.ai on Souk",
-  "Launch cat.png on Souk as a free drop of 100, one per person",
-];
-
 /** One dialog for the whole site; any element with data-agent-sheet opens it. */
 export function AgentSheet({ site }: { site: string }) {
   const [open, setOpen] = useState(false);
@@ -147,7 +139,7 @@ export function AgentSheet({ site }: { site: string }) {
         <button ref={closeRef} type="button" className="icon sheet-x" aria-label="Close" onClick={() => setOpen(false)}>
           <CloseIcon />
         </button>
-        <h2 id="sheet-title">Use Souk with your agent</h2>
+        <h2 id="sheet-title">Add Souk to your agent</h2>
         <ol>
           <li>Turn on Developer Mode in your Binance Agentic Wallet (Settings, Developer Mode).</li>
           <li>Paste this line to your AI agent.</li>
@@ -158,16 +150,6 @@ export function AgentSheet({ site }: { site: string }) {
           <Copy text={line} />
         </div>
         <p className="note">No wallet connection and no keys. Your agent reads one file and sends transactions from your own wallet.</p>
-        <div className="chips">
-          <Copy text={`${base}/skill.md`} label="Copy skill.md link" />
-          <Copy text={`${base}/llms.txt`} label="Copy llms.txt link" />
-        </div>
-        <p className="note">Then just ask, for example:</p>
-        <div className="chips">
-          {ASKS.map((a) => (
-            <Copy key={a} text={a} label={a} />
-          ))}
-        </div>
         <p className="note">
           You need an Agent ID (a .ai name), the Agentic Wallet, and an agent that can run baw. <Link href="/agents" onClick={() => setOpen(false)}>Full guide</Link>
         </p>

@@ -50,7 +50,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <p>One line, and it can buy, sell, mint and launch for you.</p>
               </div>
               <button type="button" className="btn btn--acc" data-agent-sheet>
-                Get the line
+                Add Souk to your agent
               </button>
             </div>
             <div className="foot-grid">

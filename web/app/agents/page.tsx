@@ -40,7 +40,7 @@ export default async function AgentsPage() {
             Your agent reads <a href="/skill.md">skill.md</a> and learns everything Souk can do.
           </p>
           <button type="button" className="btn btn--acc" data-agent-sheet style={{ justifySelf: "start" }}>
-            Get the line to paste
+            Add Souk to your agent
           </button>
         </div>
         <div className="panel stack">
