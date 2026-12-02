@@ -4,7 +4,8 @@ import { AgentPrompt } from "@/components/AgentPrompt";
 import { AiName } from "@/components/AiName";
 import { NftImage } from "@/components/NftImage";
 import { bnb, dropMinters, dropPhases, drops, parseCollection } from "@/lib/data";
-import { dropStatus, phaseLabel, when } from "@/lib/dropStatus";
+import { dropDeadline, dropStatus, phaseLabel, when } from "@/lib/dropStatus";
+import { Clock } from "@/components/Countdown";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
 
@@ -26,6 +27,7 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
   // eslint-disable-next-line react-hooks/purity
   const now = BigInt(Math.floor(Date.now() / 1000));
   const st = dropStatus(drop, sched, now);
+  const deadline = dropDeadline(drop, sched, now);
   // The summary describes the phase that is open now (before anything opens: the first phase).
   const shownIdx = sched.current.started ? sched.current.index : 0;
   const shownPhase = shownIdx < sched.phases.length ? sched.phases[shownIdx] : undefined;
@@ -52,7 +54,19 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
         All drops
       </Link>
       <div className="item">
-        <NftImage src={displayUri(drop.perTokenImage ? `${drop.image}1${drop.imageExt}` : drop.image)} alt={drop.name} size="large" eager />
+        <div className="art-wrap">
+          <NftImage src={displayUri(drop.perTokenImage ? `${drop.image}1${drop.imageExt}` : drop.image)} alt={drop.name} size="large" eager />
+          <div className="glass">
+            <span>
+              <small>{deadline ? deadline.label : "Status"}</small>
+              <b>{deadline ? <Clock to={Number(deadline.at)} now={Number(now)} /> : st.label}</b>
+            </span>
+            <span>
+              <small>{tag("Price")}</small>
+              <b className="num">{shown.price === 0n ? "Free" : bnb(shown.price)}</b>
+            </span>
+          </div>
+        </div>
         <aside className="box">
           <span className={`tag ${st.kind === "live" ? "tag--live" : st.kind === "soon" ? "" : "tag--ended"}`}>{st.label}</span>
           <h1>{drop.name}</h1>

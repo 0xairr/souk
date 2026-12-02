@@ -4,11 +4,14 @@ import { AgentPrompt } from "@/components/AgentPrompt";
 import { AiName } from "@/components/AiName";
 import { CollectionCard, type CollectionSummary } from "@/components/CollectionCard";
 import { HeroDemo } from "@/components/HeroDemo";
+import { HeroModes } from "@/components/HeroModes";
+import { Rings } from "@/components/Countdown";
 import { toTile } from "@/components/ListingCard";
 import { NftImage } from "@/components/NftImage";
 import { EscrowNote } from "@/components/RiskNote";
 import { VERIFIED } from "@/lib/config";
-import { ago, allSalesEver, bnb, collectionLabel, drops, handleOf, listings, sales, stats } from "@/lib/data";
+import { ago, allSalesEver, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales, stats } from "@/lib/data";
+import { dropDeadline, dropStatus } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
 
@@ -28,6 +31,20 @@ export default async function Home() {
   const cheapest = [...onMarket].sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
   const first = cheapest[0] ? await toTile(cheapest[0]) : null;
   const demoBuy = first ? { name: first.name, price: first.price, seller: first.seller, image: first.image } : null;
+  // the round image inside the headline: the cheapest listing's art, else Genesis
+  const headArt = first?.image ?? (genesis ? displayUri(genesis.image) : null);
+  // creator view: the newest drop that is still minting or about to open, else Genesis
+  // rendered per request (force-dynamic), so reading the clock here is intended
+  // eslint-disable-next-line react-hooks/purity
+  const nowSec = BigInt(Math.floor(Date.now() / 1000));
+  const scheds = await Promise.all(allDrops.map((d) => dropPhases(d.address)));
+  const openIdx = [...allDrops.keys()].reverse().find((i) => {
+    const k = dropStatus(allDrops[i], scheds[i], nowSec).kind;
+    return k === "live" || k === "soon";
+  });
+  const showIdx = openIdx ?? allDrops.findIndex((d) => d.address === genesisAddr);
+  const showcase = showIdx !== undefined && showIdx >= 0 ? allDrops[showIdx] : null;
+  const showDeadline = showcase ? dropDeadline(showcase, scheds[showIdx!], nowSec) : null;
   const demoMint = genesis
     ? { name: "Souk Genesis", image: displayUri(genesis.image), next: genesis.totalMinted + 1, max: genesis.maxSupply }
     : null;
@@ -49,25 +66,78 @@ export default async function Home() {
 
   return (
     <>
-      <section className="hero">
-        <div>
-          <h1>
-            Trade NFTs through your <em>agent</em>
-          </h1>
-          <p className="lede">Buy, sell and mint NFTs on BNB Chain just by asking your agent. Nothing moves until you say yes.</p>
-          <div className="row ctas">
-            <Link className="btn btn--acc" href="/market">
-              Explore the market
-            </Link>
-            <button type="button" className="btn btn--out" data-agent-sheet>
-              Use with your agent
-            </button>
-          </div>
-        </div>
-        <div className="stage">
-          <HeroDemo buy={demoBuy} mint={demoMint} />
-        </div>
-      </section>
+      <HeroModes
+        collector={
+          <>
+            <div>
+              <h1>
+                Trade NFTs
+                {headArt && (
+                  <span className="h-art" aria-hidden="true">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={headArt} alt="" referrerPolicy="no-referrer" />
+                  </span>
+                )}{" "}
+                through your <em>agent</em>
+              </h1>
+              <p className="lede">Buy, sell and mint NFTs on BNB Chain just by asking your agent. Nothing moves until you say yes.</p>
+              <div className="row ctas">
+                <Link className="btn btn--acc" href="/market">
+                  Explore the market
+                </Link>
+                <button type="button" className="btn btn--out" data-agent-sheet>
+                  Use with your agent
+                </button>
+              </div>
+            </div>
+            <div className="stage">
+              <HeroDemo buy={demoBuy} mint={demoMint} />
+            </div>
+          </>
+        }
+        creator={
+          <>
+            <div>
+              <h1>
+                Launch a drop only <em>humans</em> can mint
+              </h1>
+              <p className="lede">
+                Upload the art, add GTD and FCFS lists by .ai name or wallet, and your agent launches it. One person per Agent ID,
+                enforced on-chain.
+              </p>
+              <div className="row ctas">
+                <Link className="btn btn--acc" href="/create">
+                  Create a drop
+                </Link>
+                <Link className="btn btn--out" href="/drops">
+                  See drops
+                </Link>
+              </div>
+            </div>
+            <div className="stage">
+              {showcase ? (
+                <Link className="showcase" href={`/drops/${showcase.address}`}>
+                  <NftImage src={displayUri(showcase.perTokenImage ? `${showcase.image}1${showcase.imageExt}` : showcase.image)} alt={showcase.name} size="large" />
+                  <span className="showcase-body">
+                    <span className="showcase-row">
+                      <b>{showcase.name}</b>
+                      <span>{showcase.price === 0n ? "Free" : bnb(showcase.price)}</span>
+                    </span>
+                    <span className="muted">by {showcase.creatorHandle}.ai · {`${showcase.totalMinted.toLocaleString("en")} of ${showcase.maxSupply.toLocaleString("en")} minted`}</span>
+                    {showDeadline ? (
+                      <Rings to={Number(showDeadline.at)} now={Number(nowSec)} label={showDeadline.label} />
+                    ) : (
+                      <span className="tag tag--live">Minting now</span>
+                    )}
+                  </span>
+                </Link>
+              ) : (
+                <p className="muted">No drops yet. Be the first.</p>
+              )}
+            </div>
+          </>
+        }
+      />
 
       <section className="sec" aria-labelledby="so-far">
         <div className="sec-head">

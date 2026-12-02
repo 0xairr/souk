@@ -72,3 +72,9 @@ export const StarMark = ({ className }: P) => (
     <rect x="4" y="4" width="12" height="12" transform="rotate(45 10 10)" />
   </svg>
 );
+export const LockIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 24 24" {...s} aria-hidden="true">
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);

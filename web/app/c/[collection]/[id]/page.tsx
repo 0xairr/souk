@@ -8,6 +8,7 @@ import { NftImage } from "@/components/NftImage";
 import { EscrowNote } from "@/components/RiskNote";
 import { ago, bnb, collectionLabel, handleOf, isContract, isHidden, listings, meta, offers, ownerOf, parseCollection, sales } from "@/lib/data";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
+import { timeLeft } from "@/lib/dropStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,9 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
   const subject = `${promptSubject(label, c)} #${id}`;
   const holder = listing ? listing.seller : owner;
   const holderName = await handleOf(holder);
+  // rendered per request (force-dynamic), so reading the clock here is intended
+  // eslint-disable-next-line react-hooks/purity
+  const nowSec = BigInt(Math.floor(Date.now() / 1000));
   const open = allOffers.filter((o) => o.collection === c && !o.expired && (o.anyToken || o.tokenId === id));
   const history = allSales.filter((s) => s.collection === c && s.tokenId === id);
   const params_ = { collection: c, tokenId: id.toString() };
@@ -45,7 +49,19 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
         Back to {label?.name ?? "the collection"}
       </Link>
       <div className="item">
-        <NftImage src={m?.image ?? null} alt={name} size="large" eager />
+        <div className="art-wrap">
+          <NftImage src={m?.image ?? null} alt={name} size="large" eager />
+          <div className="glass">
+            <span>
+              <small>{listing ? "Price" : "Status"}</small>
+              <b className="num">{listing ? bnb(listing.price) : "Not listed"}</b>
+            </span>
+            <span>
+              <small>{listing ? "Listed by" : "Owner"}</small>
+              <b>{holderName ? `${holderName}.ai` : `${holder.slice(0, 6)}…${holder.slice(-4)}`}</b>
+            </span>
+          </div>
+        </div>
         <aside className="box">
           <Link href={`/c/${c}`} className="note" style={{ textDecoration: "none" }}>
             {label?.name ?? c}
@@ -156,6 +172,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
                     <th>From</th>
                     <th className="num">Amount</th>
                     <th>Covers</th>
+                    <th>Expires in</th>
                     <th>Offer</th>
                   </tr>
                 </thead>
@@ -170,6 +187,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
                           </td>
                           <td className="num">{bnb(o.amount)}</td>
                           <td>{o.anyToken ? "Any token in the collection" : "This token"}</td>
+                          <td className="num">{timeLeft(o.expiry, nowSec)}</td>
                           <td>{`#${o.id}`}</td>
                         </tr>
                       );

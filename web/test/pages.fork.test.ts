@@ -100,7 +100,9 @@ describe("pages", () => {
   it("home shows the pitch, the steps, the risk note and listings or an empty state", async () => {
     const { status, html } = await page("/");
     expect(status).toBe(200);
-    expect(html).toContain("Trade NFTs through your");
+    expect(html).toContain("Trade NFTs");
+    expect(html).toContain("through your");
+    expect(html).toContain("Creator"); // the notched Collector / Creator switch
     expect(html).toContain("NFT prices can go to zero.");
     expect(html).toContain("Collections");
     expect(html).toContain(`/c/${RELAY}`); // one stall per collection

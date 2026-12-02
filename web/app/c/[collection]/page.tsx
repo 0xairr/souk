@@ -8,6 +8,7 @@ import { EscrowNote } from "@/components/RiskNote";
 import { collectionFloor } from "@/lib/chain";
 import { ago, bnb, byCollection, collectionLabel, handleOf, isContract, isHidden, listings, offers, parseCollection, sales } from "@/lib/data";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
+import { timeLeft } from "@/lib/dropStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,9 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
   const [label, allListings, allOffers, allSales] = await Promise.all([collectionLabel(c), listings(), offers(), sales()]);
   const here = byCollection(allListings, c);
   const floor = collectionFloor(allListings, c);
+  // rendered per request (force-dynamic), so reading the clock here is intended
+  // eslint-disable-next-line react-hooks/purity
+  const nowSec = BigInt(Math.floor(Date.now() / 1000));
   const open = allOffers.filter((o) => o.collection === c && !o.expired);
   const sold = allSales.filter((s) => s.collection === c);
   const name = label?.name ?? "Unverified collection";
@@ -112,6 +116,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
                   <th>For</th>
                   <th>From</th>
                   <th className="num">Amount</th>
+                  <th>Expires in</th>
                   <th>Offer</th>
                 </tr>
               </thead>
@@ -126,6 +131,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
                           <AiName handle={maker} address={o.maker} />
                         </td>
                         <td className="num">{bnb(o.amount)}</td>
+                        <td className="num">{timeLeft(o.expiry, nowSec)}</td>
                         <td>{`#${o.id}`}</td>
                       </tr>
                     );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { bnb, dropPhases, drops } from "@/lib/data";
-import { dropStatus } from "@/lib/dropStatus";
+import { dropDeadline, dropStatus } from "@/lib/dropStatus";
+import { Rings } from "@/components/Countdown";
 import { displayUri } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function DropsPage() {
           {all.map((d, i) => {
             const st = dropStatus(d, scheds[i], now);
             const pct = Math.min(100, Math.round((d.totalMinted / d.maxSupply) * 100));
+            const dl = dropDeadline(d, scheds[i], now);
             const img = displayUri(d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image);
             return (
               <Link key={d.address} className="dcard" href={`/drops/${d.address}`}>
@@ -57,6 +59,7 @@ export default async function DropsPage() {
                       <span>{pct}%</span>
                     </div>
                   </div>
+                  {dl && <Rings to={Number(dl.at)} now={Number(now)} label={dl.label} />}
                 </div>
               </Link>
             );

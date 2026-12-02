@@ -2018,3 +2018,303 @@ input[type="radio"] {
   object-fit: cover;
   display: block;
 }
+
+/* ---------------------------------------------------------------- notched hero (Collector / Creator) */
+.hero--notched {
+  display: block;
+  position: relative;
+  border: 0;
+  margin-top: 8px;
+  padding-top: 76px;
+}
+.hero-mode {
+  display: grid;
+  gap: 28px;
+  align-items: center;
+  animation: rise 0.35s ease both;
+}
+@media (min-width: 1024px) {
+  .hero-mode {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.notch {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 0 10px 10px;
+  background: var(--bg);
+  border-radius: 0 0 22px 22px;
+}
+.notch::before,
+.notch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 22px;
+  height: 22px;
+}
+.notch::before {
+  left: -22px;
+  background: radial-gradient(circle at 0 100%, transparent 21.5px, var(--bg) 22px);
+}
+.notch::after {
+  right: -22px;
+  background: radial-gradient(circle at 100% 100%, transparent 21.5px, var(--bg) 22px);
+}
+.notch button {
+  border: 0;
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: none;
+  color: var(--mute);
+  font-weight: 600;
+  font-size: 14px;
+}
+.notch button[aria-pressed="true"] {
+  background: var(--s1);
+  color: var(--ink);
+}
+
+/* a round NFT set inside the headline */
+.h-art {
+  display: inline-block;
+  width: 0.92em;
+  height: 0.92em;
+  margin: 0 0.12em;
+  border-radius: 50%;
+  overflow: hidden;
+  vertical-align: -0.08em;
+  border: 3px solid var(--acc);
+}
+.h-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* creator view: one real drop */
+.showcase {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 380px);
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-decoration: none;
+}
+.showcase .art {
+  aspect-ratio: 1 / 1;
+}
+.showcase-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 6px 6px;
+}
+.showcase-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 16px;
+}
+.showcase .muted {
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- .ai name-tab cards */
+.tcard {
+  --c: var(--s1);
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 0;
+}
+.tcard:hover {
+  --c: var(--s2);
+}
+.tcard-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-width: 0;
+}
+.tcard-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: calc(100% - 50px);
+  padding: 8px 14px 6px 8px;
+  background: var(--c);
+  border-radius: 16px 16px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.tcard-tab::after {
+  content: "";
+  position: absolute;
+  right: -16px;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle at 100% 0, transparent 15.5px, var(--c) 16px);
+}
+.tcard-tab .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  background: var(--acc);
+  color: var(--on);
+  border: 0;
+}
+.tcard-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tcard-dot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0 0 6px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--acc-ink);
+  flex: none;
+  transition: background 0.15s;
+}
+.tcard-dot svg {
+  width: 15px;
+  height: 15px;
+}
+.tcard-body {
+  display: block;
+  background: var(--c);
+  border-radius: 0 16px 16px 16px;
+  padding: 8px;
+  transition: background 0.15s;
+}
+
+/* ---------------------------------------------------------------- countdowns */
+.rings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rings-label {
+  font-size: 13px;
+  color: var(--mute);
+  margin-right: 4px;
+}
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+}
+.ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+.ring-track {
+  stroke: var(--s2);
+}
+.ring-fill {
+  stroke: var(--acc);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s ease;
+}
+.ring b {
+  font-size: 14px;
+  line-height: 1;
+  margin-top: 6px;
+}
+.ring small {
+  font-size: 8px;
+  color: var(--mute);
+  margin-top: -14px;
+}
+.clock small {
+  font-size: 0.7em;
+  color: var(--mute);
+  margin-left: 1px;
+}
+
+/* ---------------------------------------------------------------- frosted strip over artwork */
+.art-wrap {
+  position: relative;
+}
+.glass {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: rgba(11, 11, 15, 0.55);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4f1ea;
+}
+.glass span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.glass span:last-child {
+  text-align: right;
+}
+.glass small {
+  font-size: 12px;
+  color: rgba(244, 241, 234, 0.7);
+}
+.glass b {
+  font-size: 17px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glass .clock small {
+  color: rgba(244, 241, 234, 0.7);
+}
+@media (max-width: 640px) {
+  .notch button {
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .hero--notched {
+    padding-top: 68px;
+  }
+  .glass {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    padding: 10px 12px;
+  }
+  .glass b {
+    font-size: 14px;
+  }
+}
