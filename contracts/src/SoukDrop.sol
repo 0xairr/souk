@@ -21,6 +21,25 @@ struct DropConfig {
     uint64 start; // unix seconds; 0 = at creation
     uint64 end; // unix seconds; 0 = no end
     bytes32[] allowlist; // keccak256(handle) of allowed minters; empty = open to every Agent ID
+    PhaseConfig[] phases; // up to 2 early phases (GTD, FCFS) before `start`; empty = no early phases
+}
+
+/// @notice An early mint phase for listed .ai names only. Phases run in order, each until the next one starts;
+///         the main mint (DropConfig price/perPerson/allowlist) begins at DropConfig.start.
+struct PhaseConfig {
+    uint8 kind; // 1 = GTD (guaranteed: supply must cover every listed name's allocation; only first), 2 = FCFS
+    uint64 start; // unix seconds
+    uint256 price; // wei per token in this phase
+    uint16 perPerson; // per Agent ID, counted within this phase
+    bytes32[] names; // keccak256(handle) of the names allowed in this phase
+}
+
+struct PhaseInfo {
+    uint8 kind;
+    uint64 start;
+    uint256 price;
+    uint16 perPerson;
+    uint32 names;
 }
 
 struct DropInfo {
@@ -81,6 +100,12 @@ contract SoukDrop is ERC721 {
     mapping(address => uint256) public mintedBy;
     mapping(uint256 tokenId => bytes32 packedHandle) private _minterHandle;
 
+    PhaseInfo[] private _phases;
+    /// @notice Whether a .ai name (keccak256 of the handle) may mint in early phase `phase`.
+    mapping(uint256 phase => mapping(bytes32 labelhash => bool)) public onPhaseList;
+    /// @notice Tokens minted by an address within a phase (the main mint is phase `phases().length`).
+    mapping(uint256 phase => mapping(address => uint256)) public mintedInPhase;
+
     event Minted(address indexed minter, uint256 firstId, uint256 qty);
     event AllowlistChanged(bytes32 indexed labelhash, bool allowed);
     event MintEnded(uint64 at);
@@ -98,6 +123,7 @@ contract SoukDrop is ERC721 {
     error WrongPayment();
     error NotCreator();
     error NotAllowlistDrop();
+    error NotOnPhaseList();
     error WithdrawFailed();
 
     modifier onlyCreator() {
@@ -135,6 +161,11 @@ contract SoukDrop is ERC721 {
         _end = cfg.end;
         _allowlistOnly = cfg.allowlist.length > 0;
         for (uint256 i; i < cfg.allowlist.length; i++) allowed[cfg.allowlist[i]] = true;
+        for (uint256 i; i < cfg.phases.length; i++) {
+            PhaseConfig calldata ph = cfg.phases[i];
+            _phases.push(PhaseInfo(ph.kind, ph.start, ph.price, ph.perPerson, uint32(ph.names.length)));
+            for (uint256 j; j < ph.names.length; j++) onPhaseList[i][ph.names[j]] = true;
+        }
     }
 
     // ---------------------------------------------------------------- minting
@@ -143,14 +174,26 @@ contract SoukDrop is ERC721 {
     function mint(uint256 qty) external payable {
         if (qty == 0) revert ZeroQty();
         string memory handle = AgentIdLib.handle(registry, msg.sender);
-        if (block.timestamp < _start) revert NotStarted();
+        uint256 phase = _currentPhase();
         if (_ended()) revert Ended();
-        if (_allowlistOnly && !allowed[AgentIdLib.labelhash(handle)]) revert NotAllowlisted();
-        if (mintedBy[msg.sender] + qty > _perPerson) revert OverPerPerson();
+        bytes32 label = AgentIdLib.labelhash(handle);
+        uint256 price;
+        uint256 limit;
+        if (phase < _phases.length) {
+            if (!onPhaseList[phase][label]) revert NotOnPhaseList();
+            price = _phases[phase].price;
+            limit = _phases[phase].perPerson;
+        } else {
+            if (_allowlistOnly && !allowed[label]) revert NotAllowlisted();
+            price = _price;
+            limit = _perPerson;
+        }
+        if (mintedInPhase[phase][msg.sender] + qty > limit) revert OverPerPerson();
         uint256 firstId = uint256(_totalMinted) + 1;
         if (firstId - 1 + qty > _maxSupply) revert SoldOut();
-        if (msg.value != _price * qty) revert WrongPayment();
+        if (msg.value != price * qty) revert WrongPayment();
 
+        mintedInPhase[phase][msg.sender] += qty;
         mintedBy[msg.sender] += qty;
         _totalMinted += uint32(qty);
         bytes32 packed = AgentIdLib.pack(handle);
@@ -159,6 +202,30 @@ contract SoukDrop is ERC721 {
             _mint(msg.sender, firstId + i);
         }
         emit Minted(msg.sender, firstId, qty);
+    }
+
+    /// @notice The phase minting is in now: early phases are 0..n-1 (kind 1 GTD, 2 FCFS); the main mint is n (kind 0).
+    function currentPhase() external view returns (bool started, uint256 index, uint8 kind) {
+        uint256 n = _phases.length;
+        if (block.timestamp >= _start) return (true, n, 0);
+        for (uint256 i = n; i > 0; i--) {
+            if (block.timestamp >= _phases[i - 1].start) return (true, i - 1, _phases[i - 1].kind);
+        }
+        return (false, 0, 0);
+    }
+
+    /// @notice The early phases, in order (the main mint is described by info()).
+    function phases() external view returns (PhaseInfo[] memory) {
+        return _phases;
+    }
+
+    function _currentPhase() private view returns (uint256) {
+        uint256 n = _phases.length;
+        if (block.timestamp >= _start) return n;
+        for (uint256 i = n; i > 0; i--) {
+            if (block.timestamp >= _phases[i - 1].start) return i - 1;
+        }
+        revert NotStarted();
     }
 
     // ---------------------------------------------------------------- creator powers
@@ -282,6 +349,30 @@ contract SoukDrop is ERC721 {
         }
         if (cfg.end != 0 && cfg.end <= start_) revert BadConfig("end");
         if (cfg.allowlist.length > MAX_ALLOWLIST) revert BadConfig("allowlist");
+        _validatePhases(cfg, start_);
+    }
+
+    /// @dev Up to 2 early phases, strictly in order and all before the main start; GTD only first, and its
+    ///      allocations must fit in the supply so a listed name can't be crowded out.
+    function _validatePhases(DropConfig calldata cfg, uint64 start_) private pure {
+        uint256 n = cfg.phases.length;
+        if (n == 0) return;
+        if (cfg.start == 0) revert BadConfig("start");
+        if (n > 2) revert BadConfig("phases");
+        uint256 names = cfg.allowlist.length;
+        uint64 prev;
+        for (uint256 i; i < n; i++) {
+            PhaseConfig calldata ph = cfg.phases[i];
+            if (ph.kind != 1 && ph.kind != 2) revert BadConfig("phases");
+            if (ph.kind == 1 && i != 0) revert BadConfig("phases");
+            if ((i > 0 && ph.start <= prev) || ph.start >= start_) revert BadConfig("phases");
+            if (ph.perPerson == 0 || ph.perPerson > MAX_PER_PERSON || ph.perPerson > cfg.maxSupply) revert BadConfig("phases");
+            if (ph.names.length == 0) revert BadConfig("phases");
+            if (ph.kind == 1 && uint256(ph.names.length) * ph.perPerson > cfg.maxSupply) revert BadConfig("phases");
+            names += ph.names.length;
+            prev = ph.start;
+        }
+        if (names > MAX_ALLOWLIST) revert BadConfig("phases");
     }
 
     /// @dev Length bounds plus "clean": no control bytes, no `"`, no `\`, so the on-chain JSON can't break.
