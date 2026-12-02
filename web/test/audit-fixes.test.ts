@@ -33,11 +33,11 @@ describe("drop limits match the contract", () => {
   };
   const fields = (patch: Partial<DropForm>) => checkDropConfig({ ...base, ...patch }, 0).map((e) => e.field);
 
-  it("uses SoukDrop's MAX_IMAGE (7168) and name cap (200)", () => {
-    expect(MAX_IMAGE_BYTES).toBe(7168);
+  it("uses SoukDrop's MAX_IMAGE (6144) and name cap (200)", () => {
+    expect(MAX_IMAGE_BYTES).toBe(6144);
     expect(MAX_NAMES).toBe(200);
-    expect(fields({ image: `data:image/svg+xml;base64,${"A".repeat(7168 - 26)}` })).toEqual([]);
-    expect(fields({ image: `data:image/svg+xml;base64,${"A".repeat(7168 - 25)}` })).toContain("image");
+    expect(fields({ image: `data:image/svg+xml;base64,${"A".repeat(6144 - 26)}` })).toEqual([]);
+    expect(fields({ image: `data:image/svg+xml;base64,${"A".repeat(6144 - 25)}` })).toContain("image");
     expect(fields({ allowlist: Array.from({ length: 201 }, (_, i) => `n${i}`) })).toContain("allowlist");
   });
 

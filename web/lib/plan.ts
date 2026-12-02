@@ -122,7 +122,7 @@ const CONFIG_HINT: Record<string, string> = {
   name: "Use 1-64 characters without quotes, backslashes or line breaks.",
   symbol: "Use 1-16 characters without quotes, backslashes or line breaks.",
   description: "Use at most 1000 characters without quotes, backslashes or line breaks.",
-  image: "Use an ipfs:// link or a data:image/ URI of at most 7,168 bytes (a collection needs an ipfs:// folder ending in /).",
+  image: "Use an ipfs:// link or a data:image/ URI of at most 6,144 bytes (a collection needs an ipfs:// folder ending in /).",
   imageExt: "A collection needs a file extension like .png; a single-image drop needs none.",
   maxSupply: "Use 1 to 100,000.",
   perPerson: "Use 1 to 100, and no more than the supply.",

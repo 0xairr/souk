@@ -109,6 +109,27 @@ contract MarketHandler is Test {
         market.acceptOffer(offerId, id);
     }
 
+    /// @dev Give a token in a wallet to another actor's .ai name.
+    function gift(uint256 idSeed, uint256 toSeed) external {
+        uint256 id = _id(idSeed);
+        address owner = nft.ownerOf(id);
+        if (owner == address(market)) return;
+        uint256 t = toSeed % 3;
+        if (actors[t] == owner) t = (t + 1) % 3;
+        vm.prank(owner, owner);
+        nft.safeTransferFrom(owner, address(market), id, abi.encode(uint8(3), names[t]));
+    }
+
+    /// @dev A collection admin pulls an escrowed token out behind the market's back, leaving a ghost listing.
+    function adminMoveOut(uint256 idSeed, uint256 toSeed) external {
+        uint256 id = _id(idSeed);
+        if (nft.ownerOf(id) != address(market)) return;
+        nft.adminMove(address(market), actors[toSeed % 3], id);
+        ghosts++;
+    }
+
+    uint256 public ghosts;
+
     function _id(uint256 seed) private pure returns (uint256) {
         return (seed % 20) + 1;
     }
@@ -140,13 +161,21 @@ contract MarketInvariantTest is Test {
     /// forge-config: default.invariant.depth = 64
     function invariant_escrowEqualsActiveListings() public view {
         uint256 escrowed;
+        uint256 records;
         for (uint256 id = 1; id <= 20; id++) {
             bool held = nft.ownerOf(id) == address(market);
-            assertEq(held, market.getListing(address(nft), id).seller != address(0));
+            bool listed = market.getListing(address(nft), id).seller != address(0);
+            if (held) assertTrue(listed); // everything in escrow is listed
             if (held) escrowed++;
+            if (listed) records++;
         }
-        (, uint256 total) = market.activeListings(0, 0);
-        assertEq(escrowed, total);
+        (SoukMarket.ListingView[] memory page, uint256 total) = market.activeListings(0, type(uint256).max);
+        assertEq(total, records); // the active index matches the records, ghosts included
+        for (uint256 i; i < page.length; i++) {
+            assertTrue(page[i].seller != address(0));
+            assertEq(market.getListing(page[i].collection, page[i].tokenId).seller, page[i].seller);
+        }
+        if (handler.ghosts() == 0) assertEq(escrowed, total); // without admin moves, no ghosts at all
     }
 
     /// forge-config: default.invariant.runs = 64

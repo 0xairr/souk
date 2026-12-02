@@ -96,9 +96,9 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
   Phase limits are counted per phase, so one name can mint up to the GTD limit, plus the FCFS limit,
   plus the main-mint limit. The drop page shows that total.
 
-  Size limits: at most 200 `.ai` names across a drop's allowlist and phases, and at most 7,168 bytes of
+  Size limits: at most 200 `.ai` names across a drop's allowlist and phases, and at most 6,144 bytes of
   on-chain image (a data URI; IPFS art has no size limit). Together they keep the largest drop the
-  contract accepts at 13.8M gas including calldata [verified: `test/Gas.t.sol`], under the 15M a wallet
+  contract accepts at 13.0M gas including calldata [verified: `test/Gas.t.sol`, worst case from the delta review], under the 15M a wallet
   can send. Drop text is printable ASCII only.
 - **Off-chain (souk website):** we can unpin uploaded art from our IPFS account and hide a drop on our
   site. The contracts are unaffected.

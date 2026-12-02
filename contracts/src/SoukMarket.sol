@@ -155,6 +155,9 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         if (data.length < 32) revert BadData();
         if (IERC721(msg.sender).ownerOf(tokenId) != address(this)) revert NotReceived();
         AgentIdLib.handle(registry, from);
+        // The token just arrived from its owner's wallet, so any listing record for it is stale (it left escrow
+        // without a sale or cancel, e.g. moved by a collection admin). Clear it before LIST, ACCEPT or GIFT.
+        _clearStale(msg.sender, tokenId);
 
         uint256 action = abi.decode(data[:32], (uint256));
         if (action == LIST && data.length == 96) {
@@ -372,7 +375,6 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     }
 
     function _list(address collection, uint256 tokenId, address seller, uint256 price, bytes32 reservedFor) private {
-        _clearStale(collection, tokenId);
         if (price == 0) revert ZeroPrice();
         _listings[collection][tokenId] = Listing(seller, reservedFor, price);
         _active.push(Key(collection, tokenId));
@@ -389,14 +391,12 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         address to = registry.ownerOfHandle(toHandle);
         if (to == address(0)) revert UnknownName();
         if (to == from) revert SelfGift();
-        _clearStale(collection, tokenId);
         _gifts.push(Gift(collection, tokenId, from, to, uint64(block.timestamp)));
         emit Gifted(collection, tokenId, from, to, toHandle);
         IERC721(collection).safeTransferFrom(address(this), to, tokenId);
     }
 
-    /// @dev The token is in escrow again (checked by the caller), so any record left from before is stale: the token
-    ///      must have left without a sale or cancel (e.g. a collection admin moved it). Drop that record.
+    /// @dev Drop a listing record left from before the token last left escrow (see onERC721Received).
     function _clearStale(address collection, uint256 tokenId) private {
         address staleSeller = _listings[collection][tokenId].seller;
         if (staleSeller != address(0)) {

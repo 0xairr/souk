@@ -70,7 +70,7 @@ contract SoukDrop is ERC721 {
     uint256 public constant MAX_DESCRIPTION = 1000;
     /// @dev MAX_IMAGE and MAX_ALLOWLIST together keep the largest accepted createDrop under 15M gas, calldata
     ///      included (test/Gas.t.sol), so any valid drop can be sent from a wallet that caps gas at 15M.
-    uint256 public constant MAX_IMAGE = 7168;
+    uint256 public constant MAX_IMAGE = 6144;
     uint256 public constant MAX_SUPPLY = 100_000;
     uint256 public constant MAX_PER_PERSON = 100;
     uint256 public constant MAX_ALLOWLIST = 200; // all names in a drop together (see MAX_IMAGE)

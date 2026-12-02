@@ -134,4 +134,19 @@ contract MarketListTest is SoukFixture {
         (, uint256 total) = market.activeListings(0, 10);
         assertEq(total, 1);
     }
+
+    /// @dev Delta review: a token pulled out of escrow and then sold through ACCEPT left the ghost listing behind,
+    ///      which a later plain transfer into the market would have made buyable at the old seller's price.
+    function test_acceptViaHook_alsoClearsAStaleListing() public {
+        list(alice, 1, 1 ether, bytes32(0));
+        nft.adminMove(address(market), bob, 1);
+        vm.prank(carol);
+        uint256 offerId = market.makeOffer{value: 0.5 ether}(address(nft), 1, uint64(block.timestamp + 1 days));
+        vm.prank(bob, bob);
+        nft.safeTransferFrom(bob, address(market), 1, acceptData(offerId));
+        assertEq(nft.ownerOf(1), carol);
+        assertEq(market.getListing(address(nft), 1).seller, address(0));
+        (, uint256 total) = market.activeListings(0, 10);
+        assertEq(total, 0);
+    }
 }

@@ -22,10 +22,10 @@ export type PhaseForm = { kind: "gtd" | "fcfs"; start: number; price: string; pe
 export type FieldError = { field: keyof DropForm; message: string };
 
 /** SoukDrop.MAX_IMAGE and SoukDrop.MAX_ALLOWLIST: together they keep any valid drop under the wallet's 15M gas. */
-export const MAX_IMAGE_BYTES = 7168;
+export const MAX_IMAGE_BYTES = 6144;
 export const MAX_NAMES = 200;
 const DATA_URI_PREFIX = "data:image/svg+xml;base64,".length;
-/** The largest SVG file whose base64 data URI still fits in MAX_IMAGE_BYTES (5,355 bytes). */
+/** The largest SVG file whose base64 data URI still fits in MAX_IMAGE_BYTES (4,587 bytes). */
 export const ON_CHAIN_SVG_CAP = Math.floor((MAX_IMAGE_BYTES - DATA_URI_PREFIX) / 4) * 3;
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;

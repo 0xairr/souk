@@ -80,7 +80,7 @@ contract LaunchpadTest is DropFixture {
         _expectBad("name", _with("name", unicode"Café")); // printable ASCII only
         _expectBad("description", _with("description", string(abi.encodePacked("tab", bytes1(0x09), "here"))));
         _expectBad("image", _with("image", unicode"ipfs://bafyé"));
-        _expectBad("image", _with("image", string.concat("data:image/svg+xml;base64,", _repeat("A", 7168))));
+        _expectBad("image", _with("image", string.concat("data:image/svg+xml;base64,", _repeat("A", 6144))));
     }
 
     function test_createDrop_badConfig_collectionAndNumbers() public {
