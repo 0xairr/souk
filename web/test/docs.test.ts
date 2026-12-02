@@ -77,6 +77,8 @@ describe("create-a-drop checks mirror the contract", () => {
     expect(checkDropConfig({ ...base, start: 3_000, phases: [gtd, fcfs] }, 0)).toEqual([]);
     const fields = (patch: Partial<DropForm>) => checkDropConfig({ ...base, start: 3_000, ...patch }, 0).map((e) => e.field);
     expect(fields({ start: undefined, phases: [gtd] })).toContain("start");
+    expect(checkDropConfig({ ...base, start: 3_000, phases: [{ ...fcfs, start: NaN }] }, 0).map((e) => e.message)).toContain("Set when FCFS starts.");
+    expect(fields({ phases: [gtd, { ...fcfs, start: 1_300 }] })).toContain("phases"); // under 10 minutes after GTD
     expect(fields({ phases: [fcfs, { ...gtd, start: 2_500 }] })).toContain("phases"); // GTD only first
     expect(fields({ phases: [{ ...gtd, start: 3_000 }] })).toContain("phases"); // must start before the main mint
     expect(fields({ maxSupply: 1, perPerson: 1, phases: [{ ...gtd, names: ["bob", "carol"] }] })).toContain("phases"); // GTD must fit

@@ -73,7 +73,8 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
     phases.forEach((ph, i) => {
       const name = ph.kind === "gtd" ? "GTD" : "FCFS";
       if (ph.kind === "gtd" && i !== 0) bad("GTD has to be the first phase.");
-      if (!Number.isFinite(ph.start) || (i > 0 && ph.start < phases[i - 1].start + 600)) bad(`${name} must start at least 10 minutes after the phase before it.`);
+      if (!Number.isFinite(ph.start)) bad(`Set when ${name} starts.`);
+      else if (i > 0 && ph.start < phases[i - 1].start + 600) bad(`${name} must start at least 10 minutes after the phase before it.`);
       if (c.start !== undefined && ph.start + 600 > c.start) bad(`${name} must start at least 10 minutes before the main mint.`);
       if (!/^\d{1,12}(\.\d{1,18})?$/.test(ph.price)) bad(`${name} price must be an amount in BNB, or 0.`);
       if (!Number.isInteger(ph.perPerson) || ph.perPerson < 1 || ph.perPerson > Math.min(100, c.maxSupply || 100)) {

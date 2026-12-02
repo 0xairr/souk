@@ -27,6 +27,23 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
   const now = BigInt(Math.floor(Date.now() / 1000));
+  // The summary describes the phase that is open now (before anything opens: the first phase).
+  const shownIdx = sched.current.started ? sched.current.index : 0;
+  const shownPhase = shownIdx < sched.phases.length ? sched.phases[shownIdx] : undefined;
+  const shown = shownPhase
+    ? {
+        label: phaseLabel(shownPhase.kind),
+        price: shownPhase.price,
+        per: shownPhase.perPerson,
+        who: `Only the ${shownPhase.names} .ai name${shownPhase.names === 1 ? "" : "s"} on the ${phaseLabel(shownPhase.kind)} list`,
+      }
+    : {
+        label: sched.phases.length ? "Main mint" : "",
+        price: drop.price,
+        per: drop.perPerson,
+        who: drop.allowlistOnly ? "Only the .ai names on the creator's allowlist" : "Any Agent ID holder",
+      };
+  const tag = (t: string) => (shown.label ? `${t} (${shown.label})` : t);
   const status =
     now < firstOpen ? `Opens ${when(firstOpen)}` : drop.end !== 0n && now >= drop.end ? "Mint ended" : drop.totalMinted >= drop.maxSupply ? "Sold out" : `${phaseLabel(sched.current.kind)} is open now`;
 
@@ -41,12 +58,12 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
           </p>
           {drop.description && <p>{drop.description}</p>}
           <dl className="facts">
-            <dt>Price</dt>
-            <dd>{drop.price === 0n ? "Free" : bnb(drop.price)}</dd>
+            <dt>{tag("Price")}</dt>
+            <dd>{shown.price === 0n ? "Free" : bnb(shown.price)}</dd>
             <dt>Minted</dt>
             <dd>{`${drop.totalMinted.toLocaleString("en")} of ${drop.maxSupply.toLocaleString("en")}`}</dd>
-            <dt>Per person</dt>
-            <dd>{drop.perPerson}</dd>
+            <dt>{tag("Per person")}</dt>
+            <dd>{shown.per}</dd>
             <dt>Status</dt>
             <dd>{status}</dd>
             {drop.end !== 0n && (
@@ -55,8 +72,8 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
                 <dd>{when(drop.end)}</dd>
               </>
             )}
-            <dt>Who can mint</dt>
-            <dd>{drop.allowlistOnly ? "Only the .ai names on the creator's allowlist" : "Any Agent ID holder"}</dd>
+            <dt>{tag("Who can mint")}</dt>
+            <dd>{shown.who}</dd>
             <dt>Contract</dt>
             <dd>
               <a href={`https://bscscan.com/address/${address}`}>{address}</a>

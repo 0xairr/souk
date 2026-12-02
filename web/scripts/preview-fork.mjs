@@ -13,7 +13,9 @@ import {
   encodeAbiParameters,
   erc721Abi,
   http,
+  keccak256,
   parseEther,
+  toBytes,
   zeroHash,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -117,6 +119,32 @@ const genesis = drops[0].toLowerCase();
 const relayWallet = await as(relayHolder);
 await wait(await relayWallet.writeContract({ address: genesis, abi: dropAbi, functionName: "mint", args: [1n] }));
 await wait(await relayWallet.writeContract({ address: genesis, abi: erc721Abi, functionName: "safeTransferFrom", args: [relayHolder, market, 1n, listData(parseEther("0.01"))] }));
+
+// A drop with phases (fork only): GTD for agent.ai is open now, FCFS for agent.ai opens in 1 hour, main mint in 2.
+const now = (await client.getBlock()).timestamp;
+await wait(
+  await agent.writeContract({
+    address: launchpad,
+    abi: launchpadAbi,
+    functionName: "createDrop",
+    args: [
+      {
+        ...cfg,
+        name: "Phase Demo",
+        symbol: "PHASE",
+        description: "A local-fork demo of GTD, FCFS and main-mint phases.",
+        maxSupply: 50,
+        perPerson: 2,
+        price: parseEther("0.02"),
+        start: now + 7200n,
+        phases: [
+          { kind: 1, start: now - 60n, price: 0n, perPerson: 1, names: [keccak256(toBytes("agent"))] },
+          { kind: 2, start: now + 3600n, price: parseEther("0.01"), perPerson: 2, names: [keccak256(toBytes("agent"))] },
+        ],
+      },
+    ],
+  }),
+);
 
 // One real-looking sale: agent.ai buys the AgentBadge.
 await wait(await agent.writeContract({ address: market, abi: marketAbi, functionName: "buy", args: [AGENTBADGE, 1007n], value: parseEther("0.05") }));

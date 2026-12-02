@@ -53,7 +53,10 @@ export function CreateForm() {
     fcfsPer: "1",
     fcfsNames: "",
   });
-  const toggle = (k: "gtd" | "fcfs") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.checked });
+  const toggle = (k: "gtd" | "fcfs") => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const on = e.target.checked;
+    setF((prev) => ({ ...prev, [k]: on }));
+  };
   const [upload, setUpload] = useState<Upload>({ state: "idle" });
   const [onChain, setOnChain] = useState(false);
   const [svgData, setSvgData] = useState<string | null>(null);
