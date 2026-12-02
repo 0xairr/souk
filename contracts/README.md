@@ -13,14 +13,16 @@ and no approvals are ever needed.
 
 ## Deployed addresses (BSC mainnet)
 
-Not deployed yet. These are filled in from `deployments/56.json` after the deploy.
+Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic deployer
+(`0x4e59b44847b379578588920cA78FbF26c0B4956C`, salt `keccak256("souk.v1")`), all verified on BscScan
+[verified: `forge verify-contract`, "Pass - Verified"]. Details: `deployments/56.json`.
 
 | Contract | Address |
 |---|---|
-| SoukMarket | — |
-| SoukLaunchpad | — |
-| SoukDrop (implementation) | — |
-| Souk Genesis (drop) | — |
+| SoukMarket | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukLaunchpad | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
+| SoukDrop (implementation) | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
+| Souk Genesis (drop) | not created yet |
 
 ### Verifying all four on BscScan
 

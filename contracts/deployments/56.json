@@ -1,0 +1,10 @@
+{
+  "chainId": 56,
+  "market": "0xF6e40C38adc92b76C62806773e8526d0Af5fa502",
+  "launchpad": "0x2192a85aCf8352444410772e2279CfF4D768716b",
+  "dropImplementation": "0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3",
+  "deployer": "CREATE2 via 0x4e59b44847b379578588920cA78FbF26c0B4956C, salt keccak256(\"souk.v1\")",
+  "marketTx": "0xac9103ad1dce157a0d62827a2fa52ea96b2f340c412157ac8f69ab4bc4795c31",
+  "launchpadTx": "0x618c5e0abdeb84aa773f8ec54c8261f119a4d783eff886579e121741722a678b",
+  "blocks": [137036657, 137036721]
+}

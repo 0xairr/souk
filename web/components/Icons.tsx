@@ -2,10 +2,12 @@
 type P = { className?: string };
 const s = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
+/** Souk's mark: a pointed arch with a door, a diamond lamp and a sill (Air's logo, redrawn as vector). */
 export const ArchLogo = ({ className }: P) => (
-  <svg className={className} viewBox="0 0 26 30" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-    <path d="M3 29V13a10 10 0 0 1 20 0v16" />
-    <path d="M9 29V14a4 4 0 0 1 8 0v15" />
+  <svg className={className} viewBox="0 0 40 46" fill="currentColor" aria-hidden="true">
+    <path fillRule="evenodd" d="M7 40V19.5C7 11.6 13.1 5.2 20 2c6.9 3.2 13 9.6 13 17.5V40H7zm6.5 0V22.6c0-4.7 2.8-8.4 6.5-10.6 3.7 2.2 6.5 5.9 6.5 10.6V40h-13z" />
+    <path d="M20 26.2l3.4 3.4-3.4 3.4-3.4-3.4z" />
+    <rect x="3" y="40" width="34" height="4.5" />
   </svg>
 );
 export const SearchIcon = ({ className }: P) => (
