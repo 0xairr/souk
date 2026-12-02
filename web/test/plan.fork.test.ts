@@ -186,3 +186,12 @@ describe("review fixes (C2, I1, I3)", () => {
     await send(owner, await plan(ctx, "cancel", q({ from: owner, collection: RELAY, tokenId: "714" })));
   });
 });
+
+it("create-drop refuses allowlist names that aren't Agent IDs", async () => {
+  const config = Buffer.from(
+    JSON.stringify({ name: "Ghost list", symbol: "GL", image: "ipfs://bafyghost", maxSupply: 5, perPerson: 1, allowlist: ["agent", "nosuchname999zz"] }),
+  ).toString("base64url");
+  const r = await plan(ctx, "create-drop", q({ from: AGENT_AI, config }));
+  expect(r).toMatchObject({ ok: false, code: "UNKNOWN_NAME" });
+  if (!r.ok) expect(r.error).toContain("nosuchname999zz.ai");
+});

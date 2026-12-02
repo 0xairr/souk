@@ -1,4 +1,4 @@
-/** An eight-point zellige star: Souk has checked this collection, or it is a Souk drop. */
+/** An eight-point zellige star: one of the hackathon collections Souk has checked. Souk drops show their creator instead. */
 export function Verified() {
   return (
     <span className="verified">

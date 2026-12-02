@@ -1,24 +1,64 @@
 "use client";
 import { useState } from "react";
 
-/** The exact sentence to give your agent, with a copy button. Nothing on Souk's site ever signs or connects a wallet. */
-export function AgentPrompt({ title, prompt }: { title: string; prompt: string }) {
+export type PromptField = { token: string; label: string; hint?: string; kind: "bnb" | "int" | "address" };
+
+const VALID: Record<PromptField["kind"], RegExp> = {
+  bnb: /^\d{1,12}(\.\d{1,18})?$/,
+  int: /^\d{1,78}$/,
+  address: /^0x[0-9a-fA-F]{40}$/,
+};
+
+/**
+ * The sentence to give your agent, with a copy button. Placeholders (PRICE, AMOUNT, TOKEN_ID, …) get small inputs;
+ * Copy unlocks once they are filled. The agent fills in your wallet address itself (`baw wallet address`).
+ */
+export function AgentPrompt({ title, prompt, fields = [] }: { title: string; prompt: string; fields?: PromptField[] }) {
   const [copied, setCopied] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const ready = fields.every((f) => VALID[f.kind].test(values[f.token] ?? ""));
+  const filled = fields.reduce((t, f) => t.replace(new RegExp(`\b${f.token}\b`, "g"), values[f.token] || f.token), prompt);
+  const [sentence, url] = splitUrl(filled);
+
   return (
     <figure className="prompt">
       <figcaption>{title}</figcaption>
-      <p className="prompt-text">{prompt}</p>
+      {fields.length > 0 && (
+        <div className="prompt-fields">
+          {fields.map((f) => (
+            <label key={f.token}>
+              {f.label}
+              <input
+                value={values[f.token] ?? ""}
+                onChange={(e) => setValues({ ...values, [f.token]: e.target.value.trim() })}
+                inputMode={f.kind === "address" ? "text" : "decimal"}
+                placeholder={f.hint}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="prompt-text">{sentence}</p>
+      {url && <p className="prompt-url">{url}</p>}
+      <p className="note">Your agent puts in your wallet address itself.</p>
       <button
         type="button"
         className="button"
+        disabled={!ready}
         onClick={async () => {
-          await navigator.clipboard.writeText(prompt);
+          await navigator.clipboard.writeText(filled);
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         }}
       >
-        {copied ? "Copied" : "Copy for your agent"}
+        {!ready ? "Fill in the fields to copy" : copied ? "Copied" : "Copy for your agent"}
       </button>
     </figure>
   );
+}
+
+function splitUrl(text: string): [string, string | null] {
+  const m = text.match(/https?:\/\/\S+/);
+  if (!m) return [text, null];
+  return [text.replace(m[0], "the link below").replace(/\s+/g, " "), m[0]];
 }

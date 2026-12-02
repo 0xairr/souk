@@ -101,7 +101,8 @@ describe("pages", () => {
     expect(status).toBe(200);
     expect(html).toContain("Trade NFTs through your agent");
     expect(html).toContain("NFT prices can go to zero.");
-    expect(html.includes("Nothing is listed yet") || html.includes("On the market")).toBe(true);
+    expect(html).toContain("Collections");
+    expect(html).toContain(`/c/${RELAY}`); // one stall per collection
     expect(html).toContain("sits in the Souk contract, not your wallet");
     expect(html).toContain("Souk so far");
   });

@@ -1,17 +1,24 @@
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/ListingCard";
 import { EscrowNote } from "@/components/RiskNote";
-import { ownerOfHandle, shopListings, tradesOf } from "@/lib/data";
+import Link from "next/link";
+import { dropMinters, drops, ownerOfHandle, shopListings, tradesOf } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-/** A .ai shop: only what that person chose to list. Souk never shows what someone holds or looks up wallets by name. */
+export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }) {
+  return { title: `${(await params).handle.toLowerCase().replace(/\.ai$/, "")}.ai on Souk` };
+}
+
+/** A .ai stall: what that person chose to list and their activity on Souk. It never shows what they hold. */
 export default async function ShopPage({ params }: { params: Promise<{ handle: string }> }) {
-  const handle = decodeURIComponent((await params).handle).toLowerCase().replace(/\.ai$/, "");
+  const handle = (await params).handle.toLowerCase().replace(/\.ai$/, "");
   if (!/^[a-z0-9]{1,64}$/.test(handle)) notFound();
   const owner = await ownerOfHandle(handle);
   if (!owner) notFound();
-  const [ls, trades] = await Promise.all([shopListings(handle), tradesOf(owner)]);
+  const [ls, trades, allDrops] = await Promise.all([shopListings(handle), tradesOf(owner), drops()]);
+  const created = allDrops.filter((d) => d.creatorHandle === handle);
+  const minted = (await Promise.all(allDrops.map((d) => dropMinters(d.address)))).flat().filter((h) => h === handle).length;
   const title = `${handle}.ai's stall`;
 
   return (
@@ -19,10 +26,26 @@ export default async function ShopPage({ params }: { params: Promise<{ handle: s
       <div className="page-head">
         <h1>{title}</h1>
         <p className="lede">
-          Only what {handle}.ai has listed on Souk, in verified collections and Souk drops. Souk never shows what anyone
-          holds.
+          {handle}.ai on Souk: what they chose to list, and what they have done here. Read from the chain; one Agent ID
+          is one person.
         </p>
-        <p>{trades === 0n ? "No completed trades on Souk yet." : `${trades} completed trade${trades === 1n ? "" : "s"} on Souk.`}</p>
+        <dl className="facts">
+          <dt>Completed trades</dt>
+          <dd>{trades.toString()}</dd>
+          <dt>Tokens minted on Souk</dt>
+          <dd>{minted}</dd>
+          <dt>Drops created</dt>
+          <dd>
+            {created.length
+              ? created.map((d, i) => (
+                  <span key={d.address}>
+                    {i ? ", " : ""}
+                    <Link href={`/drops/${d.address}`}>{d.name}</Link>
+                  </span>
+                ))
+              : "None"}
+          </dd>
+        </dl>
       </div>
       {ls.length ? (
         <div className="stalls">

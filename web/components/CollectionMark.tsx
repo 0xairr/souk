@@ -1,5 +1,6 @@
 import type { CollectionLabel } from "@/lib/prompts";
 import { Verified } from "./Verified";
+import { AiName } from "./AiName";
 
 /**
  * What Souk can vouch for about a collection. Only the checked hackathon collections are "Verified". A Souk drop is
@@ -10,7 +11,7 @@ export function CollectionMark({ label }: { label: CollectionLabel | null }) {
   if (label?.kind === "drop") {
     return (
       <p className="note">
-        Souk drop by {label.creatorHandle}.ai.
+        Souk drop by <AiName handle={label.creatorHandle ?? null} />.
         {label.copiesVerified && (
           <span className="unverified"> Not the verified collection with the same name; compare the address.</span>
         )}

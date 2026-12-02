@@ -17,7 +17,7 @@ export async function ListingCard({ listing }: { listing: Listing }) {
       <div className="sign">
         <span className="sign-name">{name}</span>
         <span className="sign-price">{bnb(listing.price)}</span>
-        <span className="sign-seller">{seller ? `${seller}.ai` : short(listing.seller)}</span>
+        <span className="sign-seller">{seller ? `by ${seller}.ai` : short(listing.seller)}</span>
         {label?.kind === "drop" && <span className="sign-reserved">Souk drop by {label.creatorHandle}.ai</span>}
         {listing.reservedFor !== "0x0000000000000000000000000000000000000000000000000000000000000000" && (
           <span className="sign-reserved">Reserved for one .ai name</span>

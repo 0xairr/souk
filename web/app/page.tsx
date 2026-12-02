@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { AgentPrompt } from "@/components/AgentPrompt";
+import { CollectionCard, type CollectionSummary } from "@/components/CollectionCard";
 import { ListingCard } from "@/components/ListingCard";
 import { NftImage } from "@/components/NftImage";
+import { AiName } from "@/components/AiName";
 import { EscrowNote } from "@/components/RiskNote";
-import { ago, bnb, collectionLabel, drops, handleOf, listings, sales, short, stats } from "@/lib/data";
+import { ago, allSalesEver, bnb, collectionLabel, drops, handleOf, listings, sales, stats } from "@/lib/data";
 import { STAT_NOTES } from "@/lib/stats";
 import { agentPrompt } from "@/lib/prompts";
 import type { Address } from "viem";
+import { VERIFIED } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +26,28 @@ export default async function Home() {
   const genesis = allDrops.find((d) => d.address === genesisAddr);
   const heroStalls = onMarket.slice(0, 3);
 
+  // one stall per collection: the verified hackathon collections and every visible Souk drop
+  const allSold = await trusted(await allSalesEver());
+  const summaries: CollectionSummary[] = [
+    ...VERIFIED.map((v) => ({ address: v.address, dropImage: undefined as string | undefined })),
+    ...allDrops.map((d) => ({ address: d.address, dropImage: d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image })),
+  ].map(({ address, dropImage }) => {
+    const mine = onMarket.filter((l) => l.collection === address);
+    const cheapest = mine.reduce<(typeof mine)[number] | null>((m, l) => (m === null || l.price < m.price ? l : m), null);
+    return {
+      address,
+      dropImage,
+      floor: cheapest?.price ?? null,
+      listed: mine.length,
+      sold: allSold.filter((x) => x.collection === address).length,
+      coverTokenId: cheapest?.tokenId ?? null,
+    };
+  });
+  // collections with listings first (cheapest first), then the rest by sales
+  summaries.sort((a, b) =>
+    a.floor !== null && b.floor !== null ? (a.floor < b.floor ? -1 : a.floor > b.floor ? 1 : 0) : a.floor !== null ? -1 : b.floor !== null ? 1 : b.sold - a.sold,
+  );
+
   return (
     <>
       <section className="hero">
@@ -33,19 +58,14 @@ export default async function Home() {
               Souk is an NFT market on BNB Chain where every buyer and seller holds an Agent ID. You tell your agent
               what to buy or sell, it shows you the exact transaction, and nothing moves until you say yes.
             </p>
+            <p className="lede">
+              You need an Agent ID, a Binance Agentic Wallet with Developer Mode on, and an AI agent that can run baw.{" "}
+              <Link href="/agents">How to start</Link>
+            </p>
           </div>
           <div className="hero-stalls">
             {heroStalls.map((l) => (
               <ListingCard key={`${l.collection}-${l.tokenId}`} listing={l} />
-            ))}
-            {Array.from({ length: 3 - heroStalls.length }, (_, i) => (
-              <div className="stall" key={`open-${i}`}>
-                <NftImage src={null} alt="An open stall" />
-                <div className="sign">
-                  <span className="sign-name">Open stall</span>
-                  <span className="sign-seller">Your listing could be here</span>
-                </div>
-              </div>
             ))}
           </div>
         </div>
@@ -77,7 +97,7 @@ export default async function Home() {
             <div>
               <dt>{st.minters}</dt>
               <dd>
-                people minted from {st.drops} {st.drops === 1 ? "drop" : "drops"}
+                {st.minters === 1 ? "person" : "people"} minted from {st.drops} {st.drops === 1 ? "drop" : "drops"}
                 <span className="note">{STAT_NOTES.minters}</span>
               </dd>
             </div>
@@ -104,18 +124,15 @@ export default async function Home() {
       </section>
 
       <section className="section">
-        {onMarket.length ? (
-          <>
-            <h2>On the market</h2>
-            <div className="stalls">
-              {onMarket.map((l) => (
-                <ListingCard key={`${l.collection}-${l.tokenId}`} listing={l} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="stack">
-            <h2>Nothing is listed yet</h2>
+        <h2>Collections</h2>
+        <div className="stalls">
+          {summaries.map((c) => (
+            <CollectionCard key={c.address} c={c} />
+          ))}
+        </div>
+        {onMarket.length ? null : (
+          <div className="stack" style={{ marginTop: "2rem" }}>
+            <h3>Nothing is listed yet</h3>
             <p>List an NFT from any hackathon collection by asking your agent. Buyers see it here right away.</p>
             <AgentPrompt
               title="List an NFT"
@@ -135,10 +152,10 @@ export default async function Home() {
             <div className="stack">
               <h2>Souk Genesis</h2>
               <p>
-                Free, one per Agent ID. Each token records the .ai name that minted it. {genesis.totalMinted} of{" "}
-                {genesis.maxSupply} minted.
+                Free, one per Agent ID. Each token records the .ai name that minted it. {genesis.totalMinted.toLocaleString("en")} of{" "}
+                {genesis.maxSupply.toLocaleString("en")} minted.
               </p>
-              <AgentPrompt title="Mint Souk Genesis" prompt={agentPrompt("Mint 1 Souk Genesis", "mint", { drop: genesis.address, qty: "1" })} />
+              <AgentPrompt title="Mint Souk Genesis" prompt={agentPrompt("Mint 1 Souk Genesis (Souk's own drop)", "mint", { drop: genesis.address, qty: "1" })} />
               <Link href={`/drops/${genesis.address}`}>See who minted it</Link>
             </div>
           </div>
@@ -169,8 +186,12 @@ export default async function Home() {
                         <td>
                           <Link href={`/c/${s.collection}/${s.tokenId}`}>{name}</Link>
                         </td>
-                        <td>{seller ? `${seller}.ai` : short(s.seller)}</td>
-                        <td>{buyer ? `${buyer}.ai` : short(s.buyer)}</td>
+                        <td>
+                          <AiName handle={seller} address={s.seller} />
+                        </td>
+                        <td>
+                          <AiName handle={buyer} address={s.buyer} />
+                        </td>
                         <td className="num">{bnb(s.price)}</td>
                         <td>{ago(s.time)}</td>
                       </tr>

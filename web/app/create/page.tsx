@@ -1,5 +1,7 @@
 import { CreateForm } from "@/components/CreateForm";
 
+export const metadata = { title: "Create a drop on Souk" };
+
 export default function CreatePage() {
   return (
     <section className="section">

@@ -5,6 +5,8 @@ import { displayUri } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Souk drops" };
+
 export default async function DropsPage() {
   const all = (await drops()).slice().reverse(); // newest first
   return (

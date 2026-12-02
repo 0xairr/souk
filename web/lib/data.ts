@@ -19,6 +19,10 @@ const reader = () => souk(readerCtx());
 export const listings = () => memo("listings", () => reader().getListings());
 export const offers = () => memo("offers", () => reader().getOffers());
 export const sales = () => memo("sales", () => reader().getSales(200));
+/** Only real contracts get collection pages; any other address 404s. */
+export const isContract = (c: Address) =>
+  memo(`code:${c}`, async () => ((await readerCtx().client.getCode({ address: c })) ?? "0x").length > 2);
+export const allSalesEver = () => memo("sales:all", () => reader().getSales());
 export const drops = () => memo("drops", () => reader().getDrops());
 export const dropMinters = (d: Address) => memo(`minters:${d}`, () => reader().getDropMinters(d));
 export const handleOf = (a: Address) => memo(`handle:${a}`, () => reader().handleOf(a));

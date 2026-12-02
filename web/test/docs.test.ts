@@ -29,6 +29,7 @@ describe("agent docs", () => {
     }
     expect(text).toMatch(/never[^.]*transferFrom/i);
     expect(text).toContain("Launching a drop end to end");
+    for (const x of ["/api/listings", "/api/offers", "baw wallet address", "PRICE_CHANGED", "untrustedName"]) expect(text).toContain(x);
     expect(text).toContain('"perPerson": 1');
     expect(text).toContain(RISK_WARNING);
   });

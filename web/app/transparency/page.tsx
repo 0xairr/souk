@@ -1,11 +1,12 @@
 import { soukLaunchpadAbi } from "@/lib/abi";
-import { RISK_WARNING } from "@/lib/plan";
 import { readerCtx } from "@/lib/server";
 import { loadConfig } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
 const scan = (a: string) => <a href={`https://bscscan.com/address/${a}`}>{a}</a>;
+
+export const metadata = { title: "Souk transparency" };
 
 export default async function TransparencyPage() {
   const c = loadConfig();
@@ -52,7 +53,6 @@ export default async function TransparencyPage() {
         <li>A listed NFT sits in the market contract, not your wallet, until it sells or you cancel. Projects that check &quot;do you hold this NFT&quot; won&apos;t see it meanwhile.</li>
         <li>Never send an NFT to the market with a plain transfer. Only the listing transaction from Souk&apos;s plan lists it; anything else can&apos;t be recovered.</li>
         <li>Only the checked hackathon collections are marked Verified. Souk drops show their creator&apos;s .ai name instead. Anything else may copy a real collection; compare the address.</li>
-        <li>{RISK_WARNING}</li>
       </ul>
 
       <h2>How the numbers are counted</h2>
@@ -60,6 +60,10 @@ export default async function TransparencyPage() {
         <li>Every figure comes straight from the contracts on BNB Chain; there is no database.</li>
         <li>Trades and volume count only sales in verified collections and Souk drops, and leave out wallets run by Souk&apos;s builders.</li>
         <li>People are counted by Agent ID, so one person is counted once, however many times they trade or mint.</li>
+        <li>
+          Wallets run by Souk&apos;s builders, left out of every figure:{" "}
+          {c.ownWallets.size ? [...c.ownWallets].join(", ") : "none yet (they are listed here once they exist)"}.
+        </li>
       </ul>
     </section>
   );

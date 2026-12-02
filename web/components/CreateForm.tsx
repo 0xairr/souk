@@ -11,7 +11,7 @@ type Upload = { state: "idle" } | { state: "uploading" } | { state: "done"; imag
 
 function gatewayPreview(image: string) {
   if (image.startsWith("data:image/")) return image;
-  if (image.startsWith("ipfs://")) return `https://ipfs.io/ipfs/${image.slice(7)}`;
+  if (image.startsWith("ipfs://")) return `/api/img/${image.slice(7).replace(/^ipfs\//, "")}`;
   return null;
 }
 
@@ -179,7 +179,7 @@ export function CreateForm() {
         <Field id="price" error={shown("price")} label="Price per token (BNB)" hint="0 for a free drop.">
           <input id="price" value={f.price} onChange={set("price")} inputMode="decimal" />
         </Field>
-        <Field id="end" error={shown("end")} label="Mint ends (optional)">
+        <Field id="end" error={shown("end")} label="Mint ends (optional, your local time)">
           <input id="end" type="datetime-local" value={f.end} onChange={set("end")} />
         </Field>
         <Field id="allowlist" error={shown("allowlist")} label="Allowlist (optional)" hint="Only these .ai names can mint. Leave empty to open it to every Agent ID.">
@@ -189,7 +189,7 @@ export function CreateForm() {
         {ready ? (
           <AgentPrompt
             title="Ask your agent to create it"
-            prompt={agentPrompt("Create my Souk drop", "create-drop", { config: encodeConfig(config) }, origin)}
+            prompt={agentPrompt(`Create my Souk drop named ${config.name}`, "create-drop", { config: encodeConfig(config) }, origin)}
           />
         ) : (
           <p className="note">Fill in the fields above; the sentence for your agent appears when everything is valid.</p>

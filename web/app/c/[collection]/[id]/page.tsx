@@ -2,13 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { NftImage } from "@/components/NftImage";
+import { AiName } from "@/components/AiName";
 import { EscrowNote } from "@/components/RiskNote";
 import { CollectionMark } from "@/components/CollectionMark";
-import { ago, bnb, collectionLabel, handleOf, isHidden, listings, meta, offers, ownerOf, parseCollection, sales, short } from "@/lib/data";
+import { ago, bnb, collectionLabel, handleOf, isContract, isHidden, listings, meta, offers, ownerOf, parseCollection, sales } from "@/lib/data";
 import { formatEther } from "viem";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ collection: string; id: string }> }) {
+  const p = await params;
+  const c = parseCollection(p.collection);
+  const label = c ? await collectionLabel(c) : null;
+  return { title: `${label?.name ?? "Unverified collection"} #${p.id} on Souk` };
+}
 
 export default async function ItemPage({ params }: { params: Promise<{ collection: string; id: string }> }) {
   const p = await params;
@@ -22,7 +30,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
     sales(),
     ownerOf(c, id),
   ]);
-  if (!owner) notFound();
+  if (!owner || !(await isContract(c))) notFound();
   const listing = allListings.find((l) => l.collection === c && l.tokenId === id);
   const m = label ? await meta(c, id) : null;
   const name = `${label?.name ?? "Unverified collection"} #${id}`;
@@ -30,7 +38,6 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
   const subject = `${promptSubject(label, c)} #${id}`;
   const holder = listing ? listing.seller : owner;
   const holderName = await handleOf(holder);
-  const who = holderName ? `${holderName}.ai` : short(holder);
   const open = allOffers.filter((o) => o.collection === c && !o.expired && (o.anyToken || o.tokenId === id));
   const history = allSales.filter((s) => s.collection === c && s.tokenId === id);
   const params_ = { collection: c, tokenId: id.toString() };
@@ -44,7 +51,9 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
           <CollectionMark label={label} />
           <dl className="facts">
             <dt>{listing ? "Listed by" : "Owner"}</dt>
-            <dd>{who}</dd>
+            <dd>
+              <AiName handle={holderName} address={holder} />
+            </dd>
             <dt>Price</dt>
             <dd>{listing ? <span className="price-big">{bnb(listing.price)}</span> : "Not listed"}</dd>
             <dt>Collection</dt>
@@ -58,11 +67,13 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
             <AgentPrompt
               title="Own it? List it"
               prompt={agentPrompt(`List my ${subject} for PRICE BNB`, "list", { ...params_, price: "PRICE" })}
+              fields={[{ token: "PRICE", label: "Price in BNB", hint: "0.02", kind: "bnb" }]}
             />
           )}
           <AgentPrompt
             title="Make an offer"
             prompt={agentPrompt(`Offer AMOUNT BNB for ${subject}, valid for 7 days`, "offer", { ...params_, amount: "AMOUNT", days: "7" })}
+            fields={[{ token: "AMOUNT", label: "Your offer in BNB", hint: "0.01", kind: "bnb" }]}
           />
           <EscrowNote />
           {m?.attributes.length ? (
@@ -97,7 +108,9 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
                     const maker = await handleOf(o.maker);
                     return (
                       <tr key={`${o.id}`}>
-                        <td>{maker ? `${maker}.ai` : short(o.maker)}</td>
+                        <td>
+                          <AiName handle={maker} address={o.maker} />
+                        </td>
                         <td className="num">{bnb(o.amount)}</td>
                         <td>{o.anyToken ? "Any token in the collection" : "This token"}</td>
                         <td>{`#${o.id}`}</td>
@@ -111,6 +124,7 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
           <AgentPrompt
             title="Accept an offer (owner only)"
             prompt={agentPrompt(`Accept offer #OFFER_ID for ${subject}`, "accept", { offerId: "OFFER_ID", tokenId: id.toString() })}
+            fields={[{ token: "OFFER_ID", label: "Offer number", hint: "from the table", kind: "int" }]}
           />
         </div>
       ) : (
@@ -136,8 +150,12 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
                   const [from, to] = await Promise.all([handleOf(s.seller), handleOf(s.buyer)]);
                   return (
                     <tr key={i}>
-                      <td>{from ? `${from}.ai` : short(s.seller)}</td>
-                      <td>{to ? `${to}.ai` : short(s.buyer)}</td>
+                      <td>
+                        <AiName handle={from} address={s.seller} />
+                      </td>
+                      <td>
+                        <AiName handle={to} address={s.buyer} />
+                      </td>
                       <td className="num">{bnb(s.price)}</td>
                       <td>{s.viaOffer ? "Offer accepted" : "Bought"}</td>
                       <td>{ago(s.time)}</td>

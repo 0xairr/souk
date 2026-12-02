@@ -2,17 +2,24 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { ListingCard } from "@/components/ListingCard";
+import { AiName } from "@/components/AiName";
 import { EscrowNote } from "@/components/RiskNote";
 import { CollectionMark } from "@/components/CollectionMark";
 import { collectionFloor } from "@/lib/chain";
-import { ago, bnb, byCollection, collectionLabel, handleOf, isHidden, listings, offers, parseCollection, sales, short } from "@/lib/data";
+import { ago, bnb, byCollection, collectionLabel, handleOf, isContract, isHidden, listings, offers, parseCollection, sales } from "@/lib/data";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: { params: Promise<{ collection: string }> }) {
+  const c = parseCollection((await params).collection);
+  const label = c ? await collectionLabel(c) : null;
+  return { title: `${label?.name ?? "Unverified collection"} on Souk` };
+}
+
 export default async function CollectionPage({ params }: { params: Promise<{ collection: string }> }) {
   const c = parseCollection((await params).collection);
-  if (!c || isHidden(c)) notFound();
+  if (!c || isHidden(c) || !(await isContract(c))) notFound();
   const [label, allListings, allOffers, allSales] = await Promise.all([collectionLabel(c), listings(), offers(), sales()]);
   const here = byCollection(allListings, c);
   const floor = collectionFloor(allListings, c);
@@ -27,9 +34,9 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
         <h1>{name}</h1>
         <CollectionMark label={label} />
         <p>
-          Contract <a href={`https://bscscan.com/address/${c}`}>{c}</a>
+          Contract <a className="addr" href={`https://bscscan.com/address/${c}`}>{c}</a>
         </p>
-        <p>{floor === null ? "Nothing listed right now." : `Cheapest listing: ${bnb(floor)}. ${here.length} listed.`}</p>
+        {floor !== null && <p>{`Cheapest listing: ${bnb(floor)}. ${here.length} listed.`}</p>}
       </div>
 
       <div className="stack">
@@ -46,10 +53,12 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
         <AgentPrompt
           title="List one of your NFTs from this collection"
           prompt={agentPrompt(`List my NFT #TOKEN_ID from ${subject} for PRICE BNB`, "list", { collection: c, tokenId: "TOKEN_ID", price: "PRICE" })}
+          fields={[{ token: "TOKEN_ID", label: "Token number", hint: "714", kind: "int" }, { token: "PRICE", label: "Price in BNB", hint: "0.02", kind: "bnb" }]}
         />
         <AgentPrompt
           title="Offer on any NFT in this collection"
           prompt={agentPrompt(`Offer AMOUNT BNB for any NFT from ${subject}, valid for 7 days`, "collection-offer", { collection: c, amount: "AMOUNT", days: "7" })}
+          fields={[{ token: "AMOUNT", label: "Your offer in BNB", hint: "0.01", kind: "bnb" }]}
         />
       </div>
 
@@ -72,7 +81,9 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
                   return (
                     <tr key={`${o.id}`}>
                       <td>{o.anyToken ? "Any token" : <Link href={`/c/${c}/${o.tokenId}`}>{`#${o.tokenId}`}</Link>}</td>
-                      <td>{maker ? `${maker}.ai` : short(o.maker)}</td>
+                      <td>
+                        <AiName handle={maker} address={o.maker} />
+                      </td>
                       <td className="num">{bnb(o.amount)}</td>
                       <td>{`#${o.id}`}</td>
                     </tr>

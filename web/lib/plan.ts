@@ -19,7 +19,7 @@ import {
   type Hex,
 } from "viem";
 import { agentIdRegistryAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
-import type { ReaderCtx } from "./chain";
+import { multicallAll, type ReaderCtx } from "./chain";
 import { nameRisk } from "./prompts";
 
 export const PLAN_ACTIONS = [
@@ -494,6 +494,16 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "create-drop": {
       const { cfg, handles } = dropConfig!;
+      if (handles.length) {
+        const owners = await multicallAll<Address>(
+          client,
+          handles.map((h) => ({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "ownerOfHandle", args: [h] })),
+        );
+        const unknown = handles.filter((_, i) => !owners[i] || owners[i] === zeroAddress);
+        if (unknown.length) {
+          return fail(action, "UNKNOWN_NAME", `These allowlist names aren't Agent IDs: ${unknown.slice(0, 5).map((h) => `${h}.ai`).join(", ")}${unknown.length > 5 ? ", …" : ""}.`);
+        }
+      }
       const priceText = cfg.price === 0n ? "free" : `${fmt(cfg.price)} BNB each`;
       const allow = handles.length ? `, open only to ${handles.length} listed .ai name${handles.length === 1 ? "" : "s"}` : ", open to every Agent ID";
       return done(

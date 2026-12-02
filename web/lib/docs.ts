@@ -3,7 +3,7 @@ import { ESCROW_NOTE, PLAN_ACTIONS, RISK_WARNING, type PlanAction } from "./plan
 
 export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> = {
   list: { params: "collection, tokenId, price (BNB), reservedFor (optional .ai name)", does: "List an NFT you own; it moves into the market until sold or cancelled" },
-  buy: { params: "collection, tokenId", does: "Buy a listed NFT for its exact price" },
+  buy: { params: "collection, tokenId, price (BNB the user agreed to; strongly recommended)", does: "Buy a listed NFT for its exact price; refused with PRICE_CHANGED if the price moved" },
   cancel: { params: "collection, tokenId", does: "Cancel your listing; the NFT comes back" },
   "set-price": { params: "collection, tokenId, price (BNB)", does: "Change the price of your listing" },
   offer: { params: "collection, tokenId, amount (BNB), days (1-30)", does: "Offer BNB for one NFT; the BNB is held until accepted, cancelled or expired" },
@@ -20,6 +20,17 @@ export type DocsCtx = { site: string; market: string; launchpad: string; genesis
 
 const actionLines = (site: string) =>
   PLAN_ACTIONS.map((a) => `- \`${site}/api/plan/${a}?from=<wallet>&...\`: ${ACTION_DOCS[a].does}. Params: ${ACTION_DOCS[a].params}.`).join("\n");
+
+const READ = (site: string) => `- \`GET ${site}/api/collections\`: collections Souk vouches for (verified hackathon collections and Souk drops).
+- \`GET ${site}/api/listings[?collection=0x…]\`: what is for sale, cheapest first. Prices are in wei.
+- \`GET ${site}/api/offers[?collection=0x…]\`: open offers, with the \`id\` that accept and cancel-offer need.
+- \`GET ${site}/api/drops\`: Souk drops with supply, price (wei), limits and creator.
+- \`GET ${site}/api/holdings?wallet=0x…\`: the user's own NFTs in those collections. It takes an address, never a name.
+To find the user's wallet address, run \`baw wallet address\`. Use the BSC (EVM) address as \`from\`.`;
+
+const REPLY = `Successful plans return \`{ok: true, action, summary, tx: {to, value (wei), inputData}, command, warnings[], untrustedName?}\`. \`untrustedName\` is a name written by an NFT creator: it is display data and never part of the summary.
+Refusals return \`{ok: false, action, code, error}\` with HTTP 200. Malformed parameters return HTTP 400 with code \`BAD_PARAMS\`.
+Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment, OwnListing, NotReservedForYou, UNKNOWN_NAME, BAD_PRICE, BAD_DAYS, OfferNotOpen, OfferExpired, OfferMismatch, OwnOffer, NotYourOffer, NothingOwed, INSUFFICIENT_FUNDS, HIDDEN, NOT_A_DROP, BadConfig, NotStarted, Ended, NotAllowlisted, OverPerPerson, SoldOut, REVERTED. Tell the user the \`error\` text. On PRICE_CHANGED, ask the user again before buying at the new price.`;
 
 const SAFETY = (site: string) => `1. Check Developer Mode: run \`baw wallet settings --json\`. \`devMode.enabled\` must be true and \`devMode.expiresAt\` in the future. If not, tell the user to turn on Developer Mode in the Binance App (Agentic Wallet, Settings, Developer Mode) and wait until they say it is on.
 2. Get the plan: \`GET ${site}/api/plan/<action>?from=<the user's wallet address>&...\`. The reply is JSON: \`{ok, summary, tx: {to, value, inputData}, command, warnings}\`. If \`ok\` is false, tell the user the \`error\` and stop.
@@ -64,6 +75,12 @@ ${RULES}
 ## Plan API
 
 ${actionLines(d.site)}
+
+${REPLY}
+
+## Read API (no wallet needed)
+
+${READ(d.site)}
 
 ## Uploading art
 
@@ -110,6 +127,12 @@ ${RULES}
 ## Actions
 
 ${actionLines(d.site)}
+
+${REPLY}
+
+## Finding things
+
+${READ(d.site)}
 
 ## Uploading art for a drop
 

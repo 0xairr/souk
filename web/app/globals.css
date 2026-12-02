@@ -169,9 +169,6 @@ nav a:hover {
   align-items: end;
 }
 
-.hero-stalls .stall:nth-child(2) {
-  transform: translateY(-1.5rem);
-}
 
 @media (max-width: 600px) {
   .hero-stalls {
@@ -182,15 +179,12 @@ nav a:hover {
     display: none;
   }
 
-  .hero-stalls .stall:nth-child(2) {
-    transform: none;
-  }
 }
 
 /* ---------- the arch: every NFT sits in a horseshoe arch ---------- */
 
 .arch {
-  --arch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130' preserveAspectRatio='none'%3E%3Cpath d='M10 130V62A44 44 0 1 1 90 62V130Z'/%3E%3C/svg%3E");
+  --arch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130' preserveAspectRatio='none'%3E%3Cpath d='M4 130V62A48 48 0 1 1 96 62V130Z'/%3E%3C/svg%3E");
   aspect-ratio: 10 / 13;
   background: var(--majorelle-deep);
   mask-image: var(--arch);
@@ -609,5 +603,112 @@ footer .risk {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* ---------- refinements after the independent review ---------- */
+
+/* nothing may push the page wider than the phone */
+main, .section, .item, .stack, .item > * {
+  min-width: 0;
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.addr,
+.facts dd,
+.prompt-url {
+  overflow-wrap: anywhere;
+}
+
+.field input:not([type="radio"]):not([type="checkbox"]),
+.field textarea,
+.prompt-fields input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* the prompt is a tile, not a wireframe box: a zellige strip across its top */
+.prompt {
+  position: relative;
+  padding-top: 1.6rem;
+}
+
+.prompt::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 12px;
+  background-color: var(--zellige);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cg fill='%23e5a03a'%3E%3Crect x='10' y='10' width='14' height='14'/%3E%3Crect x='10' y='10' width='14' height='14' transform='rotate(45 17 17)'/%3E%3C/g%3E%3Ccircle cx='17' cy='17' r='3.5' fill='%232c3e9e'/%3E%3Cg fill='%23eeede6'%3E%3Cpath d='M0 -5l5 5-5 5-5-5zM34 -5l5 5-5 5-5-5zM0 29l5 5-5 5-5-5zM34 29l5 5-5 5-5-5z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 12px 12px;
+}
+
+.prompt-url {
+  font-size: 0.85rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--plaster);
+  border-left: 3px solid var(--saffron);
+}
+
+.prompt-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.prompt-fields label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.prompt-fields input {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+.button:disabled {
+  background: var(--plaster-dark);
+  cursor: not-allowed;
+}
+
+/* steps start at the top of their row */
+.steps {
+  align-items: start;
+}
+
+.steps li {
+  align-content: start;
+}
+
+.stack > h2 {
+  margin-top: 1.25rem;
+}
+
+/* lists that are lists show their bullets (the CSS reset removes them) */
+.plain {
+  list-style: disc;
+}
+
+.ledger td.num,
+.ledger th.num {
+  padding-left: 1.25rem;
+}
+
+.facts {
+  align-items: baseline;
+}
+
+@media (max-width: 480px) {
+  .ledger {
+    font-size: 0.85rem;
   }
 }

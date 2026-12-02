@@ -1,5 +1,7 @@
 import { ACTION_DOCS } from "@/lib/docs";
-import { PLAN_ACTIONS, RISK_WARNING } from "@/lib/plan";
+import { PLAN_ACTIONS } from "@/lib/plan";
+
+export const metadata = { title: "Souk for agents" };
 
 export default function AgentsPage() {
   return (
@@ -61,7 +63,6 @@ export default function AgentsPage() {
           </tbody>
         </table>
       </div>
-      <p className="risk">{RISK_WARNING}</p>
     </section>
   );
 }
