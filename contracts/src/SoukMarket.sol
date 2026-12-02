@@ -15,6 +15,7 @@ import {AgentIdLib} from "./AgentIdLib.sol";
 contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     uint8 public constant LIST = 1;
     uint8 public constant ACCEPT = 2;
+    uint8 public constant GIFT = 3;
 
     struct Listing {
         address seller;
@@ -56,6 +57,15 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         bool viaOffer;
     }
 
+    /// @notice An NFT given to a .ai name. `to` is whoever owned that name at the time.
+    struct Gift {
+        address collection;
+        uint256 tokenId;
+        address from;
+        address to;
+        uint64 time;
+    }
+
     uint64 public constant MAX_OFFER_DURATION = 30 days;
 
     IAgentIdRegistry public immutable registry;
@@ -70,6 +80,7 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     mapping(address => uint256) public trades;
 
     Sale[] private _sales;
+    Gift[] private _gifts;
     Offer[] private _offers;
     uint256[] private _openOffers;
     mapping(uint256 offerId => uint256 indexPlusOne) private _openIndex;
@@ -78,6 +89,7 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         address indexed collection, uint256 indexed tokenId, address indexed seller, uint256 price, bytes32 reservedFor
     );
     event PriceChanged(address indexed collection, uint256 indexed tokenId, uint256 price);
+    event Gifted(address indexed collection, uint256 indexed tokenId, address indexed from, address to, string toHandle);
     event Cancelled(address indexed collection, uint256 indexed tokenId, address indexed seller);
     event Sold(
         address indexed collection, uint256 indexed tokenId, address indexed seller, address buyer, uint256 price
@@ -121,6 +133,8 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     error OfferMismatch();
     error OwnOffer();
     error NotYourOffer();
+    error UnknownName();
+    error SelfGift();
 
     constructor(IAgentIdRegistry registry_) {
         registry = registry_;
@@ -149,6 +163,9 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         } else if (action == ACCEPT && data.length == 64) {
             (, uint256 offerId) = abi.decode(data, (uint8, uint256));
             _fillOffer(offerId, msg.sender, tokenId, from);
+        } else if (action == GIFT && data.length >= 128 && data.length <= 160) {
+            (, string memory toHandle) = abi.decode(data, (uint8, string));
+            _gift(msg.sender, tokenId, from, toHandle);
         } else {
             revert BadData();
         }
@@ -255,6 +272,18 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
         }
     }
 
+    function giftCount() external view returns (uint256) {
+        return _gifts.length;
+    }
+
+    /// @notice NFTs given to .ai names, oldest first.
+    function gifts(uint256 offset, uint256 limit) external view returns (Gift[] memory page, uint256 total) {
+        total = _gifts.length;
+        uint256 n = _pageSize(total, offset, limit);
+        page = new Gift[](n);
+        for (uint256 i; i < n; i++) page[i] = _gifts[offset + i];
+    }
+
     function saleCount() external view returns (uint256) {
         return _sales.length;
     }
@@ -343,18 +372,37 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     }
 
     function _list(address collection, uint256 tokenId, address seller, uint256 price, bytes32 reservedFor) private {
-        // The token is in escrow again (checked by the caller), so any record left from before is stale: the token
-        // must have left without a sale or cancel (e.g. a collection admin moved it). Drop that record first.
-        address staleSeller = _listings[collection][tokenId].seller;
-        if (staleSeller != address(0)) {
-            _unlist(collection, tokenId);
-            emit Cancelled(collection, tokenId, staleSeller);
-        }
+        _clearStale(collection, tokenId);
         if (price == 0) revert ZeroPrice();
         _listings[collection][tokenId] = Listing(seller, reservedFor, price);
         _active.push(Key(collection, tokenId));
         _activeIndex[_key(collection, tokenId)] = _active.length;
         emit Listed(collection, tokenId, seller, price, reservedFor);
+    }
+
+    /// @dev Give an NFT that just arrived to whoever owns `toHandle` (a .ai name without ".ai"). The name is resolved
+    ///      here, on-chain, so the sender never handles the recipient's address. The NFT leaves with
+    ///      safeTransferFrom: a recipient contract that can't hold NFTs makes the whole gift revert.
+    function _gift(address collection, uint256 tokenId, address from, string memory toHandle) private {
+        uint256 len = bytes(toHandle).length;
+        if (len == 0 || len > 64) revert BadData();
+        address to = registry.ownerOfHandle(toHandle);
+        if (to == address(0)) revert UnknownName();
+        if (to == from) revert SelfGift();
+        _clearStale(collection, tokenId);
+        _gifts.push(Gift(collection, tokenId, from, to, uint64(block.timestamp)));
+        emit Gifted(collection, tokenId, from, to, toHandle);
+        IERC721(collection).safeTransferFrom(address(this), to, tokenId);
+    }
+
+    /// @dev The token is in escrow again (checked by the caller), so any record left from before is stale: the token
+    ///      must have left without a sale or cancel (e.g. a collection admin moved it). Drop that record.
+    function _clearStale(address collection, uint256 tokenId) private {
+        address staleSeller = _listings[collection][tokenId].seller;
+        if (staleSeller != address(0)) {
+            _unlist(collection, tokenId);
+            emit Cancelled(collection, tokenId, staleSeller);
+        }
     }
 
     function _unlist(address collection, uint256 tokenId) private {

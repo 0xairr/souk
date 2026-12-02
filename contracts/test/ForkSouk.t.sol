@@ -58,6 +58,16 @@ contract ForkSoukTest is Test {
         assertEq(seller.balance - before, 0.01 ether);
     }
 
+    /// @dev The market resolves "agent" with the real registry's ownerOfHandle and delivers the NFT there.
+    function test_fork_relay_giftToAgentByName() public onlyFork {
+        address holder = _holder(RELAY, RELAY_ID);
+        if (holder == AGENT_AI) vm.skip(true);
+        vm.prank(holder, holder);
+        IERC721(RELAY).safeTransferFrom(holder, address(market), RELAY_ID, abi.encode(uint8(3), "agent"));
+        assertEq(IERC721(RELAY).ownerOf(RELAY_ID), AGENT_AI);
+        assertEq(market.giftCount(), 1);
+    }
+
     function test_fork_relay_reservedForAgent() public onlyFork {
         address seller = _holder(RELAY, RELAY_ID);
         vm.prank(seller, seller);

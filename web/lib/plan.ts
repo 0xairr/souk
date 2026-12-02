@@ -35,6 +35,7 @@ export const PLAN_ACTIONS = [
   "create-drop",
   "mint",
   "drop-withdraw",
+  "gift",
 ] as const;
 export type PlanAction = (typeof PLAN_ACTIONS)[number];
 
@@ -90,6 +91,8 @@ const ERROR_TEXT: Record<string, string> = {
   WrongPayment: "The amount sent doesn't match the price.",
   OwnListing: "You can't buy your own listing.",
   NotReservedForYou: "This listing is reserved for another .ai name.",
+  UnknownName: "That .ai name isn't an Agent ID.",
+  SelfGift: "That .ai name is yours; a gift has to go to someone else.",
   NothingOwed: "Souk isn't holding any BNB for this wallet.",
   PaymentFailed: "Sending the BNB to this wallet failed.",
   BadExpiry: "Offers must last between 1 and 30 days.",
@@ -227,6 +230,16 @@ export function buildListTx(
   };
 }
 
+/** Gift: send the NFT through the market's hook with the recipient's .ai name; the contract resolves the name. */
+export function buildGiftTx(market: Address, o: { from: Address; collection: Address; tokenId: bigint; to: string }): PlanTx {
+  const data = encodeAbiParameters([{ type: "uint8" }, { type: "string" }], [3, o.to]);
+  return {
+    to: o.collection,
+    value: "0",
+    inputData: encodeFunctionData({ abi: erc721Abi, functionName: "safeTransferFrom", args: [o.from, market, o.tokenId, data] }),
+  };
+}
+
 function buildAcceptViaHookTx(market: Address, o: { from: Address; collection: Address; tokenId: bigint; offerId: bigint }): PlanTx {
   const data = encodeAbiParameters([{ type: "uint8" }, { type: "uint256" }], [2, o.offerId]);
   return {
@@ -346,15 +359,17 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     days = Number(d);
     if (days < 1 || days > 30) return fail(action, "BAD_DAYS", "Offers must last between 1 and 30 days.");
   }
-  const needsToken = ["list", "buy", "cancel", "set-price", "offer", "accept"].includes(action);
+  const needsToken = ["list", "buy", "cancel", "set-price", "offer", "accept", "gift"].includes(action);
   const tokenId = needsToken ? uint(p, "tokenId") : 0n;
-  const collection = ["list", "buy", "cancel", "set-price", "offer", "collection-offer"].includes(action)
+  const collection = ["list", "buy", "cancel", "set-price", "offer", "collection-offer", "gift"].includes(action)
     ? addr(p, "collection")
     : (zeroAddress as Address);
   const reservedFor = p.get("reservedFor")?.trim().replace(/\.ai$/, "") || undefined;
   if (reservedFor !== undefined && !/^[a-z0-9]{1,64}$/.test(reservedFor)) {
     throw new PlanInputError("reservedFor must be a .ai name like bob");
   }
+  const giftTo = action === "gift" ? (p.get("to")?.trim().toLowerCase().replace(/\.ai$/, "") ?? "") : "";
+  if (action === "gift" && !/^[a-z0-9]{1,64}$/.test(giftTo)) throw new PlanInputError("to must be a .ai name like bob");
   const offerId = action === "accept" || action === "cancel-offer" ? uint(p, "offerId") : 0n;
   const drop = action === "mint" || action === "drop-withdraw" ? addr(p, "drop") : (zeroAddress as Address);
   const qty = action === "mint" ? uint(p, "qty") : 0n;
@@ -428,6 +443,24 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         `List ${d.subject} #${tokenId} on Souk for ${fmt(price)} BNB. It moves into the Souk market contract until sold or cancelled; you can cancel any time. No approval needed.` +
         (reservedFor ? ` Only ${reservedFor}.ai can buy it.` : "");
       return done(summary, buildListTx(ctx.market, { from, collection, tokenId, price, reservedFor }), [...d.warnings, ESCROW_NOTE], d.untrustedName);
+    }
+    case "gift": {
+      const owner = await ownerOf(collection, tokenId);
+      const d = await describe(collection);
+      if (owner !== from) {
+        const where = owner === ctx.market ? " It's listed on Souk; cancel the listing first." : "";
+        return fail(action, "NOT_OWNER", `This wallet doesn't own ${d.subject} #${tokenId}.${where}`);
+      }
+      // Resolved only to check the name; the address is never returned, and the contract resolves it again itself.
+      const target = await client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "ownerOfHandle", args: [giftTo] });
+      if (target === zeroAddress) return fail(action, "UnknownName", `${giftTo}.ai isn't an Agent ID.`);
+      if (target.toLowerCase() === from) return fail(action, "SelfGift", ERROR_TEXT.SelfGift);
+      return done(
+        `Give ${d.subject} #${tokenId} to ${giftTo}.ai for free. Souk looks up who owns ${giftTo}.ai on-chain and sends it straight to them. A gift can't be undone.`,
+        buildGiftTx(ctx.market, { from, collection, tokenId, to: giftTo }),
+        d.warnings,
+        d.untrustedName,
+      );
     }
     case "buy": {
       const l = await client.readContract({ ...market, functionName: "getListing", args: [collection, tokenId] });

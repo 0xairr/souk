@@ -2,12 +2,13 @@
 import { useState, useSyncExternalStore } from "react";
 import { FALLBACK_SITE } from "@/lib/siteUrl";
 
-export type PromptField = { token: string; label: string; hint?: string; kind: "bnb" | "int" | "address" };
+export type PromptField = { token: string; label: string; hint?: string; kind: "bnb" | "int" | "address" | "name" };
 
 const VALID: Record<PromptField["kind"], RegExp> = {
   bnb: /^\d{1,12}(\.\d{1,18})?$/,
   int: /^\d{1,78}$/,
   address: /^0x[0-9a-fA-F]{40}$/,
+  name: /^[a-z0-9]{1,64}$/,
 };
 
 /**
@@ -34,8 +35,8 @@ export function AgentPrompt({ title, prompt, fields = [] }: { title: string; pro
               {f.label}
               <input
                 value={values[f.token] ?? ""}
-                onChange={(e) => setValues({ ...values, [f.token]: e.target.value.trim() })}
-                inputMode={f.kind === "address" ? "text" : "decimal"}
+                onChange={(e) => setValues({ ...values, [f.token]: f.kind === "name" ? e.target.value.trim().toLowerCase().replace(/\.ai$/, "") : e.target.value.trim() })}
+                inputMode={f.kind === "address" || f.kind === "name" ? "text" : "decimal"}
                 placeholder={f.hint}
               />
             </label>

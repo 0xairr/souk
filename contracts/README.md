@@ -46,6 +46,7 @@ interacted with our contracts" needs all four listed and verified. The submissio
 | Accept an offer (token listed on Souk) | `market.acceptOffer(offerId, tokenId)` | 0 |
 | Cancel an offer / refund an expired one | `market.cancelOffer(offerId)` | 0 |
 | Claim BNB a failed payment left for you | `market.withdraw()` | 0 |
+| Give an NFT to a `.ai` name | `collection.safeTransferFrom(you, market, tokenId, GIFT data)` | 0 |
 | Create a drop | `launchpad.createDrop(config)` | 0 |
 | Mint | `drop.mint(qty)` | price × qty |
 | Send mint proceeds to the creator | `drop.withdraw()` (anyone may call; money goes only to the creator) | 0 |
@@ -56,7 +57,14 @@ interacted with our contracts" needs all four listed and verified. The submissio
 LIST   = abi.encode(uint8(1), uint256 priceWei, bytes32 reservedFor) // reservedFor: 0 = anyone,
                                                                      // or keccak256(bytes("bob")) = only bob.ai
 ACCEPT = abi.encode(uint8(2), uint256 offerId)
+GIFT   = abi.encode(uint8(3), string handle)                      // "bob", not "bob.ai"; 1-64 bytes
 ```
+
+**Gifts:** the market resolves the name itself with the registry's `ownerOfHandle` and sends the NFT on
+with `safeTransferFrom` in the same transaction, so the sender never handles the recipient's address. An
+unknown name (`UnknownName`), your own name (`SelfGift`) or a recipient that can't hold NFTs reverts, and
+the NFT stays with you. A gift can't be undone. Gifts are recorded on-chain (`giftCount`, `gifts`) and are
+not counted as trades.
 
 The owner must send the token themselves, from their own wallet (`operator == from == tx.origin`).
 Anything else in `data` reverts, so the token stays with you.

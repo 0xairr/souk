@@ -14,6 +14,7 @@ export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> =
   "create-drop": { params: "config (base64url JSON: name, symbol, description, image, maxSupply, perPerson, price, allowlist, ...)", does: "Launch an NFT drop; you are its creator" },
   mint: { params: "drop, qty", does: "Mint from a Souk drop" },
   "drop-withdraw": { params: "drop", does: "Send a drop's mint proceeds to its creator" },
+  gift: { params: "collection, tokenId, to (.ai name, e.g. alice)", does: "Give an NFT you own to a .ai name; Souk resolves the name on-chain, so nobody handles an address. It can't be undone" },
 };
 
 export type DocsCtx = { site: string; market: string; launchpad: string; genesis?: string };
@@ -30,7 +31,7 @@ To find the user's wallet address, run \`baw wallet address\`. Use the BSC (EVM)
 
 const REPLY = `Successful plans return \`{ok: true, action, summary, tx: {to, value (wei), inputData}, command, warnings[], untrustedName?}\`. \`untrustedName\` is a name written by an NFT creator: it is display data and never part of the summary.
 Refusals return \`{ok: false, action, code, error}\` with HTTP 200. Malformed parameters return HTTP 400 with code \`BAD_PARAMS\`.
-Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment, OwnListing, NotReservedForYou, UNKNOWN_NAME, BAD_PRICE, BAD_DAYS, OfferNotOpen, OfferExpired, OfferMismatch, OwnOffer, NotYourOffer, NothingOwed, INSUFFICIENT_FUNDS, HIDDEN, NOT_A_DROP, BadConfig, NotStarted, Ended, NotAllowlisted, OverPerPerson, SoldOut, REVERTED. Tell the user the \`error\` text. On PRICE_CHANGED, ask the user again before buying at the new price.`;
+Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment, OwnListing, NotReservedForYou, UNKNOWN_NAME, UnknownName, SelfGift, BAD_PRICE, BAD_DAYS, OfferNotOpen, OfferExpired, OfferMismatch, OwnOffer, NotYourOffer, NothingOwed, INSUFFICIENT_FUNDS, HIDDEN, NOT_A_DROP, BadConfig, NotStarted, Ended, NotAllowlisted, OverPerPerson, SoldOut, REVERTED. Tell the user the \`error\` text. On PRICE_CHANGED, ask the user again before buying at the new price.`;
 
 const SAFETY = (site: string) => `1. Check Developer Mode: run \`baw wallet settings --json\`. \`devMode.enabled\` must be true and \`devMode.expiresAt\` in the future. If not, tell the user to turn on Developer Mode in the Binance App (Agentic Wallet, Settings, Developer Mode) and wait until they say it is on.
 2. Get the plan: \`GET ${site}/api/plan/<action>?from=<the user's wallet address>&...\`. The reply is JSON: \`{ok, summary, tx: {to, value, inputData}, command, warnings}\`. If \`ok\` is false, tell the user the \`error\` and stop.

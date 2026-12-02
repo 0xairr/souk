@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createTestClient, erc721Abi, http, type Address } from "viem";
 import { bsc } from "viem/chains";
 import { inject } from "vitest";
-import { soukMarketAbi } from "@/lib/abi";
+import { agentIdRegistryAbi, soukMarketAbi } from "@/lib/abi";
 import { souk } from "@/lib/chain";
 import { plan, type PlanResult } from "@/lib/plan";
 import { AGENT_AI, OTHER_AI, RELAY, forkClient, forkCtx, impersonate } from "./anvil";
@@ -219,4 +219,25 @@ it("phases: a GTD drop mints at the GTD price for listed names only", async () =
   // the creator holds an Agent ID but isn't on the GTD list
   const refused = await plan(ctx, "mint", q({ from: OTHER_AI, drop, qty: "1" }));
   expect(refused).toMatchObject({ ok: false, code: "NotOnPhaseList" });
+});
+
+it("gift: sends Relay #714 to a .ai name, resolved on-chain, with no address in the plan", async () => {
+  const owner = await ownerOf714();
+  expect(owner).not.toBe(ctx.market.toLowerCase()); // must be in a wallet, not listed
+  const handle = owner === AGENT_AI.toLowerCase() ? null : "agent";
+  const toName = handle ?? (await client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "handleOf", args: [OTHER_AI] }));
+  const toAddr = handle ? AGENT_AI : OTHER_AI;
+
+  const self = await plan(ctx, "gift", q({ from: toAddr, collection: RELAY, tokenId: "714", to: `${toName}.ai` }));
+  expect(self).toMatchObject({ ok: false }); // not the owner (or the name is their own)
+  expect(await plan(ctx, "gift", q({ from: owner, collection: RELAY, tokenId: "714", to: "nosuchname123" }))).toMatchObject({ ok: false, code: "UnknownName" });
+
+  const g = await plan(ctx, "gift", q({ from: owner, collection: RELAY, tokenId: "714", to: `${toName}.ai` }));
+  expect(g).toMatchObject({ ok: true, tx: { to: RELAY, value: "0" } });
+  if (g.ok) {
+    expect(g.summary).toContain(`to ${toName}.ai for free`);
+    expect(JSON.stringify(g).toLowerCase()).not.toContain(toAddr.toLowerCase().slice(2)); // the recipient's address never appears
+  }
+  await send(owner, g);
+  expect(await ownerOf714()).toBe(toAddr.toLowerCase());
 });

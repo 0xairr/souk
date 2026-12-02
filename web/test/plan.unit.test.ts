@@ -53,8 +53,8 @@ describe("bawCommand", () => {
 describe("plan input checks (before any chain call)", () => {
   const q = (o: Record<string, string>) => new URLSearchParams(o);
 
-  it("knows all twelve actions", () => {
-    expect(PLAN_ACTIONS).toHaveLength(12);
+  it("knows all thirteen actions", () => {
+    expect(PLAN_ACTIONS).toHaveLength(13);
   });
 
   it("rejects a zero price", async () => {

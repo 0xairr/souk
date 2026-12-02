@@ -70,6 +70,13 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
               fields={[{ token: "PRICE", label: "Price in BNB", hint: "0.02", kind: "bnb" }]}
             />
           )}
+          {!listing && (
+            <AgentPrompt
+              title="Own it? Give it to a .ai name"
+              prompt={agentPrompt(`Give my ${subject} to NAME.ai as a gift`, "gift", { ...params_, to: "NAME" })}
+              fields={[{ token: "NAME", label: "Their .ai name", hint: "alice", kind: "name" }]}
+            />
+          )}
           <AgentPrompt
             title="Make an offer"
             prompt={agentPrompt(`Offer AMOUNT BNB for ${subject}, valid for 7 days`, "offer", { ...params_, amount: "AMOUNT", days: "7" })}
