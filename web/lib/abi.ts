@@ -1505,7 +1505,7 @@ export const soukDropAbi = [
     "name": "allowed",
     "inputs": [
       {
-        "name": "labelhash",
+        "name": "entry",
         "type": "bytes32",
         "internalType": "bytes32"
       }
@@ -1973,7 +1973,7 @@ export const soukDropAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "labelhash",
+        "name": "entry",
         "type": "bytes32",
         "internalType": "bytes32"
       }
@@ -2233,7 +2233,7 @@ export const soukDropAbi = [
     "name": "AllowlistChanged",
     "inputs": [
       {
-        "name": "labelhash",
+        "name": "entry",
         "type": "bytes32",
         "indexed": true,
         "internalType": "bytes32"
