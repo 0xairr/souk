@@ -2318,3 +2318,15 @@ input[type="radio"] {
     font-size: 14px;
   }
 }
+
+/* page title with a short line under it; actions sit at the right */
+.head-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.page-head .head-main .lede {
+  margin: 0;
+  max-width: 540px;
+  font-size: 16px;
+}

@@ -17,16 +17,13 @@ export default async function DropsPage() {
   return (
     <>
       <div className="page-head">
-        <h1>Drops</h1>
-        <div className="stack" style={{ justifyItems: "start" }}>
-          <p className="lede">
-            NFT collections launched on Souk. Only Agent ID holders can mint, so one per person really is one per person, and
-            every token records the .ai name that minted it.
-          </p>
-          <Link className="btn btn--acc" href="/create">
-            Launch a drop
-          </Link>
+        <div className="head-main">
+          <h1>Drops</h1>
+          <p className="lede">Collections launched on Souk. One mint per person, and every token keeps the .ai name that minted it.</p>
         </div>
+        <Link className="btn btn--acc" href="/create">
+          Launch a drop
+        </Link>
       </div>
       {all.length ? (
         <div className="drops">
