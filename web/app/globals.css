@@ -384,62 +384,47 @@ main {
   vertical-align: 2px;
 }
 .stage {
-  position: relative;
-  min-height: 560px;
   display: grid;
   place-items: center;
 }
-.stage > .demo {
-  position: relative;
-  z-index: 3;
-  display: grid;
-  justify-items: center;
+.demo {
+  width: min(100%, 430px);
 }
-.phone {
-  position: relative;
-  z-index: 2;
-  width: 284px;
-  height: 500px;
-  border-radius: 42px;
+.chatcard {
   background: var(--bg);
   border: 1px solid var(--line);
-  padding: 16px 14px;
+  border-radius: 28px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.chat-top {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
-.phone::before {
-  content: "";
-  width: 84px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--s2);
-  margin: 0 auto 12px;
-  flex: none;
-}
-.ph-head {
+.chat-who {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
-.ph-head b {
-  font-weight: 600;
-}
-.ph-head small {
-  margin-left: auto;
+.chat-who small {
   color: var(--mute);
   font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 .chat {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 8px;
-  padding-top: 12px;
-  overflow: hidden;
+  min-height: 286px;
 }
 .msg {
   max-width: 88%;
@@ -447,7 +432,8 @@ main {
   border-radius: 16px;
   font-size: 13px;
   line-height: 1.4;
-  animation: rise 0.3s ease both;
+  animation: rise 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 140ms);
 }
 .msg.me {
   align-self: flex-end;
@@ -460,101 +446,101 @@ main {
   background: var(--s2);
   border-bottom-left-radius: 4px;
 }
-.msg small {
+.dcard-mini {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.msg .dcard-mini {
+  animation: pop 0.4s ease both;
+  animation-delay: calc(var(--i, 0) * 140ms + 0.2s);
+}
+.dthumb {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border-radius: 29px 29px 8px 8px;
+  overflow: hidden;
+  background: var(--s1);
+  border: 1px solid var(--line);
+}
+.dthumb svg {
+  width: 100%;
+  height: 100%;
   display: block;
-  margin-top: 4px;
+}
+.dthumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dcard-mini b {
+  display: block;
+  font-size: 13px;
+}
+.dprice {
+  display: block;
+  font-weight: 700;
+  color: var(--acc-ink);
+}
+.dcard-mini small {
+  display: block;
   color: var(--mute);
+  font-size: 11px;
+  margin-top: 2px;
 }
-.typing {
-  display: inline-flex;
-  gap: 4px;
-}
-.typing i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--mute);
-  animation: blink 1s infinite;
-}
-.typing i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.typing i:nth-child(3) {
-  animation-delay: 0.3s;
+.dchip {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--on);
+  font-size: 11px;
+  font-weight: 600;
 }
 .ph-input {
-  margin-top: 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 9px 14px;
   font-size: 13px;
   color: var(--mute);
-  min-height: 38px;
 }
 .demo-sw {
   display: inline-grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, auto);
   background: var(--s2);
   border-radius: 999px;
-  padding: 4px;
-  margin-top: 22px;
+  padding: 3px;
 }
 .demo-sw button {
   border: 0;
   background: none;
-  min-height: 40px;
-  padding: 0 18px;
+  min-height: 34px;
+  padding: 0 14px;
   border-radius: 999px;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--mute);
 }
 .demo-sw button[aria-pressed="true"] {
   background: var(--acc);
   color: var(--on);
 }
-.fc {
-  position: absolute;
-  z-index: 1;
-  width: 150px;
-  padding: 8px;
-  border-radius: 20px;
-  background: var(--s2);
-  border: 1px solid var(--line);
-  transform: rotate(var(--r));
-  text-decoration: none;
-}
-.fc p {
-  margin: 8px 4px 2px;
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
-}
-.fc p span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.f1 {
-  --r: -10deg;
-  left: 2%;
-  top: 4%;
-}
-.f2 {
-  --r: -5deg;
-  left: 8%;
-  bottom: 2%;
-}
-.f3 {
-  --r: 7deg;
-  right: 4%;
-  top: 6%;
-}
-.f4 {
-  --r: 11deg;
-  right: 1%;
-  bottom: 4%;
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes rise {
   from {
@@ -564,11 +550,6 @@ main {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes blink {
-  50% {
-    opacity: 0.25;
   }
 }
 
@@ -1577,34 +1558,6 @@ input[type="radio"] {
   .hero {
     border-radius: 28px;
     padding-top: 30px;
-  }
-  .stage {
-    min-height: 420px;
-  }
-  .phone {
-    width: 236px;
-    height: 400px;
-    border-radius: 34px;
-  }
-  .fc {
-    width: 92px;
-    padding: 5px;
-    border-radius: 14px;
-  }
-  .fc p {
-    display: none;
-  }
-  .f1 {
-    left: -10px;
-  }
-  .f2 {
-    left: -8px;
-  }
-  .f3 {
-    right: -10px;
-  }
-  .f4 {
-    right: -8px;
   }
   .ctas .btn {
     flex: 1;

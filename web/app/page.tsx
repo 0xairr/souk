@@ -27,8 +27,11 @@ export default async function Home() {
   const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
   const genesis = allDrops.find((d) => d.address === genesisAddr);
   const cheapest = [...onMarket].sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
-  const stageTiles = await Promise.all(cheapest.slice(0, 4).map(toTile));
-  const demoBuy = stageTiles[0] ? { name: stageTiles[0].name, price: stageTiles[0].price } : null;
+  const first = cheapest[0] ? await toTile(cheapest[0]) : null;
+  const demoBuy = first ? { name: first.name, price: first.price, seller: first.seller, image: first.image } : null;
+  const demoMint = genesis
+    ? { name: "Souk Genesis", image: displayUri(genesis.image), next: genesis.totalMinted + 1, max: genesis.maxSupply }
+    : null;
 
   // one card per collection: the verified hackathon collections and every visible Souk drop
   const allSold = await trusted(await allSalesEver());
@@ -72,16 +75,7 @@ export default async function Home() {
           </ul>
         </div>
         <div className="stage">
-          {stageTiles.map((t, i) => (
-            <Link key={t.key} href={t.href} className={`fc f${i + 1}`} aria-label={`${t.name}, ${t.price}`}>
-              <NftImage src={t.image} alt={t.name} />
-              <p>
-                <span>{t.name}</span>
-                <span>{t.price.replace(" BNB", "")}</span>
-              </p>
-            </Link>
-          ))}
-          <HeroDemo buy={demoBuy} mint={genesis ? "Souk Genesis" : null} />
+          <HeroDemo buy={demoBuy} mint={demoMint} />
         </div>
       </section>
 
