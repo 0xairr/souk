@@ -41,7 +41,19 @@ export function CreateForm() {
     price: "0",
     end: "",
     allowlist: "",
+    start: "",
+    gtd: false,
+    gtdStart: "",
+    gtdPrice: "0",
+    gtdPer: "1",
+    gtdNames: "",
+    fcfs: false,
+    fcfsStart: "",
+    fcfsPrice: "0",
+    fcfsPer: "1",
+    fcfsNames: "",
   });
+  const toggle = (k: "gtd" | "fcfs") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.checked });
   const [upload, setUpload] = useState<Upload>({ state: "idle" });
   const [onChain, setOnChain] = useState(false);
   const [svgData, setSvgData] = useState<string | null>(null);
@@ -88,6 +100,17 @@ export function CreateForm() {
             ? upload.image
             : "";
     const end = f.end ? Math.floor(new Date(f.end).getTime() / 1000) : undefined;
+    const start = f.start ? Math.floor(new Date(f.start).getTime() / 1000) : undefined;
+    const names = (t: string) =>
+      t
+        .split(/[\s,]+/)
+        .map((h) => h.trim().toLowerCase().replace(/\.ai$/, ""))
+        .filter(Boolean);
+    const unix = (t: string) => (t ? Math.floor(new Date(t).getTime() / 1000) : NaN);
+    const phases = [
+      ...(f.gtd ? [{ kind: "gtd" as const, start: unix(f.gtdStart), price: f.gtdPrice.trim(), perPerson: Number(f.gtdPer), names: names(f.gtdNames) }] : []),
+      ...(f.fcfs ? [{ kind: "fcfs" as const, start: unix(f.fcfsStart), price: f.fcfsPrice.trim(), perPerson: Number(f.fcfsPer), names: names(f.fcfsNames) }] : []),
+    ];
     return {
       name: f.name.trim(),
       symbol: f.symbol.trim(),
@@ -99,6 +122,8 @@ export function CreateForm() {
       perPerson: Number(f.perPerson),
       price: f.price.trim(),
       ...(end ? { end } : {}),
+      ...(start ? { start } : {}),
+      ...(phases.length ? { phases } : {}),
       allowlist: f.allowlist
         .split(/[\s,]+/)
         .map((h) => h.trim().toLowerCase().replace(/\.ai$/, ""))
@@ -179,6 +204,73 @@ export function CreateForm() {
         <Field id="price" error={shown("price")} label="Price per token (BNB)" hint="0 for a free drop.">
           <input id="price" value={f.price} onChange={set("price")} inputMode="decimal" />
         </Field>
+        <fieldset className="field">
+          <legend>Phases before the main mint (optional)</legend>
+          <label className="choice">
+            <input type="checkbox" checked={f.gtd} onChange={toggle("gtd")} /> GTD: guaranteed spots for listed .ai names
+          </label>
+          {f.gtd && (
+            <div className="phase-box">
+              <label>
+                GTD starts (your local time)
+                <input type="datetime-local" value={f.gtdStart} onChange={set("gtdStart")} />
+              </label>
+              <label>
+                Price per token (BNB)
+                <input value={f.gtdPrice} onChange={set("gtdPrice")} inputMode="decimal" />
+              </label>
+              <label>
+                Per person
+                <input type="number" min={1} max={100} value={f.gtdPer} onChange={set("gtdPer")} />
+              </label>
+              <label>
+                .ai names with a guaranteed spot
+                <textarea rows={2} value={f.gtdNames} onChange={set("gtdNames")} placeholder="alice.ai, bob.ai" />
+              </label>
+            </div>
+          )}
+          <label className="choice">
+            <input type="checkbox" checked={f.fcfs} onChange={toggle("fcfs")} /> FCFS: listed .ai names, first come first served
+          </label>
+          {f.fcfs && (
+            <div className="phase-box">
+              <label>
+                FCFS starts (your local time)
+                <input type="datetime-local" value={f.fcfsStart} onChange={set("fcfsStart")} />
+              </label>
+              <label>
+                Price per token (BNB)
+                <input value={f.fcfsPrice} onChange={set("fcfsPrice")} inputMode="decimal" />
+              </label>
+              <label>
+                Per person
+                <input type="number" min={1} max={100} value={f.fcfsPer} onChange={set("fcfsPer")} />
+              </label>
+              <label>
+                .ai names allowed in FCFS
+                <textarea rows={2} value={f.fcfsNames} onChange={set("fcfsNames")} placeholder="carol.ai, dave.ai" />
+              </label>
+            </div>
+          )}
+          {(f.gtd || f.fcfs) && (
+            <label>
+              Main mint starts (your local time)
+              <input type="datetime-local" value={f.start} onChange={set("start")} />
+            </label>
+          )}
+          {errors
+            .filter((e) => e.field === "phases" || (e.field === "start" && (f.gtd || f.fcfs)))
+            .slice(0, 3)
+            .map((e, i) => (
+              <p key={i} className="field-error">
+                {e.message}
+              </p>
+            ))}
+          <p className="note">
+            The supply, price and per-person limit above are for the main mint. Each phase counts its own per-person limit.
+          </p>
+        </fieldset>
+
         <Field id="end" error={shown("end")} label="Mint ends (optional, your local time)">
           <input id="end" type="datetime-local" value={f.end} onChange={set("end")} />
         </Field>

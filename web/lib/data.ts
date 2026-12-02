@@ -3,7 +3,7 @@
 import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
-import { soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import { soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
@@ -25,6 +25,16 @@ export const isContract = (c: Address) =>
 export const allSalesEver = () => memo("sales:all", () => reader().getSales());
 export const drops = () => memo("drops", () => reader().getDrops());
 export const dropMinters = (d: Address) => memo(`minters:${d}`, () => reader().getDropMinters(d));
+/** A drop's early phases (GTD, FCFS) and which phase is open now (index phases.length = the main mint). */
+export const dropPhases = (d: Address) =>
+  memo(`phases:${d}`, async () => {
+    const client = readerCtx().client;
+    const [phases, [started, index, kind]] = await Promise.all([
+      client.readContract({ address: d, abi: soukDropAbi, functionName: "phases" }),
+      client.readContract({ address: d, abi: soukDropAbi, functionName: "currentPhase" }),
+    ]);
+    return { phases, current: { started, index: Number(index), kind } };
+  });
 export const handleOf = (a: Address) => memo(`handle:${a}`, () => reader().handleOf(a));
 export const shopListings = (handle: string) => memo(`shop:${handle}`, () => reader().shopListings(handle));
 export const holdings = (wallet: Address) => memo(`holdings:${wallet}`, () => reader().holdings(wallet));

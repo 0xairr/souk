@@ -122,7 +122,7 @@ contract LaunchpadTest is DropFixture {
         _expectBad("end", c);
 
         c = editionConfig();
-        c.allowlist = new bytes32[](1001);
+        c.allowlist = new bytes32[](501);
         _expectBad("allowlist", c);
     }
 

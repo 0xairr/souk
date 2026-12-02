@@ -108,6 +108,7 @@ const cfg = {
   start: 0n,
   end: 0n,
   allowlist: [],
+  phases: [],
 };
 const agent = await as(AGENT_AI);
 await wait(await agent.writeContract({ address: launchpad, abi: launchpadAbi, functionName: "createDrop", args: [cfg] }));

@@ -157,4 +157,36 @@ contract DropPhasesTest is DropFixture {
         assertEq(d.mintedInPhase(0, bob), 1);
         assertEq(d.phases().length, 0);
     }
+
+    function test_endMint_cannotCancelGtd() public {
+        SoukDrop d = create(alice, _threePhase());
+        vm.prank(alice);
+        vm.expectRevert(SoukDrop.GtdLocked.selector);
+        d.endMint(); // before GTD
+        vm.warp(t0 + 10 minutes);
+        vm.prank(alice);
+        vm.expectRevert(SoukDrop.GtdLocked.selector);
+        d.endMint(); // during GTD
+        vm.warp(t0 + 1 hours);
+        vm.prank(alice);
+        d.endMint(); // FCFS: allowed
+        vm.prank(carol);
+        vm.expectRevert(SoukDrop.Ended.selector);
+        d.mint{value: 0.01 ether}(1);
+    }
+
+    function test_phases_mustLastTenMinutes() public {
+        DropConfig memory c = _threePhase();
+        c.phases[1].start = t0 + 9 minutes; // GTD would last 9 minutes
+        _expectBad("phases", c);
+        c = _threePhase();
+        c.start = c.phases[1].start + 5 minutes; // FCFS would last 5 minutes
+        _expectBad("phases", c);
+    }
+
+    function test_names_cappedAt500InTotal() public {
+        DropConfig memory c = _threePhase();
+        c.allowlist = new bytes32[](498); // + 1 GTD + 2 FCFS = 501
+        _expectBad("phases", c);
+    }
 }

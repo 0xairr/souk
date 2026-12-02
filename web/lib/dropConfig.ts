@@ -14,7 +14,10 @@ export type DropForm = {
   start?: number; // unix seconds; absent = at creation
   end?: number; // unix seconds; absent = no end
   allowlist: string[]; // .ai names without ".ai"
+  phases?: PhaseForm[]; // optional early phases before `start`: GTD (only first) and/or FCFS
 };
+
+export type PhaseForm = { kind: "gtd" | "fcfs"; start: number; price: string; perPerson: number; names: string[] };
 
 export type FieldError = { field: keyof DropForm; message: string };
 
@@ -57,10 +60,32 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
     errs.push({ field: "perPerson", message: "Use 1 to 100, and no more than the supply." });
   }
   if (!/^\d{1,12}(\.\d{1,18})?$/.test(c.price)) errs.push({ field: "price", message: "Use an amount in BNB, like 0.01, or 0 for free." });
-  if (c.allowlist.length > 1000 || c.allowlist.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) {
-    errs.push({ field: "allowlist", message: "Use up to 1000 .ai names, lowercase letters and digits only." });
+  if (c.allowlist.length > 500 || c.allowlist.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) {
+    errs.push({ field: "allowlist", message: "Use up to 500 .ai names, lowercase letters and digits only." });
   }
   if (c.end !== undefined && c.end <= (c.start ?? now)) errs.push({ field: "end", message: "The end must be after the start." });
+
+  const phases = c.phases ?? [];
+  if (phases.length) {
+    if (c.start === undefined) errs.push({ field: "start", message: "With GTD or FCFS phases, set when the main mint starts." });
+    const bad = (message: string) => errs.push({ field: "phases", message });
+    if (phases.length > 2) bad("At most two phases: GTD, then FCFS.");
+    phases.forEach((ph, i) => {
+      const name = ph.kind === "gtd" ? "GTD" : "FCFS";
+      if (ph.kind === "gtd" && i !== 0) bad("GTD has to be the first phase.");
+      if (!Number.isFinite(ph.start) || (i > 0 && ph.start < phases[i - 1].start + 600)) bad(`${name} must start at least 10 minutes after the phase before it.`);
+      if (c.start !== undefined && ph.start + 600 > c.start) bad(`${name} must start at least 10 minutes before the main mint.`);
+      if (!/^\d{1,12}(\.\d{1,18})?$/.test(ph.price)) bad(`${name} price must be an amount in BNB, or 0.`);
+      if (!Number.isInteger(ph.perPerson) || ph.perPerson < 1 || ph.perPerson > Math.min(100, c.maxSupply || 100)) {
+        bad(`${name} per person must be 1 to 100, and no more than the supply.`);
+      }
+      if (!ph.names.length || ph.names.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) bad(`${name} needs a list of .ai names.`);
+      if (c.allowlist.length + phases.reduce((n, x) => n + x.names.length, 0) > 500) bad("At most 500 names in total across the allowlist and phases.");
+      if (ph.kind === "gtd" && ph.names.length * ph.perPerson > c.maxSupply) {
+        bad("Every GTD name must be guaranteed: names x per person can't be more than the supply.");
+      }
+    });
+  }
   return errs;
 }
 

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { NftImage } from "@/components/NftImage";
 import { AiName } from "@/components/AiName";
-import { bnb, dropMinters, drops, parseCollection } from "@/lib/data";
+import { bnb, dropMinters, dropPhases, drops, parseCollection } from "@/lib/data";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
 
@@ -21,12 +21,14 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
   if (!address) notFound();
   const drop = (await drops()).find((d) => d.address === address); // hidden drops are not in this list
   if (!drop) notFound();
-  const minters = await dropMinters(address);
+  const [minters, sched] = await Promise.all([dropMinters(address), dropPhases(address)]);
+  const firstOpen = sched.phases.length ? sched.phases[0].start : drop.start;
+  const phaseLabel = (kind: number) => (kind === 1 ? "GTD" : kind === 2 ? "FCFS" : "Main mint");
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
   const now = BigInt(Math.floor(Date.now() / 1000));
   const status =
-    now < drop.start ? `Opens ${when(drop.start)}` : drop.end !== 0n && now >= drop.end ? "Mint ended" : drop.totalMinted >= drop.maxSupply ? "Sold out" : "Open now";
+    now < firstOpen ? `Opens ${when(firstOpen)}` : drop.end !== 0n && now >= drop.end ? "Mint ended" : drop.totalMinted >= drop.maxSupply ? "Sold out" : `${phaseLabel(sched.current.kind)} is open now`;
 
   return (
     <section className="section">
@@ -70,6 +72,60 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
           />
         </div>
       </div>
+      {sched.phases.length > 0 && (
+        <>
+          <h2 style={{ marginTop: "2.5rem", marginBottom: "1rem" }}>Phases</h2>
+          <div className="table-wrap">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th>Phase</th>
+                  <th>Opens</th>
+                  <th>Who can mint</th>
+                  <th className="num">Price</th>
+                  <th className="num">Per person</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ...sched.phases.map((ph, i) => ({
+                    i,
+                    name: phaseLabel(ph.kind),
+                    start: ph.start,
+                    who: `${ph.names} listed .ai name${ph.names === 1 ? "" : "s"}${ph.kind === 1 ? ", each guaranteed" : ", while supply lasts"}`,
+                    price: ph.price,
+                    per: ph.perPerson,
+                  })),
+                  {
+                    i: sched.phases.length,
+                    name: "Main mint",
+                    start: drop.start,
+                    who: drop.allowlistOnly ? "The creator's allowlist" : "Any Agent ID holder",
+                    price: drop.price,
+                    per: drop.perPerson,
+                  },
+                ].map((r) => (
+                  <tr key={r.i}>
+                    <td>
+                      {r.name}
+                      {sched.current.started && sched.current.index === r.i ? <strong> (open now)</strong> : null}
+                    </td>
+                    <td>{when(r.start)}</td>
+                    <td>{r.who}</td>
+                    <td className="num">{r.price === 0n ? "Free" : bnb(r.price)}</td>
+                    <td className="num">{r.per}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">
+            Each phase counts its own limit, so one .ai name on every list can mint up to{" "}
+            {sched.phases.reduce((n, ph) => n + ph.perPerson, 0) + drop.perPerson} in total.
+          </p>
+        </>
+      )}
+
       <h2 style={{ marginTop: "2.5rem", marginBottom: "1rem" }}>Minted by</h2>
       {minters.length ? (
         <ol className="minters">

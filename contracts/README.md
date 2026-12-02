@@ -66,11 +66,17 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
 - **`SoukMarket`:** none. No owner, admin, pause, rescue, fee or upgrade.
 - **`SoukLaunchpad`:** none. No owner and no fee.
 - **A drop's creator** can do only these things:
-  - add or remove allowlist names (`allow` / `disallow`, only on allowlist drops)
-  - end the mint early (`endMint`; it can't reopen)
+  - add or remove main-mint allowlist names (`allow` / `disallow`, only on allowlist drops)
+  - end the mint early (`endMint`; it can't reopen, and it is refused before or during a GTD phase so
+    guaranteed spots can't be taken back)
   - send the proceeds to themselves (`withdraw`)
 
-  Price, supply, per-person limit, art and text can never change.
+  Price, supply, per-person limits, art, text and the GTD/FCFS phases (their times, prices, limits and
+  name lists) can never change.
+
+  Phase limits are counted per phase, so one name can mint up to the GTD limit, plus the FCFS limit,
+  plus the main-mint limit. The drop page shows that total. A drop holds at most 500 names across its
+  allowlist and phases, so `createDrop` stays under the 15M gas a wallet can send.
 - **Off-chain (souk website):** we can unpin uploaded art from our IPFS account and hide a drop on our
   site. The contracts are unaffected.
 - **The deployer** keeps no powers.

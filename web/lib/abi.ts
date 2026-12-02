@@ -1056,6 +1056,38 @@ export const soukLaunchpadAbi = [
             "name": "allowlist",
             "type": "bytes32[]",
             "internalType": "bytes32[]"
+          },
+          {
+            "name": "phases",
+            "type": "tuple[]",
+            "internalType": "struct PhaseConfig[]",
+            "components": [
+              {
+                "name": "kind",
+                "type": "uint8",
+                "internalType": "uint8"
+              },
+              {
+                "name": "start",
+                "type": "uint64",
+                "internalType": "uint64"
+              },
+              {
+                "name": "price",
+                "type": "uint256",
+                "internalType": "uint256"
+              },
+              {
+                "name": "perPerson",
+                "type": "uint16",
+                "internalType": "uint16"
+              },
+              {
+                "name": "names",
+                "type": "bytes32[]",
+                "internalType": "bytes32[]"
+              }
+            ]
           }
         ]
       }
@@ -1320,6 +1352,19 @@ export const soukDropAbi = [
   },
   {
     "type": "function",
+    "name": "MIN_PHASE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "allow",
     "inputs": [
       {
@@ -1396,6 +1441,29 @@ export const soukDropAbi = [
         "name": "",
         "type": "address",
         "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "currentPhase",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "started",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "index",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "kind",
+        "type": "uint8",
+        "internalType": "uint8"
       }
     ],
     "stateMutability": "view"
@@ -1607,6 +1675,38 @@ export const soukDropAbi = [
             "name": "allowlist",
             "type": "bytes32[]",
             "internalType": "bytes32[]"
+          },
+          {
+            "name": "phases",
+            "type": "tuple[]",
+            "internalType": "struct PhaseConfig[]",
+            "components": [
+              {
+                "name": "kind",
+                "type": "uint8",
+                "internalType": "uint8"
+              },
+              {
+                "name": "start",
+                "type": "uint64",
+                "internalType": "uint64"
+              },
+              {
+                "name": "price",
+                "type": "uint256",
+                "internalType": "uint256"
+              },
+              {
+                "name": "perPerson",
+                "type": "uint16",
+                "internalType": "uint16"
+              },
+              {
+                "name": "names",
+                "type": "bytes32[]",
+                "internalType": "bytes32[]"
+              }
+            ]
           }
         ]
       }
@@ -1685,6 +1785,30 @@ export const soukDropAbi = [
   },
   {
     "type": "function",
+    "name": "mintedInPhase",
+    "inputs": [
+      {
+        "name": "phase",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "minterHandleOf",
     "inputs": [
       {
@@ -1717,6 +1841,30 @@ export const soukDropAbi = [
   },
   {
     "type": "function",
+    "name": "onPhaseList",
+    "inputs": [
+      {
+        "name": "phase",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "labelhash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "ownerOf",
     "inputs": [
       {
@@ -1730,6 +1878,46 @@ export const soukDropAbi = [
         "name": "",
         "type": "address",
         "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "phases",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple[]",
+        "internalType": "struct PhaseInfo[]",
+        "components": [
+          {
+            "name": "kind",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "start",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "price",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "perPerson",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "names",
+            "type": "uint32",
+            "internalType": "uint32"
+          }
+        ]
       }
     ],
     "stateMutability": "view"
@@ -2174,6 +2362,11 @@ export const soukDropAbi = [
   },
   {
     "type": "error",
+    "name": "GtdLocked",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "HandleTooLong",
     "inputs": []
   },
@@ -2200,6 +2393,11 @@ export const soukDropAbi = [
   {
     "type": "error",
     "name": "NotLaunchpad",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NotOnPhaseList",
     "inputs": []
   },
   {

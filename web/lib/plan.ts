@@ -103,6 +103,7 @@ const ERROR_TEXT: Record<string, string> = {
   NotStarted: "This drop's mint hasn't started yet.",
   Ended: "This drop's mint has ended.",
   NotAllowlisted: "Your .ai name isn't on this drop's allowlist.",
+  NotOnPhaseList: "Your .ai name isn't on the list for the phase that is open now.",
   OverPerPerson: "That's more than this drop allows per person.",
   SoldOut: "There aren't enough left in this drop.",
   NotCreator: "Only the drop's creator can do this.",
@@ -123,7 +124,9 @@ const CONFIG_HINT: Record<string, string> = {
   maxSupply: "Use 1 to 100,000.",
   perPerson: "Use 1 to 100, and no more than the supply.",
   end: "The end must be after the start.",
-  allowlist: "Use at most 1000 names.",
+  allowlist: "Use at most 500 names.",
+  phases: "Check the phases: GTD first, each at least 10 minutes, GTD spots must fit in the supply, at most 500 names in total.",
+  start: "With phases, set a main start time at least 10 minutes after the last phase starts.",
 };
 
 const LIB_ERRORS = [
@@ -252,6 +255,7 @@ type DropJson = {
   start?: number;
   end?: number;
   allowlist?: string[];
+  phases?: { kind: "gtd" | "fcfs"; start: number; price?: string; perPerson: number; names: string[] }[];
 };
 
 function parseDropConfig(raw: string | null) {
@@ -277,8 +281,29 @@ function parseDropConfig(raw: string | null) {
   if (!Array.isArray(allow) || allow.some((h) => typeof h !== "string" || !/^[a-z0-9]{1,64}$/.test(h))) {
     throw new PlanInputError("config.allowlist must be a list of .ai names without the .ai");
   }
+  const rawPhases = c.phases ?? [];
+  if (!Array.isArray(rawPhases)) throw new PlanInputError("config.phases must be a list");
+  const phases = rawPhases.map((ph, i) => {
+    if (ph?.kind !== "gtd" && ph?.kind !== "fcfs") throw new PlanInputError(`config.phases[${i}].kind must be "gtd" or "fcfs"`);
+    const pp = ph.price === undefined ? "0" : str(ph.price, `phases[${i}].price`);
+    if (!/^\d{1,12}(\.\d{1,18})?$/.test(pp)) throw new PlanInputError(`config.phases[${i}].price must be an amount in BNB`);
+    if (!Array.isArray(ph.names) || ph.names.some((h) => typeof h !== "string" || !/^[a-z0-9]{1,64}$/.test(h))) {
+      throw new PlanInputError(`config.phases[${i}].names must be .ai names without the .ai`);
+    }
+    return {
+      handles: ph.names,
+      phase: {
+        kind: ph.kind === "gtd" ? 1 : 2,
+        start: BigInt(int(ph.start, `phases[${i}].start`)),
+        price: parseEther(pp),
+        perPerson: int(ph.perPerson, `phases[${i}].perPerson`),
+        names: ph.names.map((h) => keccak256(toBytes(h))),
+      },
+    };
+  });
   return {
-    handles: allow,
+    handles: [...new Set([...allow, ...phases.flatMap((x) => x.handles)])],
+    phaseCount: phases.length,
     cfg: {
       name: str(c.name, "name"),
       symbol: str(c.symbol, "symbol"),
@@ -292,6 +317,7 @@ function parseDropConfig(raw: string | null) {
       start: BigInt(int(c.start, "start", 0)),
       end: BigInt(int(c.end, "end", 0)),
       allowlist: allow.map((h) => keccak256(toBytes(h))),
+      phases: phases.map((x) => x.phase),
     },
   };
 }
@@ -493,7 +519,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       );
     }
     case "create-drop": {
-      const { cfg, handles } = dropConfig!;
+      const { cfg, handles, phaseCount } = dropConfig!;
       if (handles.length) {
         const owners = await multicallAll<Address>(
           client,
@@ -501,13 +527,18 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         );
         const unknown = handles.filter((_, i) => !owners[i] || owners[i] === zeroAddress);
         if (unknown.length) {
-          return fail(action, "UNKNOWN_NAME", `These allowlist names aren't Agent IDs: ${unknown.slice(0, 5).map((h) => `${h}.ai`).join(", ")}${unknown.length > 5 ? ", …" : ""}.`);
+          return fail(action, "UNKNOWN_NAME", `These names aren't Agent IDs: ${unknown.slice(0, 5).map((h) => `${h}.ai`).join(", ")}${unknown.length > 5 ? ", …" : ""}.`);
         }
       }
       const priceText = cfg.price === 0n ? "free" : `${fmt(cfg.price)} BNB each`;
-      const allow = handles.length ? `, open only to ${handles.length} listed .ai name${handles.length === 1 ? "" : "s"}` : ", open to every Agent ID";
+      const allow = cfg.allowlist.length
+        ? `, main mint open only to ${cfg.allowlist.length} listed .ai name${cfg.allowlist.length === 1 ? "" : "s"}`
+        : ", main mint open to every Agent ID";
+      const early = phaseCount
+        ? `, after ${cfg.phases.map((ph) => (ph.kind === 1 ? `a GTD phase for ${ph.names.length} name${ph.names.length === 1 ? "" : "s"}` : `an FCFS phase for ${ph.names.length} name${ph.names.length === 1 ? "" : "s"}`)).join(" and ")}`
+        : "";
       return done(
-        `Create the drop "${untrustedText(cfg.name)}": up to ${cfg.maxSupply}, ${priceText}, ${cfg.perPerson} per person${allow}. You are the creator; price, supply and limits can't change later.`,
+        `Create the drop "${untrustedText(cfg.name)}": up to ${cfg.maxSupply}, ${priceText}, ${cfg.perPerson} per person${allow}${early}. You are the creator; price, supply and limits can't change later.`,
         { to: ctx.launchpad, value: "0", inputData: encodeFunctionData({ abi: soukLaunchpadAbi, functionName: "createDrop", args: [cfg] }) },
         [RISK_WARNING],
       );
@@ -515,10 +546,16 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     case "mint": {
       if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
       const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+      const [started, idx, kind] = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "currentPhase" });
+      if (!started) return fail(action, "NotStarted", ERROR_TEXT.NotStarted);
+      // the price of the phase that is open now (GTD, FCFS or the main mint)
+      const phases = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "phases" });
+      const unit = idx < BigInt(phases.length) ? phases[Number(idx)].price : info.price;
+      const phaseName = kind === 1 ? " in its GTD phase" : kind === 2 ? " in its FCFS phase" : "";
       const d = await describe(drop);
-      const total = info.price * qty;
+      const total = unit * qty;
       return done(
-        `Mint ${qty} from ${d.subject} for ${total === 0n ? "free" : `${fmt(total)} BNB`}.`,
+        `Mint ${qty} from ${d.subject}${phaseName} for ${total === 0n ? "free" : `${fmt(total)} BNB`}.`,
         { to: drop, value: total.toString(), inputData: encodeFunctionData({ abi: soukDropAbi, functionName: "mint", args: [qty] }) },
         d.warnings,
         d.untrustedName,

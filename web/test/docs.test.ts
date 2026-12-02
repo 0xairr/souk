@@ -29,6 +29,7 @@ describe("agent docs", () => {
     }
     expect(text).toMatch(/never[^.]*transferFrom/i);
     expect(text).toContain("Launching a drop end to end");
+    expect(text).toContain('"kind": "gtd"');
     for (const x of ["/api/listings", "/api/offers", "baw wallet address", "PRICE_CHANGED", "untrustedName"]) expect(text).toContain(x);
     expect(text).toContain('"perPerson": 1');
     expect(text).toContain(RISK_WARNING);
@@ -68,5 +69,16 @@ describe("create-a-drop checks mirror the contract", () => {
     expect(bad({ price: "abc" })).toEqual(["price"]);
     expect(bad({ allowlist: ["Bob"] })).toEqual(["allowlist"]);
     expect(bad({ start: 2_000, end: 1_000 })).toEqual(["end"]);
+  });
+
+  it("checks GTD and FCFS phases the way the contract does", () => {
+    const gtd = { kind: "gtd" as const, start: 1_000, price: "0", perPerson: 1, names: ["bob"] };
+    const fcfs = { kind: "fcfs" as const, start: 2_000, price: "0.01", perPerson: 2, names: ["carol"] };
+    expect(checkDropConfig({ ...base, start: 3_000, phases: [gtd, fcfs] }, 0)).toEqual([]);
+    const fields = (patch: Partial<DropForm>) => checkDropConfig({ ...base, start: 3_000, ...patch }, 0).map((e) => e.field);
+    expect(fields({ start: undefined, phases: [gtd] })).toContain("start");
+    expect(fields({ phases: [fcfs, { ...gtd, start: 2_500 }] })).toContain("phases"); // GTD only first
+    expect(fields({ phases: [{ ...gtd, start: 3_000 }] })).toContain("phases"); // must start before the main mint
+    expect(fields({ maxSupply: 1, perPerson: 1, phases: [{ ...gtd, names: ["bob", "carol"] }] })).toContain("phases"); // GTD must fit
   });
 });

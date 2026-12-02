@@ -71,7 +71,8 @@ contract SoukDrop is ERC721 {
     uint256 public constant MAX_IMAGE = 16_384;
     uint256 public constant MAX_SUPPLY = 100_000;
     uint256 public constant MAX_PER_PERSON = 100;
-    uint256 public constant MAX_ALLOWLIST = 1000;
+    uint256 public constant MAX_ALLOWLIST = 500; // all names in a drop together; keeps createDrop under 15M gas
+    uint256 public constant MIN_PHASE = 10 minutes;
 
     IAgentIdRegistry public immutable registry;
     /// @dev The launchpad that deployed the implementation. Clones share immutables, so only it can initialise one.
@@ -124,6 +125,7 @@ contract SoukDrop is ERC721 {
     error NotCreator();
     error NotAllowlistDrop();
     error NotOnPhaseList();
+    error GtdLocked();
     error WithdrawFailed();
 
     modifier onlyCreator() {
@@ -239,8 +241,12 @@ contract SoukDrop is ERC721 {
     }
 
     /// @notice End the mint now. It can't be reopened.
+    /// @dev Can't be used before or during a GTD phase, so a guaranteed spot can't be taken back.
     function endMint() external onlyCreator {
         if (_ended()) revert Ended();
+        if (_phases.length > 0 && _phases[0].kind == 1 && (_phases.length == 1 ? _start : _phases[1].start) > block.timestamp) {
+            revert GtdLocked();
+        }
         _end = uint64(block.timestamp);
         emit MintEnded(_end);
     }
@@ -365,7 +371,7 @@ contract SoukDrop is ERC721 {
             PhaseConfig calldata ph = cfg.phases[i];
             if (ph.kind != 1 && ph.kind != 2) revert BadConfig("phases");
             if (ph.kind == 1 && i != 0) revert BadConfig("phases");
-            if ((i > 0 && ph.start <= prev) || ph.start >= start_) revert BadConfig("phases");
+            if ((i > 0 && ph.start < prev + MIN_PHASE) || uint256(ph.start) + MIN_PHASE > start_) revert BadConfig("phases");
             if (ph.perPerson == 0 || ph.perPerson > MAX_PER_PERSON || ph.perPerson > cfg.maxSupply) revert BadConfig("phases");
             if (ph.names.length == 0) revert BadConfig("phases");
             if (ph.kind == 1 && uint256(ph.names.length) * ph.perPerson > cfg.maxSupply) revert BadConfig("phases");

@@ -195,3 +195,28 @@ it("create-drop refuses allowlist names that aren't Agent IDs", async () => {
   expect(r).toMatchObject({ ok: false, code: "UNKNOWN_NAME" });
   if (!r.ok) expect(r.error).toContain("nosuchname999zz.ai");
 });
+
+it("phases: a GTD drop mints at the GTD price for listed names only", async () => {
+  const now = Number((await client.getBlock()).timestamp);
+  const config = Buffer.from(
+    JSON.stringify({
+      name: "Phase Cats", symbol: "PHC", image: "ipfs://bafyphase", maxSupply: 10, perPerson: 1, price: "0.05",
+      start: now + 3600,
+      phases: [{ kind: "gtd", start: now - 10, price: "0.001", perPerson: 1, names: ["agent"] }],
+    }),
+  ).toString("base64url");
+  const create = await plan(ctx, "create-drop", q({ from: OTHER_AI, config }));
+  expect(create).toMatchObject({ ok: true });
+  if (create.ok) expect(create.summary).toContain("GTD phase for 1 name");
+  await send(OTHER_AI, create);
+  const drop = (await souk(ctx).getDrops()).filter((d) => d.name === "Phase Cats").at(-1)!.address;
+
+  const mint = await plan(ctx, "mint", q({ from: AGENT_AI, drop, qty: "1" }));
+  expect(mint).toMatchObject({ ok: true, tx: { value: "1000000000000000" } });
+  if (mint.ok) expect(mint.summary).toContain("GTD phase");
+  await send(AGENT_AI, mint);
+
+  // the creator holds an Agent ID but isn't on the GTD list
+  const refused = await plan(ctx, "mint", q({ from: OTHER_AI, drop, qty: "1" }));
+  expect(refused).toMatchObject({ ok: false, code: "NotOnPhaseList" });
+});

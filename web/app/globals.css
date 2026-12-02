@@ -712,3 +712,30 @@ main, .section, .item, .stack, .item > * {
     font-size: 0.85rem;
   }
 }
+
+.phase-box {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  margin: 0.25rem 0 0.5rem;
+  border-left: 4px solid var(--saffron);
+  background: #fff;
+}
+
+.phase-box label,
+fieldset.field > label:not(.choice) {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.phase-box input,
+.phase-box textarea,
+fieldset.field > label:not(.choice) input {
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-sizing: border-box;
+  width: 100%;
+}
