@@ -86,9 +86,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </div>
               </nav>
             </div>
-            <div className="foot-mark" aria-hidden="true">
-              souk
-            </div>
             <div className="foot-bottom">
               <RiskNote />
               <p className="note">No owner, no fee. Every figure is read live from BNB Chain.</p>
