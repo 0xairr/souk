@@ -1829,6 +1829,30 @@ input[type="radio"] {
   --on: #ffffff;
 }
 
+/* BNB Chain gold on the chain's near-black */
+[data-palette="gold"][data-theme="dark"] {
+  --bg: #0b0e11;
+  --s1: #181a20;
+  --s2: #2b3139;
+  --line: rgba(255, 255, 255, 0.08);
+  --ink: #eaecef;
+  --mute: #929aa5;
+  --acc: #f0b90b;
+  --acc-ink: #f0b90b;
+  --on: #0b0e11;
+}
+[data-palette="gold"][data-theme="light"] {
+  --bg: #fafafa;
+  --s1: #ffffff;
+  --s2: #eef0f2;
+  --line: rgba(30, 35, 41, 0.12);
+  --ink: #1e2329;
+  --mute: #5e6673;
+  --acc: #f0b90b;
+  --acc-ink: #8a6500;
+  --on: #1e2329;
+}
+
 .palette {
   position: relative;
 }

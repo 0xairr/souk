@@ -52,6 +52,7 @@ export function ThemeToggle() {
 
 const PALETTES: [id: string, name: string, bg: string, acc: string][] = [
   ["amber", "Amber Night", "#0b0b0f", "#ffb23f"],
+  ["gold", "Chain Gold", "#0b0e11", "#f0b90b"],
   ["majorelle", "Majorelle", "#0c1230", "#e5a03a"],
   ["zellige", "Zellige", "#07130f", "#d9b44a"],
   ["henna", "Henna", "#150c09", "#e0643b"],
