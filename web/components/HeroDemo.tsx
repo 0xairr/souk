@@ -14,7 +14,7 @@ export function HeroDemo({ buy, mint }: { buy: { name: string; price: string } |
       tab: "Buy",
       lines: buy
         ? [
-            { me: true, text: `Find me something on Souk under ${buy.price}` },
+            { me: true, text: `Find me something on Souk for ${buy.price} or less` },
             { me: false, text: `${buy.name} is listed for ${buy.price}. The seller holds an Agent ID and no approval is needed. Buy it?` },
             { me: true, text: "yes" },
             { me: false, text: "Sent from your Agentic Wallet.", note: "One transaction. The NFT comes straight to you." },
@@ -80,7 +80,7 @@ export function HeroDemo({ buy, mint }: { buy: { name: string; price: string } |
   const visible = reduce ? scripts[tab].lines.length : shown;
 
   return (
-    <div>
+    <div className="demo">
       <div className="phone" aria-label="Example chat with an agent">
         <div className="ph-head">
           <b>Your agent</b>

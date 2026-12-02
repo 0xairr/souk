@@ -278,7 +278,7 @@ h3 {
 
 /* ---------------------------------------------------------------- page scaffolding */
 main {
-  padding: 28px 0 0;
+  padding: 36px 0 0;
 }
 .page-head {
   display: flex;
@@ -385,9 +385,15 @@ main {
 }
 .stage {
   position: relative;
-  min-height: 520px;
+  min-height: 560px;
   display: grid;
   place-items: center;
+}
+.stage > .demo {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
 }
 .phone {
   position: relative;
@@ -509,6 +515,7 @@ main {
 }
 .fc {
   position: absolute;
+  z-index: 1;
   width: 150px;
   padding: 8px;
   border-radius: 20px;
@@ -837,6 +844,9 @@ a.who:hover {
 }
 .search input {
   flex: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
   min-width: 0;
   background: none;
   border: 0;
@@ -1060,9 +1070,7 @@ details > :not(summary) {
 }
 
 /* form inputs */
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-textarea,
-select {
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select) {
   width: 100%;
   min-height: 46px;
   background: var(--bg);
@@ -1073,8 +1081,7 @@ select {
   font: inherit;
   outline: 0;
 }
-input:focus,
-textarea:focus {
+:where(input, textarea):focus {
   border-color: var(--acc);
 }
 input[type="file"] {
@@ -1303,9 +1310,15 @@ input[type="radio"] {
   gap: 12px;
   margin-top: 28px;
 }
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+}
 .create {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   gap: 28px;
   align-items: start;
 }
@@ -1526,6 +1539,7 @@ input[type="radio"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .item,
+  .feature,
   .create,
   .dcard,
   .jg {
@@ -1711,6 +1725,9 @@ input[type="radio"] {
     border-radius: 18px;
     background: var(--s2);
     border: 1px solid var(--line);
+  }
+  main:has(.sticky-buy) {
+    padding-bottom: 84px;
   }
   .sticky-buy b {
     font: 400 26px/1 var(--font-display), Impact, sans-serif;

@@ -59,7 +59,14 @@ export function CreateForm() {
     setF((prev) => ({ ...prev, [k]: on }));
   };
   const [upload, setUpload] = useState<Upload>({ state: "idle" });
-  const [step, setStep] = useState(0);
+  const [step, setStepRaw] = useState(0);
+  const [far, setFar] = useState(0); // the furthest step the creator has reached
+  const setStep = (next: number | ((x: number) => number)) =>
+    setStepRaw((cur) => {
+      const n = typeof next === "function" ? next(cur) : next;
+      setFar((f) => Math.max(f, n));
+      return n;
+    });
   const [onChain, setOnChain] = useState(false);
   const [svgData, setSvgData] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -170,7 +177,7 @@ export function CreateForm() {
               <button type="button" aria-current={step === i ? "step" : undefined} className={i < step ? "done" : undefined} onClick={() => setStep(i)}>
                 <b>{`0${i + 1}`}</b>
                 {label}
-                {i < 3 && badIn(i) > 0 && step !== i ? <span className="bad"> · fix {badIn(i)}</span> : null}
+                {i < 3 && i < far && badIn(i) > 0 && step !== i ? <span className="bad"> · fix {badIn(i)}</span> : null}
               </button>
             </li>
           ))}

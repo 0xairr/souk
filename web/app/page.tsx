@@ -153,7 +153,7 @@ export default async function Home() {
       </section>
 
       {genesis && (
-        <section className="sec item" aria-labelledby="genesis">
+        <section className="sec feature" aria-labelledby="genesis">
           <NftImage src={displayUri(genesis.image)} alt="Souk Genesis" size="large" />
           <div className="box">
             <span className="tag tag--live">Free mint</span>
