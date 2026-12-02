@@ -44,41 +44,55 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </header>
         <main className="wrap">{children}</main>
         <footer className="foot">
-          <div className="wrap foot-grid">
-            <div className="foot-brand">
-              <Link href="/" className="logo" aria-label="Souk home">
-                <ArchLogo />
-                souk
-              </Link>
-              <p className="note">The NFT market your agent trades on. Built on BNB Chain.</p>
+          <div className="wrap">
+            <div className="foot-cta">
+              <div>
+                <h2>Give your agent Souk</h2>
+                <p>One line, and it can buy, sell, mint and launch for you.</p>
+              </div>
+              <button type="button" className="btn btn--acc" data-agent-sheet>
+                Get the line
+              </button>
             </div>
-            <nav aria-label="Footer" className="foot-cols">
-              <div>
-                <h3>Trade</h3>
-                <Link href="/market">Market</Link>
-                <Link href="/sell">List an NFT</Link>
+            <div className="foot-grid">
+              <div className="foot-brand">
+                <Link href="/" className="logo" aria-label="Souk home">
+                  <ArchLogo />
+                  souk
+                </Link>
+                <p className="note">The NFT market your agent trades on. Built on BNB Chain, for Agent ID holders.</p>
               </div>
-              <div>
-                <h3>Launch</h3>
-                <Link href="/drops">Drops</Link>
-                <Link href="/create">Create a drop</Link>
-              </div>
-              <div>
-                <h3>Agents</h3>
-                <Link href="/agents">How it works</Link>
-                <a href="/skill.md">skill.md</a>
-                <a href="/llms.txt">llms.txt</a>
-              </div>
-              <div>
-                <h3>About</h3>
-                <Link href="/judges">Judges</Link>
-                <Link href="/judges#transparency">Contracts</Link>
-              </div>
-            </nav>
-          </div>
-          <div className="wrap foot-bottom">
-            <RiskNote />
-            <p className="note">No owner, no fee. Every figure on this site is read live from BNB Chain.</p>
+              <nav aria-label="Footer" className="foot-cols">
+                <div>
+                  <h3>Trade</h3>
+                  <Link href="/market">Market</Link>
+                  <Link href="/sell">List an NFT</Link>
+                </div>
+                <div>
+                  <h3>Launch</h3>
+                  <Link href="/drops">Drops</Link>
+                  <Link href="/create">Create a drop</Link>
+                </div>
+                <div>
+                  <h3>Agents</h3>
+                  <Link href="/agents">How it works</Link>
+                  <a href="/skill.md">skill.md</a>
+                  <a href="/llms.txt">llms.txt</a>
+                </div>
+                <div>
+                  <h3>About</h3>
+                  <Link href="/judges">Judges</Link>
+                  <Link href="/judges#transparency">Contracts</Link>
+                </div>
+              </nav>
+            </div>
+            <div className="foot-mark" aria-hidden="true">
+              souk
+            </div>
+            <div className="foot-bottom">
+              <RiskNote />
+              <p className="note">No owner, no fee. Every figure is read live from BNB Chain.</p>
+            </div>
           </div>
         </footer>
         <MobileTabs />
