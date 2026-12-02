@@ -77,7 +77,7 @@ describe("routes", () => {
     expect(res.status).toBe(401);
     const wrong = await GET(new Request("http://x/api/cron/cleanup", { headers: { authorization: "Bearer nope" } }));
     expect(wrong.status).toBe(401);
-  });
+  }, 30_000); // the first import compiles the route, which can take >5 s while fork tests load the machine
 
   it("upload-url validates before needing Pinata, and says when uploads aren't configured", async () => {
     delete process.env.PINATA_JWT;

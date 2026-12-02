@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Address } from "viem";
 import { bnb, collectionLabel, meta } from "@/lib/data";
 import { displayUri } from "@/lib/media";
+import { StarMark } from "./Icons";
 import { NftImage } from "./NftImage";
 
 export type CollectionSummary = {
@@ -15,7 +16,7 @@ export type CollectionSummary = {
   dropImage?: string;
 };
 
-/** A collection's stall: cover art, name, who vouches for it, floor price and activity. */
+/** A collection: cover art, name, who vouches for it, floor price and activity. */
 export async function CollectionCard({ c }: { c: CollectionSummary }) {
   const label = await collectionLabel(c.address);
   const name = label?.name ?? "Unverified collection";
@@ -29,15 +30,22 @@ export async function CollectionCard({ c }: { c: CollectionSummary }) {
           ? ((await meta(c.address, 1n))?.image ?? null)
           : null;
   return (
-    <Link className="stall" href={`/c/${c.address}`}>
-      <NftImage src={cover} alt={name} />
-      <div className="sign">
-        <span className="sign-name">{name}</span>
-        <span className="sign-price">{c.floor === null ? "Nothing listed" : `From ${bnb(c.floor)}`}</span>
-        <span className="sign-seller">
-          {label?.kind === "drop" ? `Souk drop by ${label.creatorHandle}.ai` : "Verified collection"}
+    <Link className="card" href={`/c/${c.address}`}>
+      <NftImage src={cover} alt={name} size="large" />
+      <div className="card-body">
+        <h3>{name}</h3>
+        <span className={`badge${label?.kind === "verified" ? "" : " badge--plain"}`}>
+          {label?.kind === "verified" ? (
+            <>
+              <StarMark /> Verified collection
+            </>
+          ) : (
+            `Souk drop by ${label?.creatorHandle}.ai`
+          )}
         </span>
-        <span className="sign-reserved">{`${c.listed} listed, ${c.sold} sold`}</span>
+        <p>
+          {c.floor === null ? "Nothing listed" : `From ${bnb(c.floor)}`} · {c.listed} listed · {c.sold} sold
+        </p>
       </div>
     </Link>
   );

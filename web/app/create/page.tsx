@@ -4,7 +4,7 @@ export const metadata = { title: "Create a drop on Souk" };
 
 export default function CreatePage() {
   return (
-    <section className="section">
+    <>
       <div className="page-head">
         <h1>Create a drop</h1>
         <p className="lede">
@@ -13,6 +13,6 @@ export default function CreatePage() {
         </p>
       </div>
       <CreateForm />
-    </section>
+    </>
   );
 }

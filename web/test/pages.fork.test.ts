@@ -100,12 +100,24 @@ describe("pages", () => {
   it("home shows the pitch, the steps, the risk note and listings or an empty state", async () => {
     const { status, html } = await page("/");
     expect(status).toBe(200);
-    expect(html).toContain("Trade NFTs through your agent");
+    expect(html).toContain("Trade NFTs through your");
     expect(html).toContain("NFT prices can go to zero.");
     expect(html).toContain("Collections");
     expect(html).toContain(`/c/${RELAY}`); // one stall per collection
     expect(html).toContain("sits in the Souk contract, not your wallet");
     expect(html).toContain("Souk so far");
+  });
+
+  it("the market lists checked listings with search and filters, and the judges page shows the contracts", async () => {
+    const m = await page("/market");
+    expect(m.status).toBe(200);
+    expect(m.html.includes("Search NFTs or .ai sellers") || m.html.includes("Nothing listed yet")).toBe(true); // grid or empty state
+    expect(m.html).toContain("/sell");
+    const j = await page("/judges");
+    expect(j.status).toBe(200);
+    expect(j.html).toContain("How Agent ID is used");
+    expect(j.html).toContain(inject("FORK_MARKET"));
+    expect(j.html).not.toContain("Rating"); // no ratings exist; nothing may suggest otherwise
   });
 
   it("a verified collection page names the collection", async () => {

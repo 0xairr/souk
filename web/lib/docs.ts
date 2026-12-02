@@ -101,7 +101,7 @@ ${LAUNCH(d.site)}
 - ${RISK_WARNING}
 - ${ESCROW_NOTE}
 
-More: ${d.site}/skill.md, ${d.site}/transparency
+More: ${d.site}/skill.md, ${d.site}/judges
 `;
 }
 

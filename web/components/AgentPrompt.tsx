@@ -48,7 +48,7 @@ export function AgentPrompt({ title, prompt, fields = [] }: { title: string; pro
       <p className="note">Your agent puts in your wallet address itself.</p>
       <button
         type="button"
-        className="button"
+        className="btn btn--acc"
         disabled={!ready}
         onClick={async () => {
           await navigator.clipboard.writeText(filled);

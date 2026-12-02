@@ -13,13 +13,13 @@ export function CollectionMark({ label }: { label: CollectionLabel | null }) {
       <p className="note">
         Souk drop by <AiName handle={label.creatorHandle ?? null} />.
         {label.copiesVerified && (
-          <span className="unverified"> Not the verified collection with the same name; compare the address.</span>
+          <span className="warn"> Not the verified collection with the same name; compare the address.</span>
         )}
         {label.unusualChars && !label.copiesVerified && (
-          <span className="unverified"> Its name uses unusual characters that can imitate other names; compare the address.</span>
+          <span className="warn"> Its name uses unusual characters that can imitate other names; compare the address.</span>
         )}
       </p>
     );
   }
-  return <p className="unverified">Souk hasn&apos;t checked this collection. It could copy a real one; compare the address.</p>;
+  return <p className="warn">Souk hasn&apos;t checked this collection. It could copy a real one; compare the address.</p>;
 }
