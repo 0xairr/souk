@@ -50,69 +50,6 @@ export function ThemeToggle() {
   );
 }
 
-const PALETTES: [id: string, name: string, bg: string, acc: string][] = [
-  ["amber", "Amber Night", "#0b0b0f", "#ffb23f"],
-  ["gold", "Chain Gold", "#0b0e11", "#f0b90b"],
-  ["majorelle", "Majorelle", "#0c1230", "#e5a03a"],
-  ["zellige", "Zellige", "#07130f", "#d9b44a"],
-  ["henna", "Henna", "#150c09", "#e0643b"],
-  ["ink", "Ink", "#000000", "#c6f432"],
-];
-
-function applyPalette(id: string) {
-  const root = document.documentElement;
-  if (id === "amber") root.removeAttribute("data-palette");
-  else root.setAttribute("data-palette", id);
-  try {
-    localStorage.setItem("souk-palette", id);
-  } catch {}
-}
-const watchPalette = (cb: () => void) => {
-  const o = new MutationObserver(cb);
-  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette"] });
-  return () => o.disconnect();
-};
-
-/** Preview-only: lets the team compare colour palettes on the real pages. */
-export function PalettePicker() {
-  const [open, setOpen] = useState(false);
-  const cur = useSyncExternalStore(watchPalette, () => document.documentElement.getAttribute("data-palette") ?? "amber", () => "amber");
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const off = (e: MouseEvent) => box.current && !box.current.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("click", off);
-    return () => document.removeEventListener("click", off);
-  }, []);
-  const pick = (id: string) => {
-    applyPalette(id);
-    setOpen(false);
-  };
-  return (
-    <div className="palette" ref={box}>
-      <button type="button" className="icon" aria-label="Choose a colour palette" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="swatch" style={{ width: 20, height: 20, borderRadius: 10 }}>
-          <i style={{ background: PALETTES.find((x) => x[0] === cur)?.[2] }} />
-          <i style={{ background: PALETTES.find((x) => x[0] === cur)?.[3] }} />
-        </span>
-      </button>
-      {open && (
-        <div className="palette-menu" role="radiogroup" aria-label="Colour palette">
-          {PALETTES.map(([id, name, bg, acc]) => (
-            <button key={id} type="button" role="radio" aria-checked={cur === id} onClick={() => pick(id)}>
-              <span className="swatch">
-                <i style={{ background: bg }} />
-                <i style={{ background: acc }} />
-              </span>
-              {name}
-              {id === "amber" && <small>current</small>}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function MobileTabs() {
   const path = usePathname();
   const cur = (href: string) => (active(path, href) ? "page" : undefined);

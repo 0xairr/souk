@@ -1494,7 +1494,15 @@ input[type="radio"] {
   padding: 28px;
   display: grid;
   gap: 16px;
-  animation: rise 0.2s ease both;
+  animation: fade 0.18s ease both;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .sheet-panel h2 {
   font-size: 24px;
@@ -1787,177 +1795,6 @@ input[type="radio"] {
   }
 }
 
-/* ---------------------------------------------------------------- palettes (preview switcher) */
-[data-palette="majorelle"][data-theme="dark"] {
-  --bg: #0c1230;
-  --s1: #141c44;
-  --s2: #1f2a5e;
-  --line: rgba(255, 255, 255, 0.1);
-  --ink: #f3efe4;
-  --mute: #a9b0d6;
-  --acc: #e5a03a;
-  --acc-ink: #f0b453;
-  --on: #0c1230;
-}
-[data-palette="majorelle"][data-theme="light"] {
-  --bg: #eeede6;
-  --s1: #fffdf7;
-  --s2: #e1e0d6;
-  --line: rgba(26, 30, 58, 0.13);
-  --ink: #1a1e3a;
-  --mute: #4b5070;
-  --acc: #2c3e9e;
-  --acc-ink: #2c3e9e;
-  --on: #ffffff;
-}
-[data-palette="zellige"][data-theme="dark"] {
-  --bg: #07130f;
-  --s1: #0e1f19;
-  --s2: #173128;
-  --line: rgba(255, 255, 255, 0.09);
-  --ink: #eef3ea;
-  --mute: #9db3a6;
-  --acc: #d9b44a;
-  --acc-ink: #e3c463;
-  --on: #07130f;
-}
-[data-palette="zellige"][data-theme="light"] {
-  --bg: #f2f1e7;
-  --s1: #fffdf6;
-  --s2: #e2e5d8;
-  --line: rgba(16, 36, 28, 0.13);
-  --ink: #10241c;
-  --mute: #4d6157;
-  --acc: #1f6e5b;
-  --acc-ink: #1f6e5b;
-  --on: #ffffff;
-}
-[data-palette="henna"][data-theme="dark"] {
-  --bg: #150c09;
-  --s1: #22140f;
-  --s2: #321d15;
-  --line: rgba(255, 255, 255, 0.09);
-  --ink: #f6ece4;
-  --mute: #bfa497;
-  --acc: #e0643b;
-  --acc-ink: #f07a52;
-  --on: #150c09;
-}
-[data-palette="henna"][data-theme="light"] {
-  --bg: #f6efe6;
-  --s1: #fffaf4;
-  --s2: #ecdfd2;
-  --line: rgba(42, 20, 12, 0.13);
-  --ink: #2a140c;
-  --mute: #6e5145;
-  --acc: #8e3b24;
-  --acc-ink: #8e3b24;
-  --on: #ffffff;
-}
-[data-palette="ink"][data-theme="dark"] {
-  --bg: #000000;
-  --s1: #0f0f0f;
-  --s2: #1b1b1b;
-  --line: rgba(255, 255, 255, 0.12);
-  --ink: #ffffff;
-  --mute: #9a9a9a;
-  --acc: #c6f432;
-  --acc-ink: #c6f432;
-  --on: #000000;
-}
-[data-palette="ink"][data-theme="light"] {
-  --bg: #ffffff;
-  --s1: #f5f5f5;
-  --s2: #e9e9e9;
-  --line: rgba(0, 0, 0, 0.12);
-  --ink: #000000;
-  --mute: #555555;
-  --acc: #000000;
-  --acc-ink: #000000;
-  --on: #ffffff;
-}
-
-/* BNB Chain gold on the chain's near-black */
-[data-palette="gold"][data-theme="dark"] {
-  --bg: #0b0e11;
-  --s1: #181a20;
-  --s2: #2b3139;
-  --line: rgba(255, 255, 255, 0.08);
-  --ink: #eaecef;
-  --mute: #929aa5;
-  --acc: #f0b90b;
-  --acc-ink: #f0b90b;
-  --on: #0b0e11;
-}
-[data-palette="gold"][data-theme="light"] {
-  --bg: #fafafa;
-  --s1: #ffffff;
-  --s2: #eef0f2;
-  --line: rgba(30, 35, 41, 0.12);
-  --ink: #1e2329;
-  --mute: #5e6673;
-  --acc: #f0b90b;
-  --acc-ink: #8a6500;
-  --on: #1e2329;
-}
-
-.palette {
-  position: relative;
-}
-.palette-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: 70;
-  width: 230px;
-  background: var(--s1);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 8px;
-  display: grid;
-  gap: 2px;
-}
-.palette-menu button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 42px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  text-align: left;
-  font-size: 14px;
-}
-.palette-menu button:hover,
-.palette-menu button[aria-checked="true"] {
-  background: var(--s2);
-}
-.palette-menu small {
-  margin-left: auto;
-  color: var(--mute);
-  font-size: 12px;
-}
-.swatch {
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  width: 30px;
-  height: 18px;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  flex: none;
-}
-@media (max-width: 640px) {
-  .palette-menu {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    top: 66px;
-    width: auto;
-  }
-}
 
 /* agents: shops with listings */
 .shops {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Anton, Inter } from "next/font/google";
-import { AgentSheet, MobileTabs, NavLinks, PalettePicker, ThemeToggle } from "@/components/Chrome";
+import { AgentSheet, MobileTabs, NavLinks, ThemeToggle } from "@/components/Chrome";
 import { ArchLogo } from "@/components/Icons";
 import { RiskNote } from "@/components/RiskNote";
 import { siteUrl } from "@/lib/prompts";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 // Runs before paint so the saved theme never flashes. Dark is the default.
-const THEME = `try{var d=document.documentElement,t=localStorage.getItem("souk-theme"),p=localStorage.getItem("souk-palette");if(t==="light"||t==="dark")d.dataset.theme=t;if(/^(gold|majorelle|zellige|henna|ink)$/.test(p||""))d.dataset.palette=p}catch(e){}`;
+const THEME = `try{var t=localStorage.getItem("souk-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -34,7 +34,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <NavLinks />
             <div className="right">
-              <PalettePicker />
               <ThemeToggle />
               <button type="button" className="btn btn--acc" data-agent-sheet>
                 Use with your agent
