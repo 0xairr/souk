@@ -1,11 +1,10 @@
 "use client";
 import { useMemo, useState } from "react";
-import { checkDropConfig, encodeConfig, type DropForm, type FieldError } from "@/lib/dropConfig";
+import { checkDropConfig, encodeConfig, type DropForm, type FieldError, ON_CHAIN_SVG_CAP } from "@/lib/dropConfig";
 import { agentPrompt } from "@/lib/prompts";
 import { AgentPrompt } from "./AgentPrompt";
 import { NftImage } from "./NftImage";
 
-const ON_CHAIN_SVG_CAP = 8 * 1024; // until the live wallet test measures the real cap
 
 type Upload = { state: "idle" } | { state: "uploading" } | { state: "done"; image: string; note: string } | { state: "error"; message: string };
 

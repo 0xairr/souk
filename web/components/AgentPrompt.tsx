@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { FALLBACK_SITE } from "@/lib/siteUrl";
 
 export type PromptField = { token: string; label: string; hint?: string; kind: "bnb" | "int" | "address" };
 
@@ -17,7 +18,10 @@ export function AgentPrompt({ title, prompt, fields = [] }: { title: string; pro
   const [copied, setCopied] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const ready = fields.every((f) => VALID[f.kind].test(values[f.token] ?? ""));
-  const filled = fields.reduce((t, f) => t.replace(new RegExp(`\b${f.token}\b`, "g"), values[f.token] || f.token), prompt);
+  // Without a configured site URL the server writes a stand-in; the browser knows the real origin.
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => null);
+  const base = origin ? prompt.split(FALLBACK_SITE).join(origin) : prompt;
+  const filled = fillPrompt(base, fields, values);
   const [sentence, url] = splitUrl(filled);
 
   return (
@@ -56,6 +60,13 @@ export function AgentPrompt({ title, prompt, fields = [] }: { title: string; pro
     </figure>
   );
 }
+
+/** Put each field's value in place of its whole-word token (PRICE, never PRICES). Unfilled tokens stay. */
+export function fillPrompt(prompt: string, fields: { token: string }[], values: Record<string, string>): string {
+  return fields.reduce((t, f) => t.replace(new RegExp(String.raw`\b${f.token}\b`, "g"), values[f.token] || f.token), prompt);
+}
+
+const noSubscribe = () => () => {};
 
 function splitUrl(text: string): [string, string | null] {
   const m = text.match(/https?:\/\/\S+/);

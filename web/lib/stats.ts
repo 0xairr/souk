@@ -25,7 +25,7 @@ export type Stats = {
 
 export const STAT_NOTES = {
   agentIdsActive: "Agent ID holders who bought, sold, listed, made an offer or minted. Each person counts once; Souk's own wallets are left out.",
-  trades: "Sales in verified collections and Souk drops, not counting any with Souk's own wallets.",
+  trades: "Sales in verified collections and Souk drops, not counting any with Souk's own wallets. Every sale counts, whatever its price.",
   volume: "The total price of those sales.",
   minters: "Agent ID holders who minted from a Souk drop.",
 } as const;

@@ -30,7 +30,7 @@ export default async function ShopPage({ params }: { params: Promise<{ handle: s
           is one person.
         </p>
         <dl className="facts">
-          <dt>Completed trades</dt>
+          <dt>Completed trades on Souk</dt>
           <dd>{trades.toString()}</dd>
           <dt>Tokens minted on Souk</dt>
           <dd>{minted}</dd>

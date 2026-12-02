@@ -1,6 +1,7 @@
 // The sentence a person pastes to their agent. It names the action, points at the plan API, and tells the agent
 // to show the summary and wait for a yes. The site never signs anything and never asks for a wallet connection.
 import type { PlanAction } from "./plan";
+import { FALLBACK_SITE } from "./siteUrl";
 
 export const WALLET_PLACEHOLDER = "MY_WALLET_ADDRESS";
 
@@ -8,7 +9,7 @@ export function siteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit) return explicit.replace(/\/$/, "");
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return vercel ? `https://${vercel}` : "https://souk.example";
+  return vercel ? `https://${vercel}` : FALLBACK_SITE;
 }
 
 export type CollectionLabel = {

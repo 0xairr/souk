@@ -12,6 +12,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ acti
     if (e instanceof PlanInputError) {
       return Response.json({ ok: false, action, code: "BAD_PARAMS", error: e.message }, { status: 400, headers });
     }
-    throw e;
+    // Anything else is the chain (or our RPC) failing; say so in JSON so the agent can retry.
+    console.error(`plan ${action} failed`, e);
+    return Response.json(
+      { ok: false, action, code: "CHAIN_UNAVAILABLE", error: "BNB Chain could not be read right now. Try again in a minute." },
+      { status: 503, headers: { ...headers, "retry-after": "30" } },
+    );
   }
 }

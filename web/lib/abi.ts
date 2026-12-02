@@ -871,11 +871,6 @@ export const soukMarketAbi = [
   },
   {
     "type": "error",
-    "name": "AlreadyListed",
-    "inputs": []
-  },
-  {
-    "type": "error",
     "name": "BadData",
     "inputs": []
   },

@@ -119,13 +119,13 @@ const CONFIG_HINT: Record<string, string> = {
   name: "Use 1-64 characters without quotes, backslashes or line breaks.",
   symbol: "Use 1-16 characters without quotes, backslashes or line breaks.",
   description: "Use at most 1000 characters without quotes, backslashes or line breaks.",
-  image: "Use an ipfs:// link or a data:image/ URI (a collection needs an ipfs:// folder ending in /).",
+  image: "Use an ipfs:// link or a data:image/ URI of at most 7,168 bytes (a collection needs an ipfs:// folder ending in /).",
   imageExt: "A collection needs a file extension like .png; a single-image drop needs none.",
   maxSupply: "Use 1 to 100,000.",
   perPerson: "Use 1 to 100, and no more than the supply.",
   end: "The end must be after the start.",
-  allowlist: "Use at most 500 names.",
-  phases: "Check the phases: GTD first, each at least 10 minutes, GTD spots must fit in the supply, at most 500 names in total.",
+  allowlist: "Use at most 200 names.",
+  phases: "Check the phases: GTD first, each at least 10 minutes, GTD spots must fit in the supply, at most 200 names in total.",
   start: "With phases, set a main start time at least 10 minutes after the last phase starts.",
 };
 

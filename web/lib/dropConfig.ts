@@ -21,8 +21,16 @@ export type PhaseForm = { kind: "gtd" | "fcfs"; start: number; price: string; pe
 
 export type FieldError = { field: keyof DropForm; message: string };
 
+/** SoukDrop.MAX_IMAGE and SoukDrop.MAX_ALLOWLIST: together they keep any valid drop under the wallet's 15M gas. */
+export const MAX_IMAGE_BYTES = 7168;
+export const MAX_NAMES = 200;
+const DATA_URI_PREFIX = "data:image/svg+xml;base64,".length;
+/** The largest SVG file whose base64 data URI still fits in MAX_IMAGE_BYTES (5,355 bytes). */
+export const ON_CHAIN_SVG_CAP = Math.floor((MAX_IMAGE_BYTES - DATA_URI_PREFIX) / 4) * 3;
+
 const bytes = (s: string) => new TextEncoder().encode(s).length;
-const clean = (s: string) => !/[\x00-\x1f"\\\x7f]/.test(s);
+/** Printable ASCII without `"` or `\`, exactly what SoukDrop accepts. */
+const clean = (s: string) => !/[^\x20-\x7e]|["\\]/.test(s);
 
 export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)): FieldError[] {
   const errs: FieldError[] = [];
@@ -36,7 +44,7 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
   const img = c.image.trim();
   const imageOk =
     bytes(img) >= 1 &&
-    bytes(img) <= 16_384 &&
+    bytes(img) <= MAX_IMAGE_BYTES &&
     clean(img) &&
     (c.perTokenImage ? img.startsWith("ipfs://") && img.endsWith("/") : img.startsWith("ipfs://") || img.startsWith("data:image/"));
   if (!imageOk) {
@@ -60,8 +68,8 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
     errs.push({ field: "perPerson", message: "Use 1 to 100, and no more than the supply." });
   }
   if (!/^\d{1,12}(\.\d{1,18})?$/.test(c.price)) errs.push({ field: "price", message: "Use an amount in BNB, like 0.01, or 0 for free." });
-  if (c.allowlist.length > 500 || c.allowlist.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) {
-    errs.push({ field: "allowlist", message: "Use up to 500 .ai names, lowercase letters and digits only." });
+  if (c.allowlist.length > MAX_NAMES || c.allowlist.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) {
+    errs.push({ field: "allowlist", message: `Use up to ${MAX_NAMES} .ai names, lowercase letters and digits only.` });
   }
   if (c.end !== undefined && c.end <= (c.start ?? now)) errs.push({ field: "end", message: "The end must be after the start." });
 
@@ -81,7 +89,7 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
         bad(`${name} per person must be 1 to 100, and no more than the supply.`);
       }
       if (!ph.names.length || ph.names.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) bad(`${name} needs a list of .ai names.`);
-      if (c.allowlist.length + phases.reduce((n, x) => n + x.names.length, 0) > 500) bad("At most 500 names in total across the allowlist and phases.");
+      if (c.allowlist.length + phases.reduce((n, x) => n + x.names.length, 0) > MAX_NAMES) bad(`At most ${MAX_NAMES} names in total across the allowlist and phases.`);
       if (ph.kind === "gtd" && ph.names.length * ph.perPerson > c.maxSupply) {
         bad("Every GTD name must be guaranteed: names x per person can't be more than the supply.");
       }

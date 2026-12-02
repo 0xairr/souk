@@ -162,6 +162,12 @@ nav a:hover {
   color: #d9dcef;
 }
 
+.hero .lede a {
+  color: var(--saffron);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .hero-stalls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
