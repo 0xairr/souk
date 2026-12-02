@@ -281,6 +281,7 @@ main {
   padding: 36px 0 0;
 }
 .page-head {
+  padding-top: 28px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -363,26 +364,6 @@ main {
 .hero .ctas {
   margin-top: 26px;
 }
-.hero-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  margin: 26px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--mute);
-  font-size: 15px;
-}
-.hero-facts li::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 9px;
-  border-radius: 2px;
-  background: var(--acc);
-  vertical-align: 2px;
-}
 .stage {
   display: grid;
   place-items: center;
@@ -406,19 +387,6 @@ main {
   flex-wrap: wrap;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
-}
-.chat-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-.chat-who small {
-  color: var(--mute);
-  font-size: 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 1px 8px;
 }
 .chat {
   display: flex;
@@ -1704,5 +1672,69 @@ input[type="radio"] {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* judges: Agent ID uses and pledges */
+.uses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: use;
+}
+.uses li {
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 22px;
+  counter-increment: use;
+}
+.uses li::before {
+  content: counter(use, decimal-leading-zero);
+  display: block;
+  font: 400 40px/1 var(--font-display), Impact, sans-serif;
+  color: var(--acc-ink);
+  margin-bottom: 18px;
+}
+.uses h3 {
+  font: 400 26px/1 var(--font-display), Impact, sans-serif;
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+.uses p {
+  margin: 0;
+  color: var(--mute);
+}
+.pledges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pledges li {
+  background: var(--acc);
+  color: var(--on);
+  border-radius: 20px;
+  padding: 22px 18px;
+  font: 400 clamp(24px, 3vw, 34px) / 1 var(--font-display), Impact, sans-serif;
+  text-transform: uppercase;
+  text-align: center;
+}
+@media (max-width: 900px) {
+  .uses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pledges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .uses {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

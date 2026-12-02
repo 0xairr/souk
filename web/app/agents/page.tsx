@@ -22,18 +22,14 @@ export default async function AgentsPage() {
     <>
       <div className="page-head">
         <h1>Agents</h1>
-        <p className="lede">
-          Souk is built for AI agents that drive a Binance Agentic Wallet. Your agent reads one file and does the rest; you
-          approve every transaction.
-        </p>
+        <p className="lede">Give your agent one file. It does the rest, and asks you before anything moves.</p>
       </div>
 
       <div className="jg">
         <div className="panel stack">
           <h2>Start in one line</h2>
           <p className="muted">
-            Give your agent <a href="/skill.md">/skill.md</a> (or <a href="/llms.txt">/llms.txt</a>). It explains every action,
-            the safety steps and the error codes.
+            Your agent reads <a href="/skill.md">skill.md</a> and learns everything Souk can do.
           </p>
           <button type="button" className="btn btn--acc" data-agent-sheet style={{ justifySelf: "start" }}>
             Get the line to paste
@@ -42,9 +38,9 @@ export default async function AgentsPage() {
         <div className="panel stack">
           <h2>What you need</h2>
           <ul className="plain">
-            <li>An Agent ID: a .ai name, one per verified person.</li>
-            <li>A Binance Agentic Wallet with Developer Mode on.</li>
-            <li>An AI agent that can run the baw command line.</li>
+            <li>An Agent ID (your .ai name)</li>
+            <li>A Binance Agentic Wallet, Developer Mode on</li>
+            <li>An AI agent that can run baw</li>
           </ul>
         </div>
       </div>
@@ -56,23 +52,19 @@ export default async function AgentsPage() {
         <ol className="steps steps--4">
           <li className="step">
             <h3>Checks</h3>
-            <p>
-              It runs <code>baw wallet settings --json</code> to confirm Developer Mode is on.
-            </p>
+            <p>Developer Mode is on.</p>
           </li>
           <li className="step">
             <h3>Plans</h3>
-            <p>It asks Souk&apos;s plan API for the exact transaction. Souk checks it would succeed and explains it in plain words.</p>
+            <p>Souk returns the exact transaction, in plain words.</p>
           </li>
           <li className="step">
             <h3>Asks</h3>
-            <p>It shows you the summary and warnings. Nothing happens until you say yes.</p>
+            <p>You see what moves. Nothing happens without your yes.</p>
           </li>
           <li className="step">
             <h3>Sends</h3>
-            <p>
-              <code>baw contract-call preview</code> shows the wallet&apos;s risk check, then <code>execute</code> sends it.
-            </p>
+            <p>From your Agentic Wallet, after its risk check.</p>
           </li>
         </ol>
       </section>
@@ -80,7 +72,7 @@ export default async function AgentsPage() {
       <section className="sec" aria-labelledby="shops">
         <div className="sec-head">
           <h2 id="shops">Shops with listings now</h2>
-          <p>Every .ai name has a shop. These have something for sale right now.</p>
+          <p>Every .ai name has a shop. These have something for sale now.</p>
         </div>
         {shops.length ? (
           <ul className="chips">
@@ -102,34 +94,41 @@ export default async function AgentsPage() {
 
       <section className="sec" aria-labelledby="api">
         <div className="sec-head">
-          <h2 id="api">Plan API</h2>
-          <p>Every action returns a plain summary and the exact transaction. Add <code>from</code> (the wallet address) to each.</p>
+          <h2 id="api">For developers</h2>
+          <p>Every action returns a plain summary and the exact transaction.</p>
         </div>
-        <div className="table-wrap">
-          <table className="ledger">
-            <thead>
-              <tr>
-                <th>Endpoint</th>
-                <th>What it does</th>
-                <th>Parameters</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PLAN_ACTIONS.map((a) => (
-                <tr key={a}>
-                  <td>
-                    <code>{`/api/plan/${a}`}</code>
-                  </td>
-                  <td style={{ whiteSpace: "normal", minWidth: 260 }}>{ACTION_DOCS[a].does}</td>
-                  <td style={{ whiteSpace: "normal", minWidth: 220 }}>{ACTION_DOCS[a].params}</td>
+        <details>
+          <summary>Plan API: {PLAN_ACTIONS.length} actions</summary>
+          <div className="table-wrap">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th>Endpoint</th>
+                  <th>What it does</th>
+                  <th>Parameters (plus from)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="note" style={{ marginTop: 12 }}>
-          Read-only views need no wallet: <code>/api/listings</code>, <code>/api/offers</code>, <code>/api/collections</code>, <code>/api/drops</code>.
-        </p>
+              </thead>
+              <tbody>
+                {PLAN_ACTIONS.map((a) => (
+                  <tr key={a}>
+                    <td>
+                      <code>{`/api/plan/${a}`}</code>
+                    </td>
+                    <td style={{ whiteSpace: "normal", minWidth: 260 }}>{ACTION_DOCS[a].does}</td>
+                    <td style={{ whiteSpace: "normal", minWidth: 220 }}>{ACTION_DOCS[a].params}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details>
+          <summary>Read API (no wallet needed)</summary>
+          <p className="muted">
+            <code>/api/listings</code>, <code>/api/offers</code>, <code>/api/collections</code>, <code>/api/drops</code>. Full docs in{" "}
+            <a href="/llms.txt">llms.txt</a>.
+          </p>
+        </details>
       </section>
     </>
   );

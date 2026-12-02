@@ -133,11 +133,6 @@ export function HeroDemo({ buy, mint }: { buy: DemoBuy; mint: DemoMint }) {
     <div className="demo">
       <div className="chatcard" aria-label="Example: using Souk through your agent">
         <div className="chat-top">
-          <span className="chat-who">
-            <span className="avatar">A</span>
-            <b>Your agent</b>
-            <small>Example</small>
-          </span>
           <div className="demo-sw" role="group" aria-label="Show an example">
             {scripts.map((s, i) => (
               <button

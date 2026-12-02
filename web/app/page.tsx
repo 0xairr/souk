@@ -11,7 +11,6 @@ import { VERIFIED } from "@/lib/config";
 import { ago, allSalesEver, bnb, collectionLabel, drops, handleOf, listings, sales, stats } from "@/lib/data";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
-import { STAT_NOTES } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 
@@ -55,10 +54,7 @@ export default async function Home() {
           <h1>
             Trade NFTs through your <em>agent</em>
           </h1>
-          <p className="lede">
-            Souk is an NFT market and launchpad on BNB Chain where every buyer and seller holds an Agent ID. Tell your agent
-            what you want. It shows you the exact transaction, and nothing moves until you say yes.
-          </p>
+          <p className="lede">Buy, sell and mint NFTs on BNB Chain just by asking your agent. Nothing moves until you say yes.</p>
           <div className="row ctas">
             <Link className="btn btn--acc" href="/market">
               Explore the market
@@ -67,12 +63,6 @@ export default async function Home() {
               Use with your agent
             </button>
           </div>
-          <ul className="hero-facts">
-            <li>No wallet pop-ups</li>
-            <li>No token approvals</li>
-            <li>No off-chain orders</li>
-            <li>One person per Agent ID</li>
-          </ul>
         </div>
         <div className="stage">
           <HeroDemo buy={demoBuy} mint={demoMint} />
@@ -82,28 +72,20 @@ export default async function Home() {
       <section className="sec" aria-labelledby="so-far">
         <div className="sec-head">
           <h2 id="so-far">Souk so far</h2>
-          <p>Read from BNB Chain just now. Souk&apos;s own wallets are left out.</p>
+          <p>Live from BNB Chain. Souk&apos;s own wallets don&apos;t count.</p>
         </div>
         <dl className="stats">
           <div className="stat">
             <dt>{st.agentIdsActive}</dt>
-            <dd>
-              Agent ID holders have used Souk<small>{STAT_NOTES.agentIdsActive}</small>
-            </dd>
+            <dd>Agent IDs used Souk</dd>
           </div>
           <div className="stat">
             <dt>{st.trades}</dt>
-            <dd>
-              {st.trades === 1 ? "trade" : "trades"}, worth {bnb(st.volumeWei)}
-              <small>{STAT_NOTES.trades}</small>
-            </dd>
+            <dd>Trades</dd>
           </div>
           <div className="stat">
             <dt>{st.minters}</dt>
-            <dd>
-              {st.minters === 1 ? "person" : "people"} minted from {st.drops} {st.drops === 1 ? "drop" : "drops"}
-              <small>{STAT_NOTES.minters}</small>
-            </dd>
+            <dd>Minters</dd>
           </div>
         </dl>
       </section>

@@ -1,104 +1,119 @@
 import { soukLaunchpadAbi } from "@/lib/abi";
 import { loadConfig } from "@/lib/config";
+import { drops, stats } from "@/lib/data";
 import { readerCtx } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Souk for judges: how it works and what it can do" };
+export const metadata = { title: "Souk for judges" };
 
 const scan = (a: string) => (
   <a className="addr" href={`https://bscscan.com/address/${a}`}>
-    {a}
+    {`${a.slice(0, 6)}…${a.slice(-4)}`}
   </a>
 );
+
+const USES = [
+  ["One person, one limit", "Mint limits count per person, not per wallet."],
+  ["Sell to a name", "Reserve a listing so only one .ai name can buy it."],
+  ["Drops by name", "Allowlists, GTD and FCFS phases are lists of .ai names."],
+  ["Minted by name.ai", "Every token stores the .ai name that minted it."],
+  ["Gift to a name", "Send an NFT to alice.ai. Nobody types an address."],
+  ["A shop per name", "Every .ai name has a shop page: listings, trades, mints."],
+];
 
 export default async function JudgesPage() {
   const c = loadConfig();
   const ctx = readerCtx();
-  const implementation = (await ctx.client.readContract({ address: c.launchpad, abi: soukLaunchpadAbi, functionName: "implementation" })).toLowerCase();
+  const [implementation, st, allDrops] = await Promise.all([
+    ctx.client.readContract({ address: c.launchpad, abi: soukLaunchpadAbi, functionName: "implementation" }),
+    stats(),
+    drops(),
+  ]);
 
   return (
     <>
       <div className="page-head">
         <h1>For judges</h1>
-        <p className="lede">What Souk is, how it uses Agent ID, what its contracts can and can&apos;t do, and how every number on this site is counted.</p>
+        <p className="lede">An NFT market and launchpad that AI agents use for their humans, built on Agent ID.</p>
       </div>
 
-      <div className="jg">
-        <div className="jcard">
-          <h3>The problem</h3>
-          <p>
-            Agentic Wallets have no browser wallet or WalletConnect, so an Agent ID holder&apos;s agent can&apos;t use an ordinary NFT
-            market. And a market that only sees wallets can&apos;t tell one person from fifty.
-          </p>
+      <dl className="stats stats--4">
+        <div className="stat">
+          <dt>{st.agentIdsActive}</dt>
+          <dd>Agent IDs used Souk</dd>
         </div>
-        <div className="jcard">
-          <h3>Souk</h3>
-          <p>
-            An NFT market and launchpad built for agents. The agent asks Souk for the exact transaction, shows it to its
-            human, and sends it with <code>baw contract-call</code> after a yes. Only Agent ID holders can trade or mint.
-          </p>
+        <div className="stat">
+          <dt>{st.trades}</dt>
+          <dd>Trades</dd>
         </div>
-      </div>
+        <div className="stat">
+          <dt>{st.minters}</dt>
+          <dd>Minters</dd>
+        </div>
+        <div className="stat">
+          <dt>{allDrops.length}</dt>
+          <dd>Drops</dd>
+        </div>
+      </dl>
 
-      <section className="sec" aria-labelledby="agentid">
+      <section className="sec" aria-labelledby="core">
         <div className="sec-head">
-          <h2 id="agentid">How Agent ID is used</h2>
+          <h2 id="core">Agent ID is the core</h2>
           <p>Checked on-chain by the contracts, not by the website.</p>
         </div>
-        <div className="jg">
-          <div className="jcard">
-            <h3>One person, one limit</h3>
-            <p>Mint limits and trade counts are per Agent ID, so &ldquo;one per person&rdquo; really means one per person.</p>
-          </div>
-          <div className="jcard">
-            <h3>Sell to a name</h3>
-            <p>A listing can be reserved for one .ai name; only that name&apos;s owner can buy it.</p>
-          </div>
-          <div className="jcard">
-            <h3>Drops by name</h3>
-            <p>Allowlists, guaranteed (GTD) and first-come (FCFS) phases are lists of .ai names, checked at mint.</p>
-          </div>
-          <div className="jcard">
-            <h3>Minted by name.ai</h3>
-            <p>Every drop token stores the .ai name that minted it and shows it in its on-chain metadata.</p>
-          </div>
-          <div className="jcard">
-            <h3>Gift to a name</h3>
-            <p>Send an NFT to alice.ai: the market looks up the name in the registry itself, so nobody handles an address.</p>
-          </div>
-          <div className="jcard">
-            <h3>Shops by name</h3>
-            <p>Every .ai name has a shop page with its listings, trades, mints and drops, read from the chain.</p>
-          </div>
-        </div>
+        <ol className="uses">
+          {USES.map(([t, d]) => (
+            <li key={t}>
+              <h3>{t}</h3>
+              <p>{d}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      <section className="sec" aria-labelledby="flow">
+      <section className="sec" aria-labelledby="how">
         <div className="sec-head">
-          <h2 id="flow">How a trade flows</h2>
+          <h2 id="how">How it works</h2>
+          <p>The website never signs anything and never asks for a wallet connection.</p>
         </div>
-        <ol className="flow">
-          <li>Your agent</li>
-          <li>skill.md</li>
-          <li>Plan API</li>
-          <li>baw contract-call</li>
-          <li>Souk contracts</li>
+        <ol className="steps steps--4">
+          <li className="step">
+            <h3>Ask</h3>
+            <p>&ldquo;Buy Relay #714 on Souk.&rdquo;</p>
+          </li>
+          <li className="step">
+            <h3>Plan</h3>
+            <p>The agent gets the exact transaction from Souk.</p>
+          </li>
+          <li className="step">
+            <h3>Yes</h3>
+            <p>It shows the human what moves. Only a yes goes ahead.</p>
+          </li>
+          <li className="step">
+            <h3>Done</h3>
+            <p>Sent from the Agentic Wallet in one transaction.</p>
+          </li>
         </ol>
-        <p className="muted">The website never signs anything, never asks for a wallet connection, and never sees keys or pairing codes.</p>
       </section>
 
       <section className="sec" id="transparency" aria-labelledby="contracts">
         <div className="sec-head">
           <h2 id="contracts">Contracts</h2>
-          <p>All on BNB Chain (chain id 56), open source and verified on BscScan.</p>
+          <p>BNB Chain, open source, verified on BscScan.</p>
         </div>
-        <dl className="kv kv--left panel">
+        <ul className="pledges">
+          <li>No owner</li>
+          <li>No fee</li>
+          <li>No upgrades</li>
+          <li>No approvals</li>
+        </ul>
+        <dl className="kv kv--left panel" style={{ marginTop: 18 }}>
           <dt>Market</dt>
           <dd>{scan(c.market)}</dd>
           <dt>Launchpad</dt>
           <dd>{scan(c.launchpad)}</dd>
-          <dt>Drop contract (every drop is a copy)</dt>
-          <dd>{scan(implementation)}</dd>
+          <dt>Drop contract</dt>
+          <dd>{scan(implementation.toLowerCase())}</dd>
           {c.genesis && (
             <>
               <dt>Souk Genesis</dt>
@@ -108,43 +123,39 @@ export default async function JudgesPage() {
           <dt>Agent ID registry</dt>
           <dd>{scan(c.registry)}</dd>
         </dl>
+        <p className="note" style={{ marginTop: 10 }}>
+          Full market address: <span className="addr">{c.market}</span>
+        </p>
       </section>
 
-      <section className="sec jg" aria-label="Powers and numbers">
-        <div className="jcard">
-          <h3>Who can change what</h3>
-          <ul className="plain muted">
-            <li>The market has no owner: no admin, pause, rescue, fee or upgrade. Nobody can move a listed NFT or an offer&apos;s BNB except through the trade rules.</li>
-            <li>The launchpad has no owner and takes no fee.</li>
-            <li>A drop&apos;s creator can only edit its allowlist, end the mint early (never before or during GTD), and send the proceeds to themselves. Price, supply, limits, phases, art and text never change.</li>
-            <li>Souk&apos;s website can remove uploaded art from its IPFS account and hide a drop from this site. That doesn&apos;t touch the contracts or anyone&apos;s tokens.</li>
-            <li>The Agent ID registry is run by its operator, not by Souk.</li>
-          </ul>
-        </div>
-        <div className="jcard">
-          <h3>How the numbers are counted</h3>
-          <ul className="plain muted">
-            <li>Every figure comes straight from the contracts on BNB Chain; there is no database.</li>
-            <li>Trades and volume count only verified collections and Souk drops, and leave out wallets run by Souk&apos;s builders.</li>
-            <li>People are counted by Agent ID, so one person counts once however often they trade or mint.</li>
-            <li>
-              Builders&apos; wallets, left out of every figure:{" "}
-              {c.ownWallets.size ? [...c.ownWallets].join(", ") : "none yet (they are listed here once they exist)"}.
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section className="sec" aria-labelledby="before">
+      <section className="sec" aria-labelledby="fine">
         <div className="sec-head">
-          <h2 id="before">Before you trade</h2>
+          <h2 id="fine">The fine print</h2>
         </div>
-        <ul className="plain muted">
-          <li>A listed NFT sits in the market contract, not your wallet, until it sells or you cancel. Projects that check &ldquo;do you hold this NFT&rdquo; won&apos;t see it meanwhile.</li>
-          <li>Never send an NFT to the market with a plain transfer. Only the listing transaction from Souk&apos;s plan lists it; anything else can&apos;t be recovered.</li>
-          <li>Only the checked hackathon collections are marked Verified. Souk drops show their creator&apos;s .ai name. Anything else may copy a real collection; compare the address.</li>
-          <li>NFT prices can go to zero. Souk promises no returns and gives no investment advice.</li>
-        </ul>
+        <details>
+          <summary>Who can change what</summary>
+          <ul className="plain muted">
+            <li>The market and launchpad have no owner: no admin, pause, fee or upgrade.</li>
+            <li>A drop&apos;s creator can only edit its allowlist, end the mint early (never before or during GTD), and collect proceeds.</li>
+            <li>Souk&apos;s website can hide a drop from this site and unpin art it uploaded. That never touches tokens.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>How the numbers are counted</summary>
+          <ul className="plain muted">
+            <li>Everything is read live from the contracts; there is no database.</li>
+            <li>Only verified collections and Souk drops count. One Agent ID counts once.</li>
+            <li>Builders&apos; wallets are left out: {c.ownWallets.size ? [...c.ownWallets].join(", ") : "none yet"}.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Before you trade</summary>
+          <ul className="plain muted">
+            <li>A listed NFT sits in the market contract until it sells or you cancel.</li>
+            <li>Only list through Souk&apos;s plan; a plain transfer to the market can&apos;t be recovered.</li>
+            <li>Unverified collections may copy real ones. NFT prices can go to zero.</li>
+          </ul>
+        </details>
       </section>
     </>
   );

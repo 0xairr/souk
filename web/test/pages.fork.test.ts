@@ -115,7 +115,7 @@ describe("pages", () => {
     expect(m.html).toContain("/sell");
     const j = await page("/judges");
     expect(j.status).toBe(200);
-    expect(j.html).toContain("How Agent ID is used");
+    expect(j.html).toContain("Agent ID is the core");
     expect(j.html).toContain(inject("FORK_MARKET"));
     expect(j.html).not.toContain("Rating"); // no ratings exist; nothing may suggest otherwise
   });
