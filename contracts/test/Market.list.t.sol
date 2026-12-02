@@ -121,4 +121,17 @@ contract MarketListTest is SoukFixture {
         (bool ok,) = address(market).call{value: 1}("");
         assertFalse(ok);
     }
+
+    /// @dev Audit: a token pulled out of escrow by a collection admin left a record that blocked relisting forever.
+    function test_list_overwritesAStaleListingAfterAnAdminPull() public {
+        list(alice, 1, 1 ether, bytes32(0));
+        nft.adminMove(address(market), bob, 1); // escrow emptied behind the market's back
+        vm.expectEmit(true, true, true, true, address(market));
+        emit SoukMarket.Cancelled(address(nft), 1, alice);
+        list(bob, 1, 2 ether, bytes32(0));
+        assertEq(market.getListing(address(nft), 1).seller, bob);
+        assertEq(market.getListing(address(nft), 1).price, 2 ether);
+        (, uint256 total) = market.activeListings(0, 10);
+        assertEq(total, 1);
+    }
 }

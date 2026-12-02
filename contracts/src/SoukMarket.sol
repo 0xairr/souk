@@ -106,7 +106,6 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     error NotOwnerSending();
     error BadData();
     error NotReceived();
-    error AlreadyListed();
     error ZeroPrice();
     error NotListed();
     error NotSeller();
@@ -344,7 +343,13 @@ contract SoukMarket is IERC721Receiver, ReentrancyGuard {
     }
 
     function _list(address collection, uint256 tokenId, address seller, uint256 price, bytes32 reservedFor) private {
-        if (_listings[collection][tokenId].seller != address(0)) revert AlreadyListed();
+        // The token is in escrow again (checked by the caller), so any record left from before is stale: the token
+        // must have left without a sale or cancel (e.g. a collection admin moved it). Drop that record first.
+        address staleSeller = _listings[collection][tokenId].seller;
+        if (staleSeller != address(0)) {
+            _unlist(collection, tokenId);
+            emit Cancelled(collection, tokenId, staleSeller);
+        }
         if (price == 0) revert ZeroPrice();
         _listings[collection][tokenId] = Listing(seller, reservedFor, price);
         _active.push(Key(collection, tokenId));

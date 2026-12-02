@@ -68,10 +68,12 @@ contract SoukDrop is ERC721 {
     uint256 public constant MAX_NAME = 64;
     uint256 public constant MAX_SYMBOL = 16;
     uint256 public constant MAX_DESCRIPTION = 1000;
-    uint256 public constant MAX_IMAGE = 16_384;
+    /// @dev MAX_IMAGE and MAX_ALLOWLIST together keep the largest accepted createDrop under 15M gas, calldata
+    ///      included (test/Gas.t.sol), so any valid drop can be sent from a wallet that caps gas at 15M.
+    uint256 public constant MAX_IMAGE = 7168;
     uint256 public constant MAX_SUPPLY = 100_000;
     uint256 public constant MAX_PER_PERSON = 100;
-    uint256 public constant MAX_ALLOWLIST = 500; // all names in a drop together; keeps createDrop under 15M gas
+    uint256 public constant MAX_ALLOWLIST = 200; // all names in a drop together (see MAX_IMAGE)
     uint256 public constant MIN_PHASE = 10 minutes;
 
     IAgentIdRegistry public immutable registry;
@@ -162,7 +164,10 @@ contract SoukDrop is ERC721 {
         _start = start_;
         _end = cfg.end;
         _allowlistOnly = cfg.allowlist.length > 0;
-        for (uint256 i; i < cfg.allowlist.length; i++) allowed[cfg.allowlist[i]] = true;
+        for (uint256 i; i < cfg.allowlist.length; i++) {
+            allowed[cfg.allowlist[i]] = true;
+            emit AllowlistChanged(cfg.allowlist[i], true);
+        }
         for (uint256 i; i < cfg.phases.length; i++) {
             PhaseConfig calldata ph = cfg.phases[i];
             _phases.push(PhaseInfo(ph.kind, ph.start, ph.price, ph.perPerson, uint32(ph.names.length)));
@@ -381,13 +386,14 @@ contract SoukDrop is ERC721 {
         if (names > MAX_ALLOWLIST) revert BadConfig("phases");
     }
 
-    /// @dev Length bounds plus "clean": no control bytes, no `"`, no `\`, so the on-chain JSON can't break.
+    /// @dev Length bounds plus printable ASCII only (0x20-0x7e) without `"` or `\`, so the on-chain JSON can't
+    ///      break and names can't hide look-alike or invalid UTF-8 characters.
     function _checkText(string calldata s, uint256 minLen, uint256 maxLen, string memory field) private pure {
         bytes calldata b = bytes(s);
         if (b.length < minLen || b.length > maxLen) revert BadConfig(field);
         for (uint256 i; i < b.length; i++) {
             bytes1 c = b[i];
-            if (c < 0x20 || c == 0x22 || c == 0x5c || c == 0x7f) revert BadConfig(field);
+            if (c < 0x20 || c > 0x7e || c == 0x22 || c == 0x5c) revert BadConfig(field);
         }
     }
 

@@ -22,6 +22,17 @@ Not deployed yet. These are filled in from `deployments/56.json` after the deplo
 | SoukDrop (implementation) | — |
 | Souk Genesis (drop) | — |
 
+### Verifying all four on BscScan
+
+Every drop, Genesis included, is its own contract address, so a judge counting "addresses that
+interacted with our contracts" needs all four listed and verified. The submission lists all four.
+
+1. `SoukMarket` and `SoukLaunchpad`: `forge script script/Deploy.s.sol ... --verify` verifies both.
+2. `SoukDrop` (implementation): the launchpad deploys it in its constructor, so verify it separately:
+   `forge verify-contract <impl> src/SoukDrop.sol:SoukDrop --chain 56 --constructor-args $(cast abi-encode "constructor(address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F)`.
+3. Souk Genesis and every other drop: an EIP-1167 clone of the implementation. On the clone's BscScan
+   page use "More Options > Is this a proxy?", which links it to the verified implementation.
+
 ## Flows
 
 | Action | Call (to) | Value |
@@ -75,8 +86,12 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
   name lists) can never change.
 
   Phase limits are counted per phase, so one name can mint up to the GTD limit, plus the FCFS limit,
-  plus the main-mint limit. The drop page shows that total. A drop holds at most 500 names across its
-  allowlist and phases, so `createDrop` stays under the 15M gas a wallet can send.
+  plus the main-mint limit. The drop page shows that total.
+
+  Size limits: at most 200 `.ai` names across a drop's allowlist and phases, and at most 7,168 bytes of
+  on-chain image (a data URI; IPFS art has no size limit). Together they keep the largest drop the
+  contract accepts at 13.8M gas including calldata [verified: `test/Gas.t.sol`], under the 15M a wallet
+  can send. Drop text is printable ASCII only.
 - **Off-chain (souk website):** we can unpin uploaded art from our IPFS account and hide a drop on our
   site. The contracts are unaffected.
 - **The deployer** keeps no powers.
@@ -86,6 +101,8 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
 - An NFT sent to the market with a plain `transferFrom` (no receive hook) is **not listed and cannot be
   recovered**. Souk's tools never build that call.
 - A listed NFT whose collection later blocks transfers can't be bought or cancelled.
+- If a collection's admin moves a listed NFT out of escrow, that listing can't be bought (the market no
+  longer holds it). It is replaced the next time that NFT is listed.
 - Any ERC-721 can be listed, including fakes that copy a real collection. Check the collection address.
 - NFT prices can go to zero. Souk promises no returns and gives no investment advice.
 

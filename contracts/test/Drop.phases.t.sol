@@ -184,9 +184,9 @@ contract DropPhasesTest is DropFixture {
         _expectBad("phases", c);
     }
 
-    function test_names_cappedAt500InTotal() public {
+    function test_names_cappedInTotal() public {
         DropConfig memory c = _threePhase();
-        c.allowlist = new bytes32[](498); // + 1 GTD + 2 FCFS = 501
+        c.allowlist = new bytes32[](198); // + 1 GTD + 2 FCFS = 201
         _expectBad("phases", c);
     }
 }

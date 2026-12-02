@@ -6,6 +6,7 @@ import {SoukLaunchpad} from "../src/SoukLaunchpad.sol";
 import {SoukDrop, DropConfig, DropInfo} from "../src/SoukDrop.sol";
 import {AgentIdLib} from "../src/AgentIdLib.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
+import {Vm} from "forge-std/Vm.sol";
 
 contract LaunchpadTest is DropFixture {
     function test_createDrop_clonesAndInitialises() public {
@@ -76,7 +77,10 @@ contract LaunchpadTest is DropFixture {
         _expectBad("image", _with("image", ""));
         _expectBad("image", _with("image", "javascript:alert(1)"));
         _expectBad("image", _with("image", "https://x.io/a.png"));
-        _expectBad("image", _with("image", string.concat("data:image/svg+xml;base64,", _repeat("A", 16_384))));
+        _expectBad("name", _with("name", unicode"Café")); // printable ASCII only
+        _expectBad("description", _with("description", string(abi.encodePacked("tab", bytes1(0x09), "here"))));
+        _expectBad("image", _with("image", unicode"ipfs://bafyé"));
+        _expectBad("image", _with("image", string.concat("data:image/svg+xml;base64,", _repeat("A", 7168))));
     }
 
     function test_createDrop_badConfig_collectionAndNumbers() public {
@@ -122,8 +126,31 @@ contract LaunchpadTest is DropFixture {
         _expectBad("end", c);
 
         c = editionConfig();
-        c.allowlist = new bytes32[](501);
+        c.allowlist = new bytes32[](201);
         _expectBad("allowlist", c);
+    }
+
+    function test_createDrop_emitsAllowlistChangedForStartingNames() public {
+        DropConfig memory c = editionConfig();
+        c.allowlist = new bytes32[](2);
+        c.allowlist[0] = keccak256("bob");
+        c.allowlist[1] = keccak256("carol");
+        vm.recordLogs();
+        create(alice, c);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 seen;
+        for (uint256 i; i < logs.length; i++) {
+            if (logs[i].topics[0] == SoukDrop.AllowlistChanged.selector) {
+                assertEq(logs[i].topics[1], c.allowlist[seen]);
+                assertEq(abi.decode(logs[i].data, (bool)), true);
+                seen++;
+            }
+        }
+        assertEq(seen, 2);
+    }
+
+    function test_createDrop_textAllowsAllPrintableAscii() public {
+        create(alice, _with("description", " !#$%&'()*+,-./0123456789:;<=>?@AZ[]^_`az{|}~"));
     }
 
     function test_createDrop_collectionConfigAccepted() public {
@@ -134,17 +161,6 @@ contract LaunchpadTest is DropFixture {
         SoukDrop d = create(alice, c);
         assertTrue(d.info().perTokenImage);
         assertEq(d.info().imageExt, ".png");
-    }
-
-    function test_createDrop_12kbOnchainImage_under15MGas() public {
-        DropConfig memory c = editionConfig();
-        c.image = string.concat("data:image/svg+xml;base64,", _repeat("A", 12_000));
-        vm.prank(alice);
-        uint256 g = gasleft();
-        launchpad.createDrop(c);
-        uint256 used = g - gasleft();
-        emit log_named_uint("createDrop gas with a 12 KB on-chain image", used);
-        assertLt(used, 15_000_000);
     }
 
     function test_dropsPage() public {

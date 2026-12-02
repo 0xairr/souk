@@ -19,6 +19,7 @@ contract Deploy is Script {
     }
 
     function run() external {
+        require(block.chainid == 56, "Deploy: chain id is not 56 (BNB Chain)");
         vm.startBroadcast();
         (SoukMarket market, SoukLaunchpad launchpad) = deploy(IAgentIdRegistry(AGENT_ID_REGISTRY));
         vm.stopBroadcast();
