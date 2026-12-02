@@ -41,7 +41,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </div>
           </div>
         </header>
-        <main className="wrap">{children}</main>
+        <main className="frame">
+          <div className="wrap">{children}</div>
+        </main>
         <footer className="foot">
           <div className="wrap">
             <div className="foot-cta">
