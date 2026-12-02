@@ -37,6 +37,17 @@ const UPLOAD = (site: string) => `To use your own art in a drop, upload it first
 2. \`curl -X POST "<url>" -F "file=@art.png" -F "network=public" -F "name=art.png"\` returns JSON with \`data.cid\`.
 3. Use \`"image": "ipfs://<cid>"\` in the create-drop config. Uploads that no drop uses are deleted after 48 hours.`;
 
+const LAUNCH = (site: string) => `When the user says something like "launch cat.png as a free drop of 100, one per person", you can do everything except the final yes:
+1. Get the art: upload the file (above), or use an \`ipfs://\` link the user gives you, or a small SVG as \`data:image/svg+xml;base64,...\`.
+2. Build the config JSON (only name, symbol, image, maxSupply and perPerson are required):
+\`\`\`json
+{"name": "Cats", "symbol": "CATS", "description": "Nine lives.", "image": "ipfs://<cid>",
+ "maxSupply": 100, "perPerson": 1, "price": "0", "allowlist": []}
+\`\`\`
+   For a different image per token, use \`"image": "ipfs://<folder-cid>/", "imageExt": ".png", "perTokenImage": true\` (token N shows N.png). Optional \`"end"\` is a unix time; \`"allowlist"\` holds .ai names without ".ai". Text may not contain quotes, backslashes or line breaks.
+3. Encode it as base64url and call \`GET ${site}/api/plan/create-drop?config=<base64url>&from=<wallet>\`. If \`ok\` is false, fix what \`error\` names and try again.
+4. Follow the safety flow: show the summary, get the user's yes, preview, execute. The drop appears at ${site}/drops.`;
+
 export function llmsTxt(d: DocsCtx): string {
   return `# Souk
 
@@ -57,6 +68,10 @@ ${actionLines(d.site)}
 ## Uploading art
 
 ${UPLOAD(d.site)}
+
+## Launching a drop end to end
+
+${LAUNCH(d.site)}
 
 ## Contracts (BSC, open source and verified on BscScan; no owner, no fee)
 
@@ -99,6 +114,10 @@ ${actionLines(d.site)}
 ## Uploading art for a drop
 
 ${UPLOAD(d.site)}
+
+## Launching a drop end to end
+
+${LAUNCH(d.site)}
 
 ## Warnings to pass on
 

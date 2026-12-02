@@ -28,6 +28,8 @@ describe("agent docs", () => {
       expect(text).toContain(s);
     }
     expect(text).toMatch(/never[^.]*transferFrom/i);
+    expect(text).toContain("Launching a drop end to end");
+    expect(text).toContain('"perPerson": 1');
     expect(text).toContain(RISK_WARNING);
   });
 });
