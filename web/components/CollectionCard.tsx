@@ -19,8 +19,15 @@ export type CollectionSummary = {
 export async function CollectionCard({ c }: { c: CollectionSummary }) {
   const label = await collectionLabel(c.address);
   const name = label?.name ?? "Unverified collection";
+  // cover art: the cheapest listing, else a drop's own art, else the collection's token #1 (verified ones only)
   const cover =
-    c.coverTokenId !== null ? ((await meta(c.address, c.coverTokenId))?.image ?? null) : c.dropImage ? displayUri(c.dropImage) : null;
+    c.coverTokenId !== null
+      ? ((await meta(c.address, c.coverTokenId))?.image ?? null)
+      : c.dropImage
+        ? displayUri(c.dropImage)
+        : label?.kind === "verified"
+          ? ((await meta(c.address, 1n))?.image ?? null)
+          : null;
   return (
     <Link className="stall" href={`/c/${c.address}`}>
       <NftImage src={cover} alt={name} />
