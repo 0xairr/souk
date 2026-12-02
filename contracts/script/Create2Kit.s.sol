@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {Script, console} from "forge-std/Script.sol";
+import {SoukMarket} from "../src/SoukMarket.sol";
+import {SoukLaunchpad} from "../src/SoukLaunchpad.sol";
+
+/// @notice Deploy Souk from an Agentic Wallet, which can only call contracts (baw needs a `--to`). The standard
+///         deterministic deployer (0x4e59…956C, no owner, on every major chain) CREATE2-deploys whatever creation code
+///         it is sent. This writes the two calls' input data to deployments/ and prints the addresses they will create.
+///           forge script script/Create2Kit.s.sol
+///         Then, from the wallet: to = 0x4e59b44847b379578588920cA78FbF26c0B4956C, value 0, inputData = the file.
+contract Create2Kit is Script {
+    address public constant PROXY = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
+    address public constant REGISTRY = 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F;
+    bytes32 public constant SALT = keccak256("souk.v1");
+
+    function marketInit() public pure returns (bytes memory) {
+        return abi.encodePacked(type(SoukMarket).creationCode, abi.encode(REGISTRY));
+    }
+
+    function launchpadInit() public pure returns (bytes memory) {
+        return abi.encodePacked(type(SoukLaunchpad).creationCode, abi.encode(REGISTRY));
+    }
+
+    /// @dev The proxy's calldata is just salt ++ creation code.
+    function callData(bytes memory init) public pure returns (bytes memory) {
+        return abi.encodePacked(SALT, init);
+    }
+
+    function predict(bytes memory init) public pure returns (address) {
+        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), PROXY, SALT, keccak256(init))))));
+    }
+
+    function run() external {
+        bytes memory m = marketInit();
+        bytes memory l = launchpadInit();
+        vm.writeFile("deployments/create2-market.hex", vm.toString(callData(m)));
+        vm.writeFile("deployments/create2-launchpad.hex", vm.toString(callData(l)));
+        console.log("to (deterministic deployer):", PROXY);
+        console.log("SoukMarket will be:         ", predict(m));
+        console.log("SoukLaunchpad will be:      ", predict(l));
+        console.log("market calldata bytes:      ", callData(m).length);
+        console.log("launchpad calldata bytes:   ", callData(l).length);
+    }
+}

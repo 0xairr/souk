@@ -24,10 +24,10 @@ struct DropConfig {
     PhaseConfig[] phases; // up to 2 early phases (GTD, FCFS) before `start`; empty = no early phases
 }
 
-/// @notice An early mint phase for listed .ai names only. Phases run in order, each until the next one starts;
+/// @notice An early mint phase for a list of .ai names and/or wallets. Phases run in order, each until the next starts;
 ///         the main mint (DropConfig price/perPerson/allowlist) begins at DropConfig.start.
 struct PhaseConfig {
-    uint8 kind; // 1 = GTD (guaranteed: supply must cover every listed name's allocation; only first), 2 = FCFS
+    uint8 kind; // 1 = GTD (guaranteed: supply must cover every list entry's allocation; only first), 2 = FCFS
     uint64 start; // unix seconds
     uint256 price; // wei per token in this phase
     uint16 perPerson; // per Agent ID, counted within this phase
@@ -73,7 +73,7 @@ contract SoukDrop is ERC721 {
     uint256 public constant MAX_IMAGE = 6144;
     uint256 public constant MAX_SUPPLY = 100_000;
     uint256 public constant MAX_PER_PERSON = 100;
-    uint256 public constant MAX_ALLOWLIST = 200; // all names in a drop together (see MAX_IMAGE)
+    uint256 public constant MAX_ALLOWLIST = 200; // all list entries (names and wallets) in a drop together (see MAX_IMAGE)
     uint256 public constant MIN_PHASE = 10 minutes;
 
     IAgentIdRegistry public immutable registry;
@@ -98,19 +98,22 @@ contract SoukDrop is ERC721 {
     uint64 private _end;
     uint256 private _price;
 
-    mapping(bytes32 labelhash => bool) public allowed;
+    /// @notice Main-mint allowlist: keccak256 of a .ai name, or walletKey(address). Removing a person listed both ways
+    ///         takes both entries.
+    mapping(bytes32 entry => bool) public allowed;
     /// @notice Tokens minted per address. Agent IDs are soulbound, so one address = one person.
     mapping(address => uint256) public mintedBy;
     mapping(uint256 tokenId => bytes32 packedHandle) private _minterHandle;
 
     PhaseInfo[] private _phases;
-    /// @notice Whether a .ai name (keccak256 of the handle) may mint in early phase `phase`.
-    mapping(uint256 phase => mapping(bytes32 labelhash => bool)) public onPhaseList;
+    /// @notice Whether a list entry (keccak256 of a .ai name, or walletKey(address)) may mint in early phase `phase`.
+    mapping(uint256 phase => mapping(bytes32 entry => bool)) public onPhaseList;
     /// @notice Tokens minted by an address within a phase (the main mint is phase `phases().length`).
     mapping(uint256 phase => mapping(address => uint256)) public mintedInPhase;
 
     event Minted(address indexed minter, uint256 firstId, uint256 qty);
-    event AllowlistChanged(bytes32 indexed labelhash, bool allowed);
+    /// @dev `entry` is keccak256 of a .ai name, or walletKey(address) (top 12 bytes zero).
+    event AllowlistChanged(bytes32 indexed entry, bool allowed);
     event MintEnded(uint64 at);
     event Withdrawn(address indexed to, uint256 amount);
 
@@ -370,7 +373,7 @@ contract SoukDrop is ERC721 {
     }
 
     /// @dev Up to 2 early phases, strictly in order and all before the main start; GTD only first, and its
-    ///      allocations must fit in the supply so a listed name can't be crowded out.
+    ///      allocations must fit in the supply so a listed entry can't be crowded out.
     function _validatePhases(DropConfig calldata cfg, uint64 start_) private pure {
         uint256 n = cfg.phases.length;
         if (n == 0) return;

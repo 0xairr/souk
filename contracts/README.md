@@ -98,9 +98,9 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
 
   Allowlists and GTD/FCFS lists hold entries of two kinds: `keccak256(bytes(handle))` for a .ai name, or
   `walletKey(address)` (the address left-padded to 32 bytes) for a wallet. Either way the minter must hold an
-  Agent ID.
+  Agent ID. The two are separate entries: to remove someone listed both ways, `disallow` both.
 
-  Size limits: at most 200 `.ai` names across a drop's allowlist and phases, and at most 6,144 bytes of
+  Size limits: at most 200 list entries (names and wallets) across a drop's allowlist and phases, and at most 6,144 bytes of
   on-chain image (a data URI; IPFS art has no size limit). Together they keep the largest drop the
   contract accepts at 13.0M gas including calldata [verified: `test/Gas.t.sol`, worst case from the delta review], under the 15M a wallet
   can send. Drop text is printable ASCII only.
