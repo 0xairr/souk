@@ -93,9 +93,9 @@ export default async function Home() {
       <section className="sec" aria-labelledby="collections">
         <div className="sec-head">
           <h2 id="collections">Collections</h2>
-          <p>
-            The hackathon collections Souk has checked, and every Souk drop. <Link href="/market">See every listing</Link>
-          </p>
+          <Link className="btn btn--out" href="/market">
+            See every listing
+          </Link>
         </div>
         <div className="rail">
           {summaries.map((c) => (

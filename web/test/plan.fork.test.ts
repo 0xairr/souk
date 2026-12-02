@@ -241,3 +241,17 @@ it("gift: sends Relay #714 to a .ai name, resolved on-chain, with no address in 
   await send(owner, g);
   expect(await ownerOf714()).toBe(toAddr.toLowerCase());
 });
+
+it("lists: a drop's allowlist can name a wallet; that wallet (with an Agent ID) mints, others are refused", async () => {
+  const config = Buffer.from(
+    JSON.stringify({ name: "Wallet List", symbol: "WLT", image: "ipfs://bafywallet", maxSupply: 5, perPerson: 1, price: "0", allowlist: [OTHER_AI.toLowerCase()] }),
+  ).toString("base64url");
+  const create = await plan(ctx, "create-drop", q({ from: AGENT_AI, config }));
+  expect(create).toMatchObject({ ok: true });
+  await send(AGENT_AI, create);
+  const drop = (await souk(ctx).getDrops()).filter((d) => d.name === "Wallet List").at(-1)!.address;
+  const ok = await plan(ctx, "mint", q({ from: OTHER_AI, drop, qty: "1" }));
+  expect(ok).toMatchObject({ ok: true });
+  await send(OTHER_AI, ok);
+  expect(await plan(ctx, "mint", q({ from: AGENT_AI, drop, qty: "1" }))).toMatchObject({ ok: false, code: "NotAllowlisted" });
+});

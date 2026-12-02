@@ -85,7 +85,7 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
 - **`SoukMarket`:** none. No owner, admin, pause, rescue, fee or upgrade.
 - **`SoukLaunchpad`:** none. No owner and no fee.
 - **A drop's creator** can do only these things:
-  - add or remove main-mint allowlist names (`allow` / `disallow`, only on allowlist drops)
+  - add or remove main-mint allowlist entries, .ai names or wallets (`allow` / `disallow`, only on allowlist drops)
   - end the mint early (`endMint`; it can't reopen, and it is refused before or during a GTD phase so
     guaranteed spots can't be taken back)
   - send the proceeds to themselves (`withdraw`)
@@ -95,6 +95,10 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
 
   Phase limits are counted per phase, so one name can mint up to the GTD limit, plus the FCFS limit,
   plus the main-mint limit. The drop page shows that total.
+
+  Allowlists and GTD/FCFS lists hold entries of two kinds: `keccak256(bytes(handle))` for a .ai name, or
+  `walletKey(address)` (the address left-padded to 32 bytes) for a wallet. Either way the minter must hold an
+  Agent ID.
 
   Size limits: at most 200 `.ai` names across a drop's allowlist and phases, and at most 6,144 bytes of
   on-chain image (a data URI; IPFS art has no size limit). Together they keep the largest drop the

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AiName } from "@/components/AiName";
+import { toTile } from "@/components/ListingCard";
 import { collectionLabel, handleOf, listings } from "@/lib/data";
 import { ACTION_DOCS } from "@/lib/docs";
 import { PLAN_ACTIONS } from "@/lib/plan";
@@ -11,9 +11,17 @@ export default async function AgentsPage() {
   // shops with something listed now, in collections Souk vouches for
   const all = await listings();
   const labels = await Promise.all(all.map((l) => collectionLabel(l.collection)));
-  const bySeller = new Map<string, number>();
-  all.forEach((l, i) => labels[i] && bySeller.set(l.seller, (bySeller.get(l.seller) ?? 0) + 1));
-  const shops = (await Promise.all([...bySeller.entries()].map(async ([a, n]) => ({ handle: await handleOf(a as `0x${string}`), n }))))
+  const bySeller = new Map<string, typeof all>();
+  all.forEach((l, i) => labels[i] && bySeller.set(l.seller, [...(bySeller.get(l.seller) ?? []), l]));
+  const shops = (
+    await Promise.all(
+      [...bySeller.entries()].map(async ([a, ls]) => ({
+        handle: await handleOf(a as `0x${string}`),
+        n: ls.length,
+        tiles: await Promise.all(ls.slice(0, 3).map(toTile)),
+      })),
+    )
+  )
     .filter((s) => s.handle)
     .sort((a, b) => b.n - a.n)
     .slice(0, 8);
@@ -75,16 +83,27 @@ export default async function AgentsPage() {
           <p>Every .ai name has a shop. These have something for sale now.</p>
         </div>
         {shops.length ? (
-          <ul className="chips">
-            {shops.map((s) => (
-              <li key={s.handle}>
-                <span>
-                  <AiName handle={s.handle} avatar />
-                  &nbsp;· {s.n} listed
+          <div className="shops">
+            {shops.map((sh) => (
+              <Link key={sh.handle} className="shopcard" href={`/shop/${sh.handle}`}>
+                <span className="shopcard-head">
+                  <span className="avatar">{sh.handle![0]}</span>
+                  <span style={{ minWidth: 0 }}>
+                    <b>{`${sh.handle}.ai`}</b>
+                    <small>{sh.n} listed</small>
+                  </span>
                 </span>
-              </li>
+                <span className="shopcard-art">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {sh.tiles[i]?.image && <img src={sh.tiles[i].image!} alt={sh.tiles[i].name} loading="lazy" referrerPolicy="no-referrer" />}
+                    </span>
+                  ))}
+                </span>
+              </Link>
             ))}
-          </ul>
+          </div>
         ) : (
           <p className="empty">
             No shops have listings yet. <Link href="/sell">List an NFT</Link>

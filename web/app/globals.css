@@ -257,23 +257,63 @@ h3 {
   color: var(--mute);
   font-size: 14px;
 }
-.foot .wrap {
+.foot-grid {
   display: grid;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 32px;
 }
-.foot nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
+.foot-brand {
+  display: grid;
+  gap: 10px;
+  align-content: start;
 }
-.foot nav a {
+.foot-brand .logo {
+  color: var(--ink);
+}
+.foot-cols {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.foot-cols div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+.foot-cols h3 {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.foot-cols a {
   color: var(--mute);
+  text-decoration: none;
   min-height: 32px;
   display: inline-flex;
   align-items: center;
 }
-.foot nav a:hover {
+.foot-cols a:hover {
   color: var(--ink);
+}
+.foot-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.foot-bottom p {
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .foot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .foot-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ---------------------------------------------------------------- page scaffolding */
@@ -1675,7 +1715,7 @@ input[type="radio"] {
   }
 }
 
-/* judges: Agent ID uses and pledges */
+/* judges: Agent ID uses */
 .uses {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1708,28 +1748,8 @@ input[type="radio"] {
   margin: 0;
   color: var(--mute);
 }
-.pledges {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.pledges li {
-  background: var(--acc);
-  color: var(--on);
-  border-radius: 20px;
-  padding: 22px 18px;
-  font: 400 clamp(24px, 3vw, 34px) / 1 var(--font-display), Impact, sans-serif;
-  text-transform: uppercase;
-  text-align: center;
-}
 @media (max-width: 900px) {
   .uses {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .pledges {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1909,4 +1929,64 @@ input[type="radio"] {
     top: 66px;
     width: auto;
   }
+}
+
+/* agents: shops with listings */
+.shops {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.shopcard {
+  display: grid;
+  gap: 14px;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 18px;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.shopcard:hover {
+  border-color: var(--acc);
+}
+.shopcard-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.shopcard-head .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  background: var(--acc);
+  color: var(--on);
+  border: 0;
+}
+.shopcard-head b {
+  display: block;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shopcard-head small {
+  color: var(--mute);
+}
+.shopcard-art {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.shopcard-art span {
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--s2);
+}
+.shopcard-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }

@@ -253,8 +253,8 @@ export function CreateForm() {
           <h2>Who can mint</h2>
           <div className="fields">
             <div className="fld full">
-              <Field id="allowlist" error={shown("allowlist")} label="Allowlist for the main mint (optional)" hint="Only these .ai names can mint. Leave empty to open it to every Agent ID.">
-                <textarea id="allowlist" value={f.allowlist} onChange={set("allowlist")} rows={3} placeholder="alice.ai, bob.ai" />
+              <Field id="allowlist" error={shown("allowlist")} label="Allowlist for the main mint (optional)" hint=".ai names or 0x wallet addresses. Everyone still needs an Agent ID to mint. Leave empty to open it to every Agent ID.">
+                <textarea id="allowlist" value={f.allowlist} onChange={set("allowlist")} rows={3} placeholder="alice.ai, 0x1234…" />
               </Field>
             </div>
             <Field id="end" error={shown("end")} label="Mint ends (optional, your local time)">
@@ -266,7 +266,7 @@ export function CreateForm() {
               <span style={{ fontWeight: 600 }}>Phases before the main mint (optional)</span>
             </legend>
             <label className="choice">
-              <input type="checkbox" checked={f.gtd} onChange={toggle("gtd")} /> GTD: guaranteed spots for listed .ai names
+              <input type="checkbox" checked={f.gtd} onChange={toggle("gtd")} /> GTD: guaranteed spots for a list of names or wallets
             </label>
             {f.gtd && (
               <div className="phase-box">
@@ -283,13 +283,13 @@ export function CreateForm() {
                   <input type="number" min={1} max={100} value={f.gtdPer} onChange={set("gtdPer")} />
                 </label>
                 <label className="fld">
-                  <span>.ai names with a guaranteed spot</span>
+                  <span>.ai names or wallets with a guaranteed spot</span>
                   <textarea rows={2} value={f.gtdNames} onChange={set("gtdNames")} placeholder="alice.ai, bob.ai" />
                 </label>
               </div>
             )}
             <label className="choice">
-              <input type="checkbox" checked={f.fcfs} onChange={toggle("fcfs")} /> FCFS: listed .ai names, first come first served
+              <input type="checkbox" checked={f.fcfs} onChange={toggle("fcfs")} /> FCFS: a list of names or wallets, first come first served
             </label>
             {f.fcfs && (
               <div className="phase-box">
@@ -306,7 +306,7 @@ export function CreateForm() {
                   <input type="number" min={1} max={100} value={f.fcfsPer} onChange={set("fcfsPer")} />
                 </label>
                 <label className="fld">
-                  <span>.ai names allowed in FCFS</span>
+                  <span>.ai names or wallets allowed in FCFS</span>
                   <textarea rows={2} value={f.fcfsNames} onChange={set("fcfsNames")} placeholder="carol.ai, dave.ai" />
                 </label>
               </div>
@@ -340,13 +340,13 @@ export function CreateForm() {
             <dd>{config.maxSupply || 0}</dd>
             <dt>Main mint</dt>
             <dd>
-              {priceText(config.price)}, {config.perPerson || 0} per person, {config.allowlist.length ? `${config.allowlist.length} allowlisted names` : "any Agent ID"}
+              {priceText(config.price)}, {config.perPerson || 0} per person, {config.allowlist.length ? `${config.allowlist.length} on the allowlist` : "any Agent ID"}
             </dd>
             {(config.phases ?? []).map((ph) => (
               <div key={ph.kind} style={{ display: "contents" }}>
                 <dt>{ph.kind === "gtd" ? "GTD phase" : "FCFS phase"}</dt>
                 <dd>
-                  {priceText(ph.price)}, {ph.perPerson} per person, {ph.names.length} names
+                  {priceText(ph.price)}, {ph.perPerson} per person, {ph.names.length} on the list
                 </dd>
               </div>
             ))}

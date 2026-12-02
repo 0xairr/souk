@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { fillPrompt } from "@/components/AgentPrompt";
-import { MAX_IMAGE_BYTES, MAX_NAMES, ON_CHAIN_SVG_CAP, checkDropConfig, type DropForm } from "@/lib/dropConfig";
+import { IS_WALLET, MAX_IMAGE_BYTES, MAX_NAMES, ON_CHAIN_SVG_CAP, checkDropConfig, type DropForm } from "@/lib/dropConfig";
 
 describe("prompt fields", () => {
   it("puts what the user typed into the sentence and the link", () => {
@@ -73,4 +73,15 @@ describe("chain outages", () => {
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ ok: false, action: "buy", code: "CHAIN_UNAVAILABLE" });
   }, 60_000);
+});
+
+describe("lists take names or wallets", () => {
+  it("accepts .ai names and 0x wallets, refuses anything else", () => {
+    const base: DropForm = { name: "Cats", symbol: "CAT", description: "", image: "ipfs://bafyart", imageExt: "", perTokenImage: false, maxSupply: 100, perPerson: 1, price: "0", allowlist: [] };
+    const f = (allowlist: string[]) => checkDropConfig({ ...base, allowlist }, 0).map((e) => e.field);
+    expect(f(["alice", "0x17151e925274e878912d339760132e966dee67c3"])).toEqual([]);
+    expect(f(["Alice!"])).toContain("allowlist");
+    expect(IS_WALLET.test("0x17151e925274e878912d339760132e966dee67c3")).toBe(true);
+    expect(IS_WALLET.test("0x1234")).toBe(false); // a valid .ai name, not a wallet
+  });
 });

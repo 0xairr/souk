@@ -24,6 +24,10 @@ export type FieldError = { field: keyof DropForm; message: string };
 /** SoukDrop.MAX_IMAGE and SoukDrop.MAX_ALLOWLIST: together they keep any valid drop under the wallet's 15M gas. */
 export const MAX_IMAGE_BYTES = 6144;
 export const MAX_NAMES = 200;
+/** A list entry: a .ai name without ".ai", or a 0x wallet address (minting still needs an Agent ID). */
+export const LIST_ENTRY = /^([a-z0-9]{1,64}|0x[0-9a-f]{40})$/;
+/** Only a full 42-character address is a wallet; anything else (even "0x1234") is a .ai name. */
+export const IS_WALLET = /^0x[0-9a-f]{40}$/;
 const DATA_URI_PREFIX = "data:image/svg+xml;base64,".length;
 /** The largest SVG file whose base64 data URI still fits in MAX_IMAGE_BYTES (4,587 bytes). */
 export const ON_CHAIN_SVG_CAP = Math.floor((MAX_IMAGE_BYTES - DATA_URI_PREFIX) / 4) * 3;
@@ -68,8 +72,8 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
     errs.push({ field: "perPerson", message: "Use 1 to 100, and no more than the supply." });
   }
   if (!/^\d{1,12}(\.\d{1,18})?$/.test(c.price)) errs.push({ field: "price", message: "Use an amount in BNB, like 0.01, or 0 for free." });
-  if (c.allowlist.length > MAX_NAMES || c.allowlist.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) {
-    errs.push({ field: "allowlist", message: `Use up to ${MAX_NAMES} .ai names, lowercase letters and digits only.` });
+  if (c.allowlist.length > MAX_NAMES || c.allowlist.some((h) => !LIST_ENTRY.test(h))) {
+    errs.push({ field: "allowlist", message: `Use up to ${MAX_NAMES} .ai names or 0x wallet addresses.` });
   }
   if (c.end !== undefined && c.end <= (c.start ?? now)) errs.push({ field: "end", message: "The end must be after the start." });
 
@@ -88,7 +92,7 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
       if (!Number.isInteger(ph.perPerson) || ph.perPerson < 1 || ph.perPerson > Math.min(100, c.maxSupply || 100)) {
         bad(`${name} per person must be 1 to 100, and no more than the supply.`);
       }
-      if (!ph.names.length || ph.names.some((h) => !/^[a-z0-9]{1,64}$/.test(h))) bad(`${name} needs a list of .ai names.`);
+      if (!ph.names.length || ph.names.some((h) => !LIST_ENTRY.test(h))) bad(`${name} needs a list of .ai names or wallet addresses.`);
       if (c.allowlist.length + phases.reduce((n, x) => n + x.names.length, 0) > MAX_NAMES) bad(`At most ${MAX_NAMES} names in total across the allowlist and phases.`);
       if (ph.kind === "gtd" && ph.names.length * ph.perPerson > c.maxSupply) {
         bad("Every GTD name must be guaranteed: names x per person can't be more than the supply.");

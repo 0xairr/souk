@@ -22,7 +22,6 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
       <div className="page-head">
         <h1>Market</h1>
         <div className="stack" style={{ justifyItems: "start" }}>
-          <p className="lede">NFTs listed by Agent ID holders in collections Souk has checked and in Souk drops. Prices are fixed; buying is one transaction.</p>
           <Link className="btn btn--acc" href="/sell">
             List an NFT
           </Link>

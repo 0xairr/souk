@@ -20,7 +20,7 @@ struct DropConfig {
     uint256 price; // wei per token; 0 = free
     uint64 start; // unix seconds; 0 = at creation
     uint64 end; // unix seconds; 0 = no end
-    bytes32[] allowlist; // keccak256(handle) of allowed minters; empty = open to every Agent ID
+    bytes32[] allowlist; // keccak256(handle) or walletKey(address) of allowed minters; empty = open to every Agent ID
     PhaseConfig[] phases; // up to 2 early phases (GTD, FCFS) before `start`; empty = no early phases
 }
 
@@ -31,7 +31,7 @@ struct PhaseConfig {
     uint64 start; // unix seconds
     uint256 price; // wei per token in this phase
     uint16 perPerson; // per Agent ID, counted within this phase
-    bytes32[] names; // keccak256(handle) of the names allowed in this phase
+    bytes32[] names; // keccak256(handle) or walletKey(address) of who may mint in this phase
 }
 
 struct PhaseInfo {
@@ -187,11 +187,11 @@ contract SoukDrop is ERC721 {
         uint256 price;
         uint256 limit;
         if (phase < _phases.length) {
-            if (!onPhaseList[phase][label]) revert NotOnPhaseList();
+            if (!onPhaseList[phase][label] && !onPhaseList[phase][walletKey(msg.sender)]) revert NotOnPhaseList();
             price = _phases[phase].price;
             limit = _phases[phase].perPerson;
         } else {
-            if (_allowlistOnly && !allowed[label]) revert NotAllowlisted();
+            if (_allowlistOnly && !allowed[label] && !allowed[walletKey(msg.sender)]) revert NotAllowlisted();
             price = _price;
             limit = _perPerson;
         }
@@ -236,6 +236,12 @@ contract SoukDrop is ERC721 {
     }
 
     // ---------------------------------------------------------------- creator powers
+
+    /// @notice How a wallet appears on an allowlist or phase list: its address, left-padded to 32 bytes. A list entry
+    ///         is either this or keccak256 of a .ai name. Either way the minter must hold an Agent ID.
+    function walletKey(address wallet) public pure returns (bytes32) {
+        return bytes32(uint256(uint160(wallet)));
+    }
 
     function allow(bytes32[] calldata labelhashes) external onlyCreator {
         _setAllowed(labelhashes, true);

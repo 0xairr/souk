@@ -15,7 +15,7 @@ const scan = (a: string) => (
 const USES = [
   ["One person, one limit", "Mint limits count per person, not per wallet."],
   ["Sell to a name", "Reserve a listing so only one .ai name can buy it."],
-  ["Drops by name", "Allowlists, GTD and FCFS phases are lists of .ai names."],
+  ["Name or wallet lists", "Allowlists, GTD and FCFS take .ai names or wallets; minting still needs an Agent ID."],
   ["Minted by name.ai", "Every token stores the .ai name that minted it."],
   ["Gift to a name", "Send an NFT to alice.ai. Nobody types an address."],
   ["A shop per name", "Every .ai name has a shop page: listings, trades, mints."],
@@ -34,7 +34,6 @@ export default async function JudgesPage() {
     <>
       <div className="page-head">
         <h1>For judges</h1>
-        <p className="lede">An NFT market and launchpad that AI agents use for their humans, built on Agent ID.</p>
       </div>
 
       <dl className="stats stats--4">
@@ -99,15 +98,9 @@ export default async function JudgesPage() {
       <section className="sec" id="transparency" aria-labelledby="contracts">
         <div className="sec-head">
           <h2 id="contracts">Contracts</h2>
-          <p>BNB Chain, open source, verified on BscScan.</p>
+          <p>On BNB Chain, open source and verified on BscScan. No owner, no fee, no upgrades.</p>
         </div>
-        <ul className="pledges">
-          <li>No owner</li>
-          <li>No fee</li>
-          <li>No upgrades</li>
-          <li>No approvals</li>
-        </ul>
-        <dl className="kv kv--left panel" style={{ marginTop: 18 }}>
+        <dl className="kv kv--left panel">
           <dt>Market</dt>
           <dd>{scan(c.market)}</dd>
           <dt>Launchpad</dt>

@@ -44,22 +44,41 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </header>
         <main className="wrap">{children}</main>
         <footer className="foot">
-          <div className="wrap">
-            <RiskNote />
-            <nav aria-label="Footer">
-              <Link href="/market">Market</Link>
-              <Link href="/sell">List an NFT</Link>
-              <Link href="/drops">Drops</Link>
-              <Link href="/create">Create a drop</Link>
-              <Link href="/agents">For agents</Link>
-              <Link href="/judges">Judges and transparency</Link>
-              <a href="/llms.txt">llms.txt</a>
-              <a href="/skill.md">skill.md</a>
+          <div className="wrap foot-grid">
+            <div className="foot-brand">
+              <Link href="/" className="logo" aria-label="Souk home">
+                <ArchLogo />
+                souk
+              </Link>
+              <p className="note">The NFT market your agent trades on. Built on BNB Chain.</p>
+            </div>
+            <nav aria-label="Footer" className="foot-cols">
+              <div>
+                <h3>Trade</h3>
+                <Link href="/market">Market</Link>
+                <Link href="/sell">List an NFT</Link>
+              </div>
+              <div>
+                <h3>Launch</h3>
+                <Link href="/drops">Drops</Link>
+                <Link href="/create">Create a drop</Link>
+              </div>
+              <div>
+                <h3>Agents</h3>
+                <Link href="/agents">How it works</Link>
+                <a href="/skill.md">skill.md</a>
+                <a href="/llms.txt">llms.txt</a>
+              </div>
+              <div>
+                <h3>About</h3>
+                <Link href="/judges">Judges</Link>
+                <Link href="/judges#transparency">Contracts</Link>
+              </div>
             </nav>
-            <p className="note">
-              Souk&apos;s contracts have no owner and take no fee. They are open source and verified on BscScan. Every figure on
-              this site is read from BNB Chain.
-            </p>
+          </div>
+          <div className="wrap foot-bottom">
+            <RiskNote />
+            <p className="note">No owner, no fee. Every figure on this site is read live from BNB Chain.</p>
           </div>
         </footer>
         <MobileTabs />

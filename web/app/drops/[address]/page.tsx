@@ -34,13 +34,13 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
         label: phaseLabel(shownPhase.kind),
         price: shownPhase.price,
         per: shownPhase.perPerson,
-        who: `Only the ${shownPhase.names} .ai name${shownPhase.names === 1 ? "" : "s"} on the ${phaseLabel(shownPhase.kind)} list`,
+        who: `Only the ${shownPhase.names} on the ${phaseLabel(shownPhase.kind)} list`,
       }
     : {
         label: sched.phases.length ? "Main mint" : "",
         price: drop.price,
         per: drop.perPerson,
-        who: drop.allowlistOnly ? "Only the .ai names on the creator's allowlist" : "Any Agent ID holder",
+        who: drop.allowlistOnly ? "Only those on the creator's allowlist" : "Any Agent ID holder",
       };
   const tag = (t: string) => (shown.label ? `${t} (${shown.label})` : t);
   const pct = Math.min(100, Math.round((drop.totalMinted / drop.maxSupply) * 100));
@@ -126,7 +126,7 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
                     i,
                     name: phaseLabel(ph.kind),
                     start: ph.start,
-                    who: `${ph.names} listed .ai name${ph.names === 1 ? "" : "s"}${ph.kind === 1 ? ", each guaranteed" : ", while supply lasts"}`,
+                    who: `${ph.names} on the list${ph.kind === 1 ? ", each guaranteed" : ", while supply lasts"}`,
                     price: ph.price,
                     per: ph.perPerson,
                   })),

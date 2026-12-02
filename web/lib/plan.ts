@@ -1,23 +1,8 @@
 // The agent plan API: turns "list my Relay #714 for 0.02" into the exact transaction, a ready
 // `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
-import {
-  BaseError,
-  decodeErrorResult,
-  encodeAbiParameters,
-  encodeFunctionData,
-  erc721Abi,
-  formatEther,
-  isAddress,
-  keccak256,
-  parseEther,
-  toBytes,
-  zeroAddress,
-  zeroHash,
-  type Abi,
-  type Address,
-  type Hex,
-} from "viem";
+import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
+import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
 import { agentIdRegistryAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { multicallAll, type ReaderCtx } from "./chain";
 import { nameRisk } from "./prompts";
@@ -271,6 +256,11 @@ type DropJson = {
   phases?: { kind: "gtd" | "fcfs"; start: number; price?: string; perPerson: number; names: string[] }[];
 };
 
+/** SoukDrop list key: keccak256 of a .ai name, or a wallet address left-padded to 32 bytes (SoukDrop.walletKey). */
+function listKey(entry: string): Hex {
+  return IS_WALLET.test(entry) ? pad(entry as Hex, { size: 32 }) : keccak256(toBytes(entry));
+}
+
 function parseDropConfig(raw: string | null) {
   if (!raw) throw new PlanInputError("config is required (base64url JSON)");
   let c: DropJson;
@@ -291,8 +281,8 @@ function parseDropConfig(raw: string | null) {
   const price = c.price === undefined ? "0" : str(c.price, "price");
   if (!/^\d{1,12}(\.\d{1,18})?$/.test(price)) throw new PlanInputError("config.price must be an amount in BNB, like 0.01");
   const allow = c.allowlist ?? [];
-  if (!Array.isArray(allow) || allow.some((h) => typeof h !== "string" || !/^[a-z0-9]{1,64}$/.test(h))) {
-    throw new PlanInputError("config.allowlist must be a list of .ai names without the .ai");
+  if (!Array.isArray(allow) || allow.some((h) => typeof h !== "string" || !LIST_ENTRY.test(h))) {
+    throw new PlanInputError("config.allowlist must be a list of .ai names (without .ai) or 0x wallet addresses");
   }
   const rawPhases = c.phases ?? [];
   if (!Array.isArray(rawPhases)) throw new PlanInputError("config.phases must be a list");
@@ -300,22 +290,22 @@ function parseDropConfig(raw: string | null) {
     if (ph?.kind !== "gtd" && ph?.kind !== "fcfs") throw new PlanInputError(`config.phases[${i}].kind must be "gtd" or "fcfs"`);
     const pp = ph.price === undefined ? "0" : str(ph.price, `phases[${i}].price`);
     if (!/^\d{1,12}(\.\d{1,18})?$/.test(pp)) throw new PlanInputError(`config.phases[${i}].price must be an amount in BNB`);
-    if (!Array.isArray(ph.names) || ph.names.some((h) => typeof h !== "string" || !/^[a-z0-9]{1,64}$/.test(h))) {
-      throw new PlanInputError(`config.phases[${i}].names must be .ai names without the .ai`);
+    if (!Array.isArray(ph.names) || ph.names.some((h) => typeof h !== "string" || !LIST_ENTRY.test(h))) {
+      throw new PlanInputError(`config.phases[${i}].names must be .ai names (without .ai) or 0x wallet addresses`);
     }
     return {
-      handles: ph.names,
+      handles: ph.names.filter((h) => !IS_WALLET.test(h)),
       phase: {
         kind: ph.kind === "gtd" ? 1 : 2,
         start: BigInt(int(ph.start, `phases[${i}].start`)),
         price: parseEther(pp),
         perPerson: int(ph.perPerson, `phases[${i}].perPerson`),
-        names: ph.names.map((h) => keccak256(toBytes(h))),
+        names: ph.names.map(listKey),
       },
     };
   });
   return {
-    handles: [...new Set([...allow, ...phases.flatMap((x) => x.handles)])],
+    handles: [...new Set([...allow.filter((h) => !IS_WALLET.test(h)), ...phases.flatMap((x) => x.handles)])],
     phaseCount: phases.length,
     cfg: {
       name: str(c.name, "name"),
@@ -329,7 +319,7 @@ function parseDropConfig(raw: string | null) {
       price: parseEther(price),
       start: BigInt(int(c.start, "start", 0)),
       end: BigInt(int(c.end, "end", 0)),
-      allowlist: allow.map((h) => keccak256(toBytes(h))),
+      allowlist: allow.map(listKey),
       phases: phases.map((x) => x.phase),
     },
   };
