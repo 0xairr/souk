@@ -155,6 +155,9 @@ describe("pages", () => {
 
   it("create, transparency and agents pages render", async () => {
     expect((await page("/create")).html).toContain("Create a drop");
+    const sell = await page("/sell");
+    expect(sell.status).toBe(200);
+    expect(sell.html).toContain("Any NFT on BNB Chain can be listed");
     const t = await page("/transparency");
     expect(t.status).toBe(200);
     expect(t.html).toContain("no owner");

@@ -25,6 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Link>
             <nav aria-label="Main">
               <Link href="/">Market</Link>
+              <Link href="/sell">List an NFT</Link>
               <Link href="/drops">Drops</Link>
               <Link href="/create">Create a drop</Link>
               <Link href="/agents">For agents</Link>
