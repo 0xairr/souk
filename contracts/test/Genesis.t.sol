@@ -8,7 +8,7 @@ import {GenesisCalldata} from "../script/GenesisCalldata.s.sol";
 
 contract GenesisTest is DropFixture {
     GenesisCalldata builder;
-    address air = makeAddr("air");
+    address team = makeAddr("team");
 
     function setUp() public override {
         super.setUp();
@@ -33,9 +33,9 @@ contract GenesisTest is DropFixture {
     }
 
     function test_genesis_createsWorkingDrop() public {
-        reg.set(air, "air");
+        reg.set(team, "team");
         DropConfig memory cfg = builder.genesisConfig(); // built first: vm.prank applies to the next call only
-        vm.prank(air);
+        vm.prank(team);
         SoukDrop g = SoukDrop(launchpad.createDrop(cfg));
         assertEq(g.name(), "Souk Genesis");
         assertEq(g.symbol(), "SOUKG");

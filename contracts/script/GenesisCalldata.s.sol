@@ -7,7 +7,7 @@ import {SoukLaunchpad} from "../src/SoukLaunchpad.sol";
 import {DropConfig} from "../src/SoukDrop.sol";
 
 /// @notice Prints the calldata for `SoukLaunchpad.createDrop` that creates Souk Genesis. Nothing is broadcast:
-///         Air's agent sends it with `baw contract-call preview/execute` (the launchpad needs an Agent ID holder).
+///         The creator's agent sends it with `baw contract-call preview/execute` (the launchpad needs an Agent ID holder).
 ///           forge script script/GenesisCalldata.s.sol
 ///           PROBE_BYTES=8000 forge script script/GenesisCalldata.s.sol   # on-chain size probe (preview only)
 contract GenesisCalldata is Script {

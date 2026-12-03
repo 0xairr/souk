@@ -2,7 +2,7 @@
 type P = { className?: string };
 const s = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/** Souk's mark: a pointed arch with a door, a diamond lamp and a sill (Air's logo, redrawn as vector). */
+/** Souk's mark: a pointed arch with a door, a diamond lamp and a sill. */
 export const ArchLogo = ({ className }: P) => (
   <svg className={className} viewBox="0 0 40 46" fill="currentColor" aria-hidden="true">
     <path fillRule="evenodd" d="M7 40V19.5C7 11.6 13.1 5.2 20 2c6.9 3.2 13 9.6 13 17.5V40H7zm6.5 0V22.6c0-4.7 2.8-8.4 6.5-10.6 3.7 2.2 6.5 5.9 6.5 10.6V40h-13z" />

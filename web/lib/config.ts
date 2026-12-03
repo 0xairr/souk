@@ -4,7 +4,7 @@ import { isAddress, type Address } from "viem";
 export const REGISTRY = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f" as Address;
 
 /**
- * Collections Souk vouches for ("Verified"), chosen by Air. Empty until Air's list is in: only Souk drops show.
+ * Collections Souk vouches for ("Verified"). Curated by the team. Empty until the team's list is in: only Souk drops show.
  * Each entry must be an ordinary transferable ERC-721, checked on-chain before it is added.
  */
 export const VERIFIED: { address: Address; name: string }[] = [];

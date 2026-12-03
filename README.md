@@ -89,7 +89,7 @@ docs/        research, design spec, plans, live test log
 - [contracts/README.md](contracts/README.md): flows, exact `data` encodings, powers, warnings, tests.
 - [web/README.md](web/README.md): pages, APIs, configuration, caching, design system.
 - [docs/testing/2026-12-03-live-tests.md](docs/testing/2026-12-03-live-tests.md): every mainnet test with tx hashes and timings.
-- [docs/superpowers/specs/2026-12-01-souk-design.md](docs/superpowers/specs/2026-12-01-souk-design.md): the design spec (status notes at the top).
+- [docs/design/souk-design.md](docs/design/souk-design.md): the design spec (status notes at the top).
 
 ## Tests
 
