@@ -1,17 +1,22 @@
-// Souk has two launchpads: v1 (2026-12-02; test drops) and v2 (team reserve + optional reveal). Drops from both
-// are real Souk drops. Their info() differs (v2 adds four fields), so each is read with its own ABI and v1 results
-// are filled in with "no reserve, not revealable".
+// Souk has three launchpads: v1 (2026-12-02, retired), v2 (team reserve + optional reveal, retired) and v3 (current:
+// no stored minter names, cheaper mints). Drops from all three are real Souk drops. v1's info() lacks the reserve and
+// reveal fields, so it is read with its own ABI and filled in with "no reserve, not revealable"; v2 and v3 share one
+// info() layout. v1 and v2 store each token's minter name (minterHandleOf); v3 doesn't, so its minters come from events.
 import type { Address, PublicClient } from "viem";
 import { soukDropAbi, soukLaunchpadAbi } from "./abi";
 import { soukDropV1Abi } from "./abiV1";
 
-export type Version = 1 | 2;
+export type Version = 1 | 2 | 3;
 export type LaunchpadRef = { address: Address; version: Version };
-type Ctx = { client: PublicClient; launchpad: Address; launchpadV1?: Address };
+type Ctx = { client: PublicClient; launchpad: Address; launchpadV1?: Address; launchpadV2?: Address };
 
 /** Oldest first, so drops come out in creation order. */
 export function launchpads(ctx: Ctx): LaunchpadRef[] {
-  return [...(ctx.launchpadV1 ? [{ address: ctx.launchpadV1, version: 1 as const }] : []), { address: ctx.launchpad, version: 2 as const }];
+  return [
+    ...(ctx.launchpadV1 ? [{ address: ctx.launchpadV1, version: 1 as const }] : []),
+    ...(ctx.launchpadV2 ? [{ address: ctx.launchpadV2, version: 2 as const }] : []),
+    { address: ctx.launchpad, version: 3 as const },
+  ];
 }
 
 // Being a drop never changes once true, so positives are cached for the life of the process.

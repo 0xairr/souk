@@ -142,7 +142,7 @@ export function HeroDemo({ buy, mint }: { buy: DemoBuy; mint: DemoMint }) {
         tab: "Mint",
         lines: [
           { me: true, text: `Mint ${mint?.name ?? "a Souk drop"} for me` },
-          { me: false, body: "It's free, one per Agent ID, and your .ai name is written into the token. Mint 1?" },
+          { me: false, body: "It's free and one per Agent ID. Mint 1?" },
           { me: true, text: "yes" },
           {
             me: false,
@@ -153,7 +153,7 @@ export function HeroDemo({ buy, mint }: { buy: DemoBuy; mint: DemoMint }) {
                   <Thumb src={mint?.image ?? null} alt={mint?.name ?? "Token"} />
                   <span>
                     <b>{mint ? `${mint.name} #${mint.next}` : "Your token"}</b>
-                    <span className="chip">Minted by you.ai</span>
+                    <span className="chip">In your wallet</span>
                   </span>
                 </span>
               </>

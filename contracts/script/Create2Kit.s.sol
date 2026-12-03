@@ -16,6 +16,8 @@ contract Create2Kit is Script {
     bytes32 public constant SALT = keccak256("souk.v1");
     /// @dev Launchpad v2 (drops with a team reserve and an optional one-time reveal). The market is unchanged.
     bytes32 public constant SALT_V2 = keccak256("souk.v2");
+    /// @dev Launchpad v3 (no stored minter names, cheaper Agent ID check, ERC-4906). The final launchpad.
+    bytes32 public constant SALT_V3 = keccak256("souk.v3");
 
     function marketInit() public pure returns (bytes memory) {
         return abi.encodePacked(type(SoukMarket).creationCode, abi.encode(REGISTRY));
@@ -44,6 +46,14 @@ contract Create2Kit is Script {
         vm.writeFile("deployments/create2-launchpad-v2.hex", vm.toString(abi.encodePacked(SALT_V2, l)));
         console.log("SoukLaunchpad v2 will be:   ", predictWith(SALT_V2, l));
         console.log("launchpad v2 calldata bytes:", abi.encodePacked(SALT_V2, l).length);
+    }
+
+    /// @notice Only the v3 launchpad:  forge script script/Create2Kit.s.sol --sig "runV3()"
+    function runV3() external {
+        bytes memory l = launchpadInit();
+        vm.writeFile("deployments/create2-launchpad-v3.hex", vm.toString(abi.encodePacked(SALT_V3, l)));
+        console.log("SoukLaunchpad v3 will be:   ", predictWith(SALT_V3, l));
+        console.log("launchpad v3 calldata bytes:", abi.encodePacked(SALT_V3, l).length);
     }
 
     function run() external {

@@ -1,6 +1,6 @@
 // Read-only access to Souk's contracts. Every function reads chain state directly (paged views + multicall);
 // there is no database. Pages wrap these in a 30 s cache; the functions themselves stay uncached and testable.
-import { BaseError, HttpRequestError, RpcRequestError, TimeoutError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
+import { BaseError, HttpRequestError, parseAbiItem, RpcRequestError, TimeoutError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { agentIdRegistryAbi, erc721Abi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { soukDropV1Abi } from "./abiV1";
 import { launchpads, readDropInfo, rememberVersion, type Version } from "./drops";
@@ -9,8 +9,11 @@ export type ReaderCtx = {
   client: PublicClient;
   market: Address;
   launchpad: Address;
-  /** the first launchpad (test drops); its drops are still read and counted */
+  /** retired launchpads; their drops are still read and counted */
   launchpadV1?: Address;
+  launchpadV2?: Address;
+  /** block the current launchpad was deployed in: where v3 mint events start */
+  launchpadBlock?: bigint;
   registry: Address;
   verified: { address: Address; name: string }[];
   hiddenDrops: Set<string>;
@@ -61,6 +64,11 @@ export type DropSummary = {
 };
 
 const PAGE = 200n;
+const MINTED = parseAbiItem("event Minted(address indexed minter, uint256 firstId, uint256 qty)");
+const LOG_CHUNK = 5_000n; // public BSC RPCs cap eth_getLogs at 10k blocks
+const LOG_FALLBACK = 200_000n; // ~2 days of blocks, if the launchpad's deploy block isn't configured
+/** Minted-event scan per drop, kept across requests on a warm instance so only new blocks are read. */
+const mintLogs = new Map<string, { to: bigint; out: Address[] }>();
 const OWNER_SCAN_CAP = 5_000;
 const MULTICALL_BATCH = 500;
 const lc = (a: string) => a.toLowerCase() as Address;
@@ -216,7 +224,7 @@ export function souk(ctx: ReaderCtx) {
 
   async function infoOf(drop: Address) {
     if (!versionOf.size) await dropAddresses();
-    return readDropInfo(client, drop, versionOf.get(lc(drop)) ?? 2);
+    return readDropInfo(client, drop, versionOf.get(lc(drop)) ?? 3);
   }
 
   /** Every drop's info, hidden ones included. A drop whose info can't be read is an error, never "missing". */
@@ -245,14 +253,36 @@ export function souk(ctx: ReaderCtx) {
 
   /** The `.ai` handles that minted each token of a drop, in token order. */
   async function getDropMinters(drop: Address): Promise<string[]> {
-    const info = await infoOf(drop);
-    const calls = Array.from({ length: info.totalMinted }, (_, i) => ({
-      address: drop,
-      abi: soukDropAbi,
-      functionName: "minterHandleOf",
-      args: [BigInt(i + 1)],
-    }));
-    return (await chunkedMulticall<string>(calls)).filter((h): h is string => !!h);
+    if (!versionOf.size) await dropAddresses();
+    if ((versionOf.get(lc(drop)) ?? 3) < 3) {
+      const info = await infoOf(drop);
+      const calls = Array.from({ length: info.totalMinted }, (_, i) => ({
+        address: drop,
+        abi: soukDropV1Abi, // v1 and v2 share minterHandleOf
+        functionName: "minterHandleOf",
+        args: [BigInt(i + 1)],
+      }));
+      return (await chunkedMulticall<string>(calls)).filter((h): h is string => !!h);
+    }
+    const minters = await v3Minters(drop);
+    const unique = [...new Set(minters)];
+    const handles = await chunkedMulticall<string>(unique.map((a) => ({ ...registry, functionName: "handleOf", args: [a] })));
+    const name = new Map(unique.map((a, i) => [a, handles[i] ?? ""]));
+    return minters.map((a) => name.get(a) ?? "").filter((h) => !!h);
+  }
+
+  /** v3 drops store no minter names: read who minted each token from Minted events, scanning only new blocks. */
+  async function v3Minters(drop: Address): Promise<Address[]> {
+    const latest = await client.getBlockNumber();
+    const c = mintLogs.get(lc(drop)) ?? { to: (ctx.launchpadBlock ?? latest - LOG_FALLBACK) - 1n, out: [] as Address[] };
+    for (let from = c.to + 1n; from <= latest; from += LOG_CHUNK) {
+      const to = from + LOG_CHUNK - 1n > latest ? latest : from + LOG_CHUNK - 1n;
+      const logs = await client.getLogs({ address: drop, event: MINTED, fromBlock: from, toBlock: to });
+      for (const l of logs) for (let i = 0n; i < (l.args.qty ?? 0n); i++) c.out.push(lc(l.args.minter!));
+      c.to = to;
+    }
+    mintLogs.set(lc(drop), c);
+    return c.out;
   }
 
   /** Address of each .ai handle (null if none), in one multicall. */

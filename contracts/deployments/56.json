@@ -14,5 +14,11 @@
   "dropImplementationV2": "0x5639B136418a81333C6A41A9a5E42734D89f813B",
   "launchpadV2Tx": "0x17b5e2adb00e9c71fd4ba8b28a043ba40bcc778b17fc2b9e2f17af8c31d90bd2",
   "launchpadV2Salt": "keccak256(\"souk.v2\")",
-  "note": "v2 adds a creator reserve and an optional one-time reveal to drops. The market is unchanged. v1 drops stay valid and are still read by the site."
+  "note": "v2 adds a creator reserve and an optional one-time reveal to drops. The market is unchanged. v1 drops stay valid and are still read by the site.",
+  "launchpadV3": "0x26F74fCf8D58685D88F660b7c839B11A86c054ee",
+  "dropImplementationV3": "0x79b727071F583a9AE657d9CFe0aC7ca460436EA6",
+  "launchpadV3Tx": "0x1beb9cf0585e183eac1c9b80ddbf52f5d15a917c83063c704fbf3c868fb9d7bb",
+  "launchpadV3Block": 137212941,
+  "launchpadV3Salt": "keccak256(\"souk.v3\")",
+  "current": "v3 (v1 and v2 retired; their drops stay valid and are still read)"
 }

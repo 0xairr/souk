@@ -5,7 +5,7 @@ import { AiName } from "@/components/AiName";
 import { Clock } from "@/components/Countdown";
 import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
-import { bnb, dropMinters, dropPhases, drops, parseCollection, short } from "@/lib/data";
+import { bnb, dropPhases, drops, parseCollection, short } from "@/lib/data";
 import { dropDeadline, dropStatus, phaseLabel, when } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
@@ -25,7 +25,7 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
   if (!address) notFound();
   const drop = (await drops()).find((d) => d.address === address); // hidden drops are not in this list
   if (!drop) notFound();
-  const [minters, sched] = await Promise.all([dropMinters(address), dropPhases(address)]);
+  const sched = await dropPhases(address);
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
   const now = BigInt(Math.floor(Date.now() / 1000));
@@ -142,22 +142,6 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
             />
           )}
         </div>
-
-        <h2 className="h3" style={{ margin: "40px 0 10px" }}>
-          Minted by
-        </h2>
-        {minters.length ? (
-          <ol className="chips">
-            {minters.map((h, i) => (
-              <li key={i}>
-                {`#${i + 1}`}&nbsp;
-                <AiName handle={h} />
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="note">Nobody has minted yet. Every token records the .ai name that minted it.</p>
-        )}
 
         <div className="more">
           <details>

@@ -15,6 +15,8 @@ export function readerCtx(): ReaderCtx {
     market: c.market,
     launchpad: c.launchpad,
     launchpadV1: c.launchpadV1,
+    launchpadV2: c.launchpadV2,
+    launchpadBlock: c.launchpadBlock,
     registry: c.registry,
     verified: c.verified,
     hiddenDrops: c.hiddenDrops,

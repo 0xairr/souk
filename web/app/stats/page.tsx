@@ -221,17 +221,22 @@ export default async function StatsPage() {
           <dl className="kv">
             <dt>Market</dt>
             <dd>{scan(c.market)}</dd>
-            <dt>Launchpad v2 (current)</dt>
+            <dt>Launchpad v3 (current)</dt>
             <dd>{scan(c.launchpad)}</dd>
-            <dt>Drop contract v2</dt>
+            <dt>Drop contract v3</dt>
             <dd>{scan(implementation.toLowerCase())}</dd>
-            {c.launchpadV1 && (
-              <>
-                <dt>Launchpad v1 (retired)</dt>
-                <dd>
-                  {scan(c.launchpadV1)} <span className="note">no new drops; its drops and mints still count here</span>
-                </dd>
-              </>
+            {[
+              ["Launchpad v2 (retired)", c.launchpadV2],
+              ["Launchpad v1 (retired)", c.launchpadV1],
+            ].map(([label, a]) =>
+              a ? (
+                <div key={label} style={{ display: "contents" }}>
+                  <dt>{label}</dt>
+                  <dd>
+                    {scan(a)} <span className="note">no new drops; its drops and mints still count here</span>
+                  </dd>
+                </div>
+              ) : null,
             )}
             <dt>Agent ID registry</dt>
             <dd>{scan(c.registry)}</dd>

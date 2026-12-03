@@ -24,7 +24,7 @@ export default async function DropsPage() {
         <div className="row">
           <div>
             <h1>Drops</h1>
-            <p className="sub">One mint per person. Every token keeps the .ai name that minted it.</p>
+            <p className="sub">Only Agent ID holders can mint, one person at a time.</p>
           </div>
           <Link className="btn btn-a" href="/create">
             Launch a drop

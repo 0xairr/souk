@@ -22,6 +22,8 @@ export type SoukConfig = {
   market: Address;
   launchpad: Address;
   launchpadV1?: Address;
+  launchpadV2?: Address;
+  launchpadBlock?: bigint;
   genesis?: Address;
   registry: Address;
   verified: { address: Address; name: string }[];
@@ -63,6 +65,8 @@ export function loadConfig(env: Env = process.env): SoukConfig {
     market: address(env, "SOUK_MARKET", true),
     launchpad: address(env, "SOUK_LAUNCHPAD", true),
     launchpadV1: address(env, "SOUK_LAUNCHPAD_V1", false),
+    launchpadV2: address(env, "SOUK_LAUNCHPAD_V2", false),
+    launchpadBlock: /^\d{1,12}$/.test(env.SOUK_LAUNCHPAD_BLOCK?.trim() ?? "") ? BigInt(env.SOUK_LAUNCHPAD_BLOCK!.trim()) : undefined,
     genesis: address(env, "SOUK_GENESIS", false),
     registry: REGISTRY,
     verified: VERIFIED,
