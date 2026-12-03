@@ -22,6 +22,8 @@ struct DropConfig {
     uint64 end; // unix seconds; 0 = no end
     bytes32[] allowlist; // keccak256(handle) or walletKey(address) of allowed minters; empty = open to every Agent ID
     PhaseConfig[] phases; // up to 2 early phases (GTD, FCFS) before `start`; empty = no early phases
+    uint32 reserve; // tokens only the creator can mint (free, any time); public mints can never use them
+    bool revealable; // true = the creator may replace the art exactly once (reveal); false = the art can never change
 }
 
 /// @notice An early mint phase for a list of .ai names and/or wallets. Phases run in order, each until the next starts;
@@ -58,12 +60,17 @@ struct DropInfo {
     uint64 end;
     uint32 totalMinted;
     bool allowlistOnly;
+    uint32 reserve;
+    uint32 reserveMinted;
+    bool revealable;
+    bool revealed;
 }
 
 /// @title A Souk launchpad drop: an ERC-721 every Souk drop is an EIP-1167 clone of.
 /// @notice Only Agent ID holders can mint. Each token records the `.ai` name that minted it.
 ///         Creator powers (and nothing else): edit the allowlist, end the mint early, withdraw proceeds
-///         to the creator. No platform fee and no owner.
+///         to the creator, mint the reserve fixed at creation, and (only if the drop was created revealable)
+///         replace the art once. No platform fee and no owner.
 contract SoukDrop is ERC721 {
     uint256 public constant MAX_NAME = 64;
     uint256 public constant MAX_SYMBOL = 16;
@@ -97,6 +104,10 @@ contract SoukDrop is ERC721 {
     uint64 private _start;
     uint64 private _end;
     uint256 private _price;
+    uint32 private _reserve;
+    uint32 private _reserveMinted;
+    bool private _revealable;
+    bool private _revealed;
 
     /// @notice Main-mint allowlist: keccak256 of a .ai name, or walletKey(address). Removing a person listed both ways
     ///         takes both entries.
@@ -116,6 +127,10 @@ contract SoukDrop is ERC721 {
     event AllowlistChanged(bytes32 indexed entry, bool allowed);
     event MintEnded(uint64 at);
     event Withdrawn(address indexed to, uint256 amount);
+    event ReserveMinted(uint256 firstId, uint256 qty);
+    event Revealed(string image, string imageExt, bool perTokenImage);
+    /// @dev ERC-4906: tells marketplaces to refresh every token's metadata after a reveal.
+    event BatchMetadataUpdate(uint256 _fromTokenId, uint256 _toTokenId);
 
     error AlreadyInitialized();
     error NotLaunchpad();
@@ -132,6 +147,9 @@ contract SoukDrop is ERC721 {
     error NotOnPhaseList();
     error GtdLocked();
     error WithdrawFailed();
+    error OverReserve();
+    error NotRevealable();
+    error AlreadyRevealed();
 
     modifier onlyCreator() {
         if (msg.sender != creator) revert NotCreator();
@@ -167,6 +185,8 @@ contract SoukDrop is ERC721 {
         _start = start_;
         _end = cfg.end;
         _allowlistOnly = cfg.allowlist.length > 0;
+        _reserve = cfg.reserve;
+        _revealable = cfg.revealable;
         for (uint256 i; i < cfg.allowlist.length; i++) {
             allowed[cfg.allowlist[i]] = true;
             emit AllowlistChanged(cfg.allowlist[i], true);
@@ -200,7 +220,7 @@ contract SoukDrop is ERC721 {
         }
         if (mintedInPhase[phase][msg.sender] + qty > limit) revert OverPerPerson();
         uint256 firstId = uint256(_totalMinted) + 1;
-        if (firstId - 1 + qty > _maxSupply) revert SoldOut();
+        if (uint256(_totalMinted) - _reserveMinted + qty > uint256(_maxSupply) - _reserve) revert SoldOut();
         if (msg.value != price * qty) revert WrongPayment();
 
         mintedInPhase[phase][msg.sender] += qty;
@@ -263,6 +283,35 @@ contract SoukDrop is ERC721 {
         }
         _end = uint64(block.timestamp);
         emit MintEnded(_end);
+    }
+
+    /// @notice Mint `qty` of the reserve to the creator, free. The reserve was fixed at creation and can't grow.
+    ///         Works at any time, before, during or after the public mint.
+    function mintReserve(uint256 qty) external onlyCreator {
+        if (qty == 0) revert ZeroQty();
+        if (uint256(_reserveMinted) + qty > _reserve) revert OverReserve();
+        uint256 firstId = uint256(_totalMinted) + 1;
+        _reserveMinted += uint32(qty);
+        _totalMinted += uint32(qty);
+        for (uint256 i; i < qty; i++) {
+            _minterHandle[firstId + i] = _creatorHandle;
+            _mint(msg.sender, firstId + i);
+        }
+        emit Minted(msg.sender, firstId, qty);
+        emit ReserveMinted(firstId, qty);
+    }
+
+    /// @notice Replace the art once, for a drop created revealable. After this the art is locked for good.
+    function reveal(string calldata image, string calldata imageExt, bool perTokenImage) external onlyCreator {
+        if (!_revealable) revert NotRevealable();
+        if (_revealed) revert AlreadyRevealed();
+        _checkImage(image, imageExt, perTokenImage);
+        _revealed = true;
+        _image = image;
+        _imageExt = imageExt;
+        _perTokenImage = perTokenImage;
+        emit Revealed(image, imageExt, perTokenImage);
+        emit BatchMetadataUpdate(1, type(uint256).max);
     }
 
     /// @notice Send all mint proceeds to the creator. Anyone may call it; the money only goes to the creator.
@@ -328,7 +377,11 @@ contract SoukDrop is ERC721 {
             start: _start,
             end: _end,
             totalMinted: _totalMinted,
-            allowlistOnly: _allowlistOnly
+            allowlistOnly: _allowlistOnly,
+            reserve: _reserve,
+            reserveMinted: _reserveMinted,
+            revealable: _revealable,
+            revealed: _revealed
         });
     }
 
@@ -352,18 +405,9 @@ contract SoukDrop is ERC721 {
         _checkText(cfg.name, 1, MAX_NAME, "name");
         _checkText(cfg.symbol, 1, MAX_SYMBOL, "symbol");
         _checkText(cfg.description, 0, MAX_DESCRIPTION, "description");
-        _checkText(cfg.image, 1, MAX_IMAGE, "image");
-        bytes calldata img = bytes(cfg.image);
-        if (cfg.perTokenImage) {
-            if (!_startsWith(img, "ipfs://") || img[img.length - 1] != "/") revert BadConfig("image");
-            bytes calldata ext = bytes(cfg.imageExt);
-            _checkText(cfg.imageExt, 2, 8, "imageExt");
-            if (ext[0] != ".") revert BadConfig("imageExt");
-        } else {
-            if (!_startsWith(img, "ipfs://") && !_startsWith(img, "data:image/")) revert BadConfig("image");
-            if (bytes(cfg.imageExt).length != 0) revert BadConfig("imageExt");
-        }
+        _checkImage(cfg.image, cfg.imageExt, cfg.perTokenImage);
         if (cfg.maxSupply == 0 || cfg.maxSupply > MAX_SUPPLY) revert BadConfig("maxSupply");
+        if (cfg.reserve > cfg.maxSupply) revert BadConfig("reserve");
         if (cfg.perPerson == 0 || cfg.perPerson > MAX_PER_PERSON || cfg.perPerson > cfg.maxSupply) {
             revert BadConfig("perPerson");
         }
@@ -388,11 +432,26 @@ contract SoukDrop is ERC721 {
             if ((i > 0 && ph.start < prev + MIN_PHASE) || uint256(ph.start) + MIN_PHASE > start_) revert BadConfig("phases");
             if (ph.perPerson == 0 || ph.perPerson > MAX_PER_PERSON || ph.perPerson > cfg.maxSupply) revert BadConfig("phases");
             if (ph.names.length == 0) revert BadConfig("phases");
-            if (ph.kind == 1 && uint256(ph.names.length) * ph.perPerson > cfg.maxSupply) revert BadConfig("phases");
+            if (ph.kind == 1 && uint256(ph.names.length) * ph.perPerson > uint256(cfg.maxSupply) - cfg.reserve) revert BadConfig("phases");
             names += ph.names.length;
             prev = ph.start;
         }
         if (names > MAX_ALLOWLIST) revert BadConfig("phases");
+    }
+
+    /// @dev Edition: one ipfs:// or data:image/ URI and no extension. Collection: an ipfs:// folder ending in "/" plus
+    ///      an extension like ".png".
+    function _checkImage(string calldata image, string calldata imageExt, bool perTokenImage) private pure {
+        _checkText(image, 1, MAX_IMAGE, "image");
+        bytes calldata img = bytes(image);
+        if (perTokenImage) {
+            if (!_startsWith(img, "ipfs://") || img[img.length - 1] != "/") revert BadConfig("image");
+            _checkText(imageExt, 2, 8, "imageExt");
+            if (bytes(imageExt)[0] != ".") revert BadConfig("imageExt");
+        } else {
+            if (!_startsWith(img, "ipfs://") && !_startsWith(img, "data:image/")) revert BadConfig("image");
+            if (bytes(imageExt).length != 0) revert BadConfig("imageExt");
+        }
     }
 
     /// @dev Length bounds plus printable ASCII only (0x20-0x7e) without `"` or `\`, so the on-chain JSON can't
