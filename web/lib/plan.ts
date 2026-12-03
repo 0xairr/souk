@@ -583,7 +583,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         ? `, after ${cfg.phases.map((ph) => (ph.kind === 1 ? `a GTD phase for ${ph.names.length} name${ph.names.length === 1 ? "" : "s"}` : `an FCFS phase for ${ph.names.length} name${ph.names.length === 1 ? "" : "s"}`)).join(" and ")}`
         : "";
       return done(
-        `Create the drop "${untrustedText(cfg.name)}": up to ${cfg.maxSupply}, ${priceText}, ${cfg.perPerson} per person${allow}${early}. You are the creator; price, supply and limits can't change later.`,
+        `Create the drop "${untrustedText(cfg.name)}": up to ${cfg.maxSupply}, ${priceText}, ${cfg.perPerson} per person${allow}${early}.${cfg.reserve ? ` ${cfg.reserve} are reserved for you to mint free; the public can mint the other ${cfg.maxSupply - cfg.reserve}.` : ""} ${cfg.revealable ? "You can swap the art once later (a reveal); after that it is locked." : "The art can never change."} You are the creator; price, supply and limits can't change later.`,
         { to: ctx.launchpad, value: "0", inputData: encodeFunctionData({ abi: soukLaunchpadAbi, functionName: "createDrop", args: [cfg] }) },
         [RISK_WARNING],
       );

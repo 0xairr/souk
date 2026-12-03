@@ -221,7 +221,7 @@ export function CreateForm() {
               <input type="radio" name="kind" value="edition" checked={f.kind === "edition"} onChange={set("kind")} /> One image for every token
             </label>
             <label className="choice">
-              <input type="radio" name="kind" value="collection" checked={f.kind === "collection"} onChange={set("kind")} /> A different image per token (an IPFS folder)
+              <input type="radio" name="kind" value="collection" disabled aria-disabled="true" /> A different image per token <span className="tag" style={{ marginLeft: "auto" }}>Coming soon</span>
             </label>
           </fieldset>
           <label className="choice">

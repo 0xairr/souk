@@ -221,16 +221,24 @@ export default async function StatsPage() {
           <dl className="kv">
             <dt>Market</dt>
             <dd>{scan(c.market)}</dd>
-            <dt>Launchpad</dt>
+            <dt>Launchpad v2 (current)</dt>
             <dd>{scan(c.launchpad)}</dd>
-            <dt>Drop contract</dt>
+            <dt>Drop contract v2</dt>
             <dd>{scan(implementation.toLowerCase())}</dd>
+            {c.launchpadV1 && (
+              <>
+                <dt>Launchpad v1 (retired)</dt>
+                <dd>
+                  {scan(c.launchpadV1)} <span className="note">no new drops; its drops and mints still count here</span>
+                </dd>
+              </>
+            )}
             <dt>Agent ID registry</dt>
             <dd>{scan(c.registry)}</dd>
           </dl>
           <ul className="plain" style={{ marginTop: 22 }}>
             <li>The market and launchpad have no owner: no admin, pause, fee or upgrade.</li>
-            <li>A drop&apos;s creator can only edit its list, end the mint early (never before or during GTD), and collect proceeds.</li>
+            <li>A drop&apos;s creator can only edit its list, end the mint early (never before or during GTD), collect proceeds, mint the team reserve fixed at creation, and, only if the drop was created revealable, swap its art once.</li>
             <li>The website can hide a drop from this site and unpin art it uploaded. That never touches tokens.</li>
             <li>Left out of the numbers: {own.length ? own.map((h) => (h.startsWith("0x") ? h : `${h}.ai`)).join(", ") : "none yet"}.</li>
           </ul>
