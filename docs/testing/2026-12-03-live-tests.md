@@ -67,3 +67,24 @@ shows `N.svg`), free, GTD then FCFS (10 minutes each, list = `airr`), then publi
 Buying a listing, accepting an offer (direct and through the transfer hook) and reserved listings need a second
 person with their own Agent ID. Testing them between two of the builder's own wallets would be wash trading, so
 they wait for a real second participant.
+
+## Launchpad v2 (2026-12-03)
+
+Launchpad v2 `0xafec10e8cF054846974f03c73849d49EA257732C` (deploy tx
+`0x17b5e2adb00e9c71fd4ba8b28a043ba40bcc778b17fc2b9e2f17af8c31d90bd2`, verified). Test drop **Souk Test v2**
+`0xebeea6c105ed7b74f5243684c6b6da87a06dc30f` (unlisted from public pages, counted on `/stats`): supply 10,
+reserve 2, revealable, GTD and FCFS for `airr`, then public.
+
+| Step | Time | Result | Tx |
+|---|---|---|---|
+| Create drop | 4.4 s | OK | `0xbd6486c1d9c80f369c82c1f31cb51e719db47b783c1df623eef9091c8e9b794e` |
+| Public mint before opening | — | Refused by the plan: NotStarted | — |
+| Reserve 3 of 2 | — | Refused: OVER_RESERVE | — |
+| Mint reserve (2) | 6.4 s | OK, tokens #1–2 to the creator, minter recorded as airr | `0x8b36b4c162bbfb85227bba67e2282c9c3468b37f0beb846fccc1559cf7470a7e` |
+| Reserve again | — | Refused: NO_RESERVE | — |
+| GTD mint | 4.7 s | OK, token #3 | `0xdab4b79559d7ba3d2f2c047553f19a92623497c3825060e4f34c5571a74982dd` |
+| FCFS mint | slow (machine low on memory) | OK, token #4 | `0x0bd47e798f433d5264607680364aed94fd60f47b06fc77691535f6f3a45367ff` |
+| Public mint | 8.1 s | OK, token #5 | `0x67a48b4d1b52175bf4750921d72d541587a2474474286809f06157ad9591a5c9` |
+| Reveal | 4.7 s | OK; tokenURI image changed from the lantern folder to the new image | `0x5128a044ddb1ff4c8a1dd340d25deaa930e47c082d4f96883efbd6e02dae664c` |
+| Reveal again | — | Refused: ALREADY_REVEALED | — |
+| List a v2 token on the market | — | Wallet returned PENDING_CONFIRMATION (in-App approval), same as the v1 listing | — |
