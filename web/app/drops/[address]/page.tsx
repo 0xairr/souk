@@ -90,6 +90,11 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
             <div className="v">{shown.per}</div>
           </div>
         </div>
+        {drop.reserve > 0 && (
+          <p className="note" style={{ marginBottom: 14 }}>
+            {`${drop.reserve.toLocaleString("en")} reserved by the creator (${drop.reserveMinted.toLocaleString("en")} minted so far). The public mint can't use them: ${(drop.maxSupply - drop.reserve).toLocaleString("en")} are for everyone else.`}
+          </p>
+        )}
         {deadline && (
           <>
             <div className="micro">{deadline.label}</div>
@@ -172,7 +177,8 @@ export default async function DropPage({ params }: { params: Promise<{ address: 
               </dd>
             </dl>
             <p className="note" style={{ marginTop: 10 }}>
-              Price, supply, limits and phases can never change. The creator can end the mint early, but never before or during a GTD phase.
+              Price, supply, limits, phases and the reserve can never change. The creator can end the mint early, but never before or during a GTD phase.{" "}
+              {drop.revealable ? (drop.revealed ? "The art was revealed and is now locked." : "The creator can swap the art once (a reveal); after that it is locked.") : "The art can never change."}
             </p>
           </details>
           <Link className="btn btn-o" href="/create">

@@ -6,5 +6,13 @@
   "deployer": "CREATE2 via 0x4e59b44847b379578588920cA78FbF26c0B4956C, salt keccak256(\"souk.v1\")",
   "marketTx": "0xac9103ad1dce157a0d62827a2fa52ea96b2f340c412157ac8f69ab4bc4795c31",
   "launchpadTx": "0x618c5e0abdeb84aa773f8ec54c8261f119a4d783eff886579e121741722a678b",
-  "blocks": [137036657, 137036721]
+  "blocks": [
+    137036657,
+    137036721
+  ],
+  "launchpadV2": "0xafec10e8cF054846974f03c73849d49EA257732C",
+  "dropImplementationV2": "0x5639B136418a81333C6A41A9a5E42734D89f813B",
+  "launchpadV2Tx": "0x17b5e2adb00e9c71fd4ba8b28a043ba40bcc778b17fc2b9e2f17af8c31d90bd2",
+  "launchpadV2Salt": "keccak256(\"souk.v2\")",
+  "note": "v2 adds a creator reserve and an optional one-time reveal to drops. The market is unchanged. v1 drops stay valid and are still read by the site."
 }

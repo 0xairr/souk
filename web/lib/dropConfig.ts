@@ -15,6 +15,8 @@ export type DropForm = {
   end?: number; // unix seconds; absent = no end
   allowlist: string[]; // .ai names without ".ai"
   phases?: PhaseForm[]; // optional early phases before `start`: GTD (only first) and/or FCFS
+  reserve?: number; // tokens only the creator can mint (free, any time); public mints can't use them
+  revealable?: boolean; // the creator may replace the art once (reveal); default false = art never changes
 };
 
 export type PhaseForm = { kind: "gtd" | "fcfs"; start: number; price: string; perPerson: number; names: string[] };
@@ -71,6 +73,10 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
   if (!Number.isInteger(c.perPerson) || c.perPerson < 1 || c.perPerson > perCap) {
     errs.push({ field: "perPerson", message: "Use 1 to 100, and no more than the supply." });
   }
+  const reserve = c.reserve ?? 0;
+  if (!Number.isInteger(reserve) || reserve < 0 || (supplyOk && reserve > c.maxSupply)) {
+    errs.push({ field: "reserve", message: "The team reserve must be 0 up to the supply." });
+  }
   if (!/^\d{1,12}(\.\d{1,18})?$/.test(c.price)) errs.push({ field: "price", message: "Use an amount in BNB, like 0.01, or 0 for free." });
   if (c.allowlist.length > MAX_NAMES || c.allowlist.some((h) => !LIST_ENTRY.test(h))) {
     errs.push({ field: "allowlist", message: `Use up to ${MAX_NAMES} .ai names or 0x wallet addresses.` });
@@ -94,8 +100,8 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
       }
       if (!ph.names.length || ph.names.some((h) => !LIST_ENTRY.test(h))) bad(`${name} needs a list of .ai names or wallet addresses.`);
       if (c.allowlist.length + phases.reduce((n, x) => n + x.names.length, 0) > MAX_NAMES) bad(`At most ${MAX_NAMES} names in total across the allowlist and phases.`);
-      if (ph.kind === "gtd" && ph.names.length * ph.perPerson > c.maxSupply) {
-        bad("Every GTD name must be guaranteed: names x per person can't be more than the supply.");
+      if (ph.kind === "gtd" && ph.names.length * ph.perPerson > c.maxSupply - reserve) {
+        bad("Every GTD name must be guaranteed: names x per person can't be more than the supply left after the reserve.");
       }
     });
   }

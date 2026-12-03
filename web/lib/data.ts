@@ -3,7 +3,7 @@
 import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
-import { soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import { soukDropAbi, soukMarketAbi } from "./abi";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
@@ -11,6 +11,7 @@ import { nameRisk, type CollectionLabel } from "./prompts";
 import { readerCtx } from "./server";
 import { loadConfig } from "./config";
 import { computeStats, type Stats } from "./stats";
+import { isSoukDrop } from "./drops";
 
 const { memo } = createMemo(30_000, 5_000);
 
@@ -81,7 +82,7 @@ export const collectionLabel = (c: Address) =>
     const ctx = readerCtx();
     const v = ctx.verified.find((x) => x.address === c);
     if (v) return { name: v.name, kind: "verified" };
-    const isDrop = await ctx.client.readContract({ address: ctx.launchpad, abi: soukLaunchpadAbi, functionName: "isDrop", args: [c] });
+    const isDrop = await isSoukDrop(ctx, c);
     if (isDrop && !ctx.hiddenDrops.has(c)) {
       const d = (await drops()).find((x) => x.address === c);
       if (d) {

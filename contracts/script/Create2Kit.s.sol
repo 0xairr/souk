@@ -14,6 +14,8 @@ contract Create2Kit is Script {
     address public constant PROXY = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
     address public constant REGISTRY = 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F;
     bytes32 public constant SALT = keccak256("souk.v1");
+    /// @dev Launchpad v2 (drops with a team reserve and an optional one-time reveal). The market is unchanged.
+    bytes32 public constant SALT_V2 = keccak256("souk.v2");
 
     function marketInit() public pure returns (bytes memory) {
         return abi.encodePacked(type(SoukMarket).creationCode, abi.encode(REGISTRY));
@@ -30,6 +32,18 @@ contract Create2Kit is Script {
 
     function predict(bytes memory init) public pure returns (address) {
         return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), PROXY, SALT, keccak256(init))))));
+    }
+
+    function predictWith(bytes32 salt, bytes memory init) public pure returns (address) {
+        return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), PROXY, salt, keccak256(init))))));
+    }
+
+    /// @notice Only the v2 launchpad:  forge script script/Create2Kit.s.sol --sig "runV2()"
+    function runV2() external {
+        bytes memory l = launchpadInit();
+        vm.writeFile("deployments/create2-launchpad-v2.hex", vm.toString(abi.encodePacked(SALT_V2, l)));
+        console.log("SoukLaunchpad v2 will be:   ", predictWith(SALT_V2, l));
+        console.log("launchpad v2 calldata bytes:", abi.encodePacked(SALT_V2, l).length);
     }
 
     function run() external {

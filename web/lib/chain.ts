@@ -2,11 +2,15 @@
 // there is no database. Pages wrap these in a 30 s cache; the functions themselves stay uncached and testable.
 import { BaseError, HttpRequestError, RpcRequestError, TimeoutError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { agentIdRegistryAbi, erc721Abi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import { soukDropV1Abi } from "./abiV1";
+import { launchpads, readDropInfo, rememberVersion, type Version } from "./drops";
 
 export type ReaderCtx = {
   client: PublicClient;
   market: Address;
   launchpad: Address;
+  /** the first launchpad (test drops); its drops are still read and counted */
+  launchpadV1?: Address;
   registry: Address;
   verified: { address: Address; name: string }[];
   hiddenDrops: Set<string>;
@@ -50,6 +54,10 @@ export type DropSummary = {
   end: bigint;
   totalMinted: number;
   allowlistOnly: boolean;
+  reserve: number;
+  reserveMinted: number;
+  revealable: boolean;
+  revealed: boolean;
 };
 
 const PAGE = 200n;
@@ -148,7 +156,6 @@ export async function ownedIn(
 export function souk(ctx: ReaderCtx) {
   const { client } = ctx;
   const market = { address: ctx.market, abi: soukMarketAbi } as const;
-  const launchpad = { address: ctx.launchpad, abi: soukLaunchpadAbi } as const;
   const registry = { address: ctx.registry, abi: agentIdRegistryAbi } as const;
 
   const chunkedMulticall = <T,>(contracts: readonly unknown[]) => multicallAll<T>(client, contracts);
@@ -188,22 +195,41 @@ export function souk(ctx: ReaderCtx) {
     return out.slice(0, Number(want)).reverse();
   }
 
+  const versionOf = new Map<string, Version>();
+
+  /** Drops from every launchpad, oldest launchpad first, each in creation order. */
   async function dropAddresses(): Promise<Address[]> {
     const all: Address[] = [];
-    for (let offset = 0n; ; offset += PAGE) {
-      const [page, total] = await client.readContract({ ...launchpad, functionName: "dropsPage", args: [offset, PAGE] });
-      all.push(...page.map(lc));
-      if (offset + PAGE >= total) return all;
+    for (const lp of launchpads(ctx)) {
+      for (let offset = 0n; ; offset += PAGE) {
+        const [page, total] = await client.readContract({ address: lp.address, abi: soukLaunchpadAbi, functionName: "dropsPage", args: [offset, PAGE] });
+        for (const a of page) {
+          versionOf.set(lc(a), lp.version);
+          rememberVersion(a, lp.version);
+          all.push(lc(a));
+        }
+        if (offset + PAGE >= total) break;
+      }
     }
+    return all;
+  }
+
+  async function infoOf(drop: Address) {
+    if (!versionOf.size) await dropAddresses();
+    return readDropInfo(client, drop, versionOf.get(lc(drop)) ?? 2);
   }
 
   /** Every drop's info, hidden ones included. A drop whose info can't be read is an error, never "missing". */
   async function allDrops(): Promise<DropSummary[]> {
     const addrs = await dropAddresses();
-    const infos = await chunkedMulticall<DropSummary>(addrs.map((address) => ({ address, abi: soukDropAbi, functionName: "info" })));
+    type V2Fields = "reserve" | "reserveMinted" | "revealable" | "revealed";
+    const infos = await chunkedMulticall<Omit<DropSummary, "address" | V2Fields> & Partial<Pick<DropSummary, V2Fields>>>(
+      addrs.map((address) => ({ address, abi: versionOf.get(address) === 1 ? soukDropV1Abi : soukDropAbi, functionName: "info" })),
+    );
     return infos.map((info, i) => {
       if (!info) throw new Error(`could not read drop ${addrs[i]}`);
-      return { ...info, address: addrs[i], creator: lc(info.creator) };
+      const v2 = { reserve: 0, reserveMinted: 0, revealable: false, revealed: false, ...info };
+      return { ...v2, address: addrs[i], creator: lc(info.creator) };
     });
   }
 
@@ -219,7 +245,7 @@ export function souk(ctx: ReaderCtx) {
 
   /** The `.ai` handles that minted each token of a drop, in token order. */
   async function getDropMinters(drop: Address): Promise<string[]> {
-    const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+    const info = await infoOf(drop);
     const calls = Array.from({ length: info.totalMinted }, (_, i) => ({
       address: drop,
       abi: soukDropAbi,
@@ -269,7 +295,7 @@ export function souk(ctx: ReaderCtx) {
       let last: number;
       if (drops.has(collection)) {
         first = 1;
-        last = (await client.readContract({ address: collection, abi: soukDropAbi, functionName: "info" })).totalMinted;
+        last = (await infoOf(collection)).totalMinted;
       } else {
         last = await highestId(client, collection);
       }

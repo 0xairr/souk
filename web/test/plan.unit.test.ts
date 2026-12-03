@@ -53,8 +53,23 @@ describe("bawCommand", () => {
 describe("plan input checks (before any chain call)", () => {
   const q = (o: Record<string, string>) => new URLSearchParams(o);
 
-  it("knows all thirteen actions", () => {
-    expect(PLAN_ACTIONS).toHaveLength(13);
+  it("knows all fifteen actions", () => {
+    expect(PLAN_ACTIONS).toHaveLength(15);
+    expect(PLAN_ACTIONS).toContain("mint-reserve");
+    expect(PLAN_ACTIONS).toContain("reveal");
+  });
+
+  it("checks reveal art before touching the chain", async () => {
+    const drop = "0x" + "d".repeat(40);
+    for (const art of [
+      { image: "https://evil.example/x.png", imageExt: "", perTokenImage: "false" },
+      { image: "ipfs://folder-no-slash", imageExt: ".png", perTokenImage: "true" },
+      { image: "ipfs://bafy/", imageExt: "png", perTokenImage: "true" },
+      { image: "ipfs://bafy", imageExt: ".png", perTokenImage: "false" },
+      { image: 'ipfs://bad"quote', imageExt: "", perTokenImage: "false" },
+    ]) {
+      await expect(plan(noChain, "reveal", q({ from: FROM, drop, ...art }))).rejects.toThrow(/reveal needs image/);
+    }
   });
 
   it("rejects a zero price", async () => {

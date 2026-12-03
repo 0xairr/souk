@@ -47,7 +47,7 @@ beforeAll(async () => {
     start: 0n,
     end: 0n,
     allowlist: [],
-    phases: [],
+    phases: [], reserve: 0, revealable: false,
   });
   for (const name of ["Visible Lanterns", "Hidden Lanterns"]) {
     await client.waitForTransactionReceipt({

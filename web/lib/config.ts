@@ -21,6 +21,7 @@ export type SoukConfig = {
   rpcUrl: string;
   market: Address;
   launchpad: Address;
+  launchpadV1?: Address;
   genesis?: Address;
   registry: Address;
   verified: { address: Address; name: string }[];
@@ -61,6 +62,7 @@ export function loadConfig(env: Env = process.env): SoukConfig {
     rpcUrl: env.SOUK_RPC_URL?.trim() || "https://bsc-rpc.publicnode.com",
     market: address(env, "SOUK_MARKET", true),
     launchpad: address(env, "SOUK_LAUNCHPAD", true),
+    launchpadV1: address(env, "SOUK_LAUNCHPAD_V1", false),
     genesis: address(env, "SOUK_GENESIS", false),
     registry: REGISTRY,
     verified: VERIFIED,

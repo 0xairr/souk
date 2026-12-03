@@ -14,6 +14,7 @@ export function readerCtx(): ReaderCtx {
     client: createPublicClient({ chain: bsc, transport: http(c.rpcUrl, { timeout: 20_000 }) }),
     market: c.market,
     launchpad: c.launchpad,
+    launchpadV1: c.launchpadV1,
     registry: c.registry,
     verified: c.verified,
     hiddenDrops: c.hiddenDrops,

@@ -40,6 +40,8 @@ export function CreateForm() {
     maxSupply: "100",
     perPerson: "1",
     price: "0",
+    reserve: "0",
+    revealable: false,
     end: "",
     allowlist: "",
     listOnly: false,
@@ -133,6 +135,8 @@ export function CreateForm() {
       ...(end ? { end } : {}),
       ...(start ? { start } : {}),
       ...(phases.length ? { phases } : {}),
+      ...(Number(f.reserve) > 0 ? { reserve: Number(f.reserve) } : {}),
+      ...(f.revealable ? { revealable: true } : {}),
       allowlist: (f.listOnly ? f.allowlist : "")
         .split(/[\s,]+/)
         .map((h) => h.trim().toLowerCase().replace(/\.ai$/, ""))
@@ -203,6 +207,9 @@ export function CreateForm() {
             <Field id="price" error={shown("price")} label="Price per token (BNB)" hint="0 for a free drop.">
               <input id="price" value={f.price} onChange={set("price")} inputMode="decimal" />
             </Field>
+            <Field id="reserve" error={errorFor("reserve")} label="Team reserve" hint="Tokens only you can mint, free, any time. Shown publicly. 0 for none.">
+              <input id="reserve" type="number" min={0} max={100000} value={f.reserve} onChange={set("reserve")} />
+            </Field>
           </div>
         </div>
 
@@ -217,6 +224,9 @@ export function CreateForm() {
               <input type="radio" name="kind" value="collection" checked={f.kind === "collection"} onChange={set("kind")} /> A different image per token (an IPFS folder)
             </label>
           </fieldset>
+          <label className="choice">
+            <input type="checkbox" checked={f.revealable} onChange={(e) => setF((x) => ({ ...x, revealable: e.target.checked }))} /> Allow one reveal later (you can swap the art once, then it&apos;s locked)
+          </label>
           {f.kind === "edition" ? (
             <Field id="image" error={shown("image")} label="Image" hint="PNG, JPEG, GIF, WebP or SVG, up to 5 MB. It is uploaded to IPFS.">
               <input
@@ -345,8 +355,8 @@ export function CreateForm() {
               <div className="v">{priceText(config.price)}</div>
             </div>
             <div>
-              <span className="micro">Art</span>
-              <div className="v">{config.image ? (config.image.startsWith("data:") ? "On-chain" : config.perTokenImage ? "IPFS folder" : "IPFS") : "Not set"}</div>
+              <span className="micro">Team reserve</span>
+              <div className="v">{config.reserve ?? 0}</div>
             </div>
           </div>
           <ol className="phases" style={{ marginTop: 0 }}>

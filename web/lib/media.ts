@@ -1,8 +1,9 @@
 // Image and metadata resolution. Server-side fetches go ONLY to verified collections and Souk drops (whose
 // metadata is on-chain anyway), so a hostile collection can never make our server fetch an arbitrary URL.
 import type { Address } from "viem";
-import { erc721Abi, soukLaunchpadAbi } from "./abi";
+import { erc721Abi } from "./abi";
 import type { ReaderCtx } from "./chain";
+import { isSoukDrop } from "./drops";
 
 const META_TIMEOUT_MS = 3_000;
 const META_MAX_BYTES = 256 * 1024;
@@ -48,12 +49,7 @@ export async function tokenMeta(
   const c = collection.toLowerCase();
   const verified = ctx.verified.some((v) => v.address === c);
   if (!verified) {
-    const isDrop = await ctx.client.readContract({
-      address: ctx.launchpad,
-      abi: soukLaunchpadAbi,
-      functionName: "isDrop",
-      args: [collection],
-    });
+    const isDrop = await isSoukDrop(ctx, collection);
     if (!isDrop) return null;
   }
 

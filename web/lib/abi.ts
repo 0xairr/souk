@@ -1212,6 +1212,16 @@ export const soukLaunchpadAbi = [
                 "internalType": "bytes32[]"
               }
             ]
+          },
+          {
+            "name": "reserve",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "revealable",
+            "type": "bool",
+            "internalType": "bool"
           }
         ]
       }
@@ -1715,6 +1725,26 @@ export const soukDropAbi = [
             "name": "allowlistOnly",
             "type": "bool",
             "internalType": "bool"
+          },
+          {
+            "name": "reserve",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "reserveMinted",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "revealable",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "revealed",
+            "type": "bool",
+            "internalType": "bool"
           }
         ]
       }
@@ -1831,6 +1861,16 @@ export const soukDropAbi = [
                 "internalType": "bytes32[]"
               }
             ]
+          },
+          {
+            "name": "reserve",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "revealable",
+            "type": "bool",
+            "internalType": "bool"
           }
         ]
       }
@@ -1887,6 +1927,19 @@ export const soukDropAbi = [
     ],
     "outputs": [],
     "stateMutability": "payable"
+  },
+  {
+    "type": "function",
+    "name": "mintReserve",
+    "inputs": [
+      {
+        "name": "qty",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -2058,6 +2111,29 @@ export const soukDropAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "reveal",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "imageExt",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "perTokenImage",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -2299,6 +2375,25 @@ export const soukDropAbi = [
   },
   {
     "type": "event",
+    "name": "BatchMetadataUpdate",
+    "inputs": [
+      {
+        "name": "_fromTokenId",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "_toTokenId",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "MintEnded",
     "inputs": [
       {
@@ -2331,6 +2426,50 @@ export const soukDropAbi = [
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ReserveMinted",
+    "inputs": [
+      {
+        "name": "firstId",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "qty",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "Revealed",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "imageExt",
+        "type": "string",
+        "indexed": false,
+        "internalType": "string"
+      },
+      {
+        "name": "perTokenImage",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
       }
     ],
     "anonymous": false
@@ -2382,6 +2521,11 @@ export const soukDropAbi = [
   {
     "type": "error",
     "name": "AlreadyInitialized",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "AlreadyRevealed",
     "inputs": []
   },
   {
@@ -2545,12 +2689,22 @@ export const soukDropAbi = [
   },
   {
     "type": "error",
+    "name": "NotRevealable",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "NotStarted",
     "inputs": []
   },
   {
     "type": "error",
     "name": "OverPerPerson",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "OverReserve",
     "inputs": []
   },
   {

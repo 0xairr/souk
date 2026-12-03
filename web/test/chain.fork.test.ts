@@ -80,7 +80,7 @@ it("lists a fresh Souk drop and finds a minter's token in their holdings", async
     start: 0n,
     end: 0n,
     allowlist: [],
-    phases: [],
+    phases: [], reserve: 0, revealable: false,
   } as const;
   await client.waitForTransactionReceipt({
     hash: await creator.writeContract({ address: ctx.launchpad, abi: soukLaunchpadAbi, functionName: "createDrop", args: [config] }),

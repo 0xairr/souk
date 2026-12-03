@@ -6,6 +6,7 @@ import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
 import { agentIdRegistryAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { multicallAll, type ReaderCtx } from "./chain";
 import { nameRisk } from "./prompts";
+import { dropVersion, isSoukDrop, readDropInfo } from "./drops";
 
 export const PLAN_ACTIONS = [
   "list",
@@ -21,6 +22,8 @@ export const PLAN_ACTIONS = [
   "mint",
   "drop-withdraw",
   "gift",
+  "mint-reserve",
+  "reveal",
 ] as const;
 export type PlanAction = (typeof PLAN_ACTIONS)[number];
 
@@ -254,6 +257,8 @@ type DropJson = {
   end?: number;
   allowlist?: string[];
   phases?: { kind: "gtd" | "fcfs"; start: number; price?: string; perPerson: number; names: string[] }[];
+  reserve?: number;
+  revealable?: boolean;
 };
 
 /** SoukDrop list key: keccak256 of a .ai name, or a wallet address left-padded to 32 bytes (SoukDrop.walletKey). */
@@ -321,6 +326,8 @@ function parseDropConfig(raw: string | null) {
       end: BigInt(int(c.end, "end", 0)),
       allowlist: allow.map(listKey),
       phases: phases.map((x) => x.phase),
+      reserve: int(c.reserve, "reserve", 0),
+      revealable: c.revealable === true,
     },
   };
 }
@@ -361,8 +368,22 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
   const giftTo = action === "gift" ? (p.get("to")?.trim().toLowerCase().replace(/\.ai$/, "") ?? "") : "";
   if (action === "gift" && !/^[a-z0-9]{1,64}$/.test(giftTo)) throw new PlanInputError("to must be a .ai name like bob");
   const offerId = action === "accept" || action === "cancel-offer" ? uint(p, "offerId") : 0n;
-  const drop = action === "mint" || action === "drop-withdraw" ? addr(p, "drop") : (zeroAddress as Address);
-  const qty = action === "mint" ? uint(p, "qty") : 0n;
+  const drop = ["mint", "drop-withdraw", "mint-reserve", "reveal"].includes(action) ? addr(p, "drop") : (zeroAddress as Address);
+  const qty = action === "mint" || action === "mint-reserve" ? uint(p, "qty") : 0n;
+  // reveal: the new art, checked like art at creation (ipfs:// folder ending in "/" plus an extension, or one image)
+  const revealArt =
+    action === "reveal"
+      ? (() => {
+          const image = p.get("image")?.trim() ?? "";
+          const imageExt = p.get("imageExt")?.trim() ?? "";
+          const perTokenImage = p.get("perTokenImage") === "true";
+          const ok = perTokenImage
+            ? /^ipfs:\/\/[!-~]+\/$/.test(image) && /^\.[a-z0-9]{1,7}$/.test(imageExt)
+            : /^(ipfs:\/\/|data:image\/)[ -~]+$/.test(image) && imageExt === "" && !/["\\]/.test(image);
+          if (!ok) throw new PlanInputError("reveal needs image (ipfs://folder/ with perTokenImage=true and imageExt like .png, or one ipfs:// image)");
+          return { image, imageExt, perTokenImage };
+        })()
+      : undefined;
   const dropConfig = action === "create-drop" ? parseDropConfig(p.get("config")) : undefined;
   // buy: the price the user saw when they copied the prompt; a changed price is refused, not silently paid
   const expectedPrice = action === "buy" && p.get("price") ? bnb(p, "price") : undefined;
@@ -377,7 +398,8 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       return null;
     }
   };
-  const isDrop = (c: Address) => client.readContract({ address: ctx.launchpad, abi: soukLaunchpadAbi, functionName: "isDrop", args: [c] });
+  const isDrop = (c: Address) => isSoukDrop(ctx, c);
+  const infoOf = async (c: Address) => readDropInfo(client, c, (await dropVersion(ctx, c)) ?? 2);
   /**
    * How a summary refers to a collection. Only Souk-verified names appear in summaries; a drop is "the Souk drop at
    * 0x… (by x.ai)" and anything else "the NFT collection at 0x…", so a creator's name can never pose as a verified
@@ -387,7 +409,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     const v = ctx.verified.find((x) => x.address === c);
     if (v) return { subject: v.name, warnings: [RISK_WARNING] };
     if (await isDrop(c)) {
-      const info = await client.readContract({ address: c, abi: soukDropAbi, functionName: "info" });
+      const info = await infoOf(c);
       const risk = nameRisk(info.name, ctx.verified.map((x) => x.name));
       return {
         subject: `the Souk drop at ${c} (by ${info.creatorHandle}.ai)`,
@@ -568,7 +590,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "mint": {
       if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
-      const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+      const info = await infoOf(drop);
       const [started, idx, kind] = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "currentPhase" });
       if (!started) return fail(action, "NotStarted", ERROR_TEXT.NotStarted);
       // the price of the phase that is open now (GTD, FCFS or the main mint)
@@ -584,9 +606,35 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         d.untrustedName,
       );
     }
+    case "mint-reserve": {
+      if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
+      const info = await infoOf(drop);
+      if (info.creator.toLowerCase() !== from) return fail(action, "NOT_CREATOR", "Only the drop's creator can mint its reserve.");
+      const left = BigInt(info.reserve - info.reserveMinted);
+      if (left === 0n) return fail(action, "NO_RESERVE", "This drop has no reserve left to mint.");
+      if (qty === 0n || qty > left) return fail(action, "OVER_RESERVE", `Mint 1 to ${left} from the reserve.`);
+      return done(
+        `Mint ${qty} of the reserve of the Souk drop at ${drop} to you, free. ${left - qty} reserved will be left.`,
+        { to: drop, value: "0", inputData: encodeFunctionData({ abi: soukDropAbi, functionName: "mintReserve", args: [qty] }) },
+        [],
+      );
+    }
+    case "reveal": {
+      if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
+      const info = await infoOf(drop);
+      if (info.creator.toLowerCase() !== from) return fail(action, "NOT_CREATOR", "Only the drop's creator can reveal it.");
+      if (!info.revealable) return fail(action, "NOT_REVEALABLE", "This drop was created without a reveal, so its art can never change.");
+      if (info.revealed) return fail(action, "ALREADY_REVEALED", "This drop was already revealed; its art is locked.");
+      const art = revealArt!;
+      return done(
+        `Reveal the Souk drop at ${drop}: every token's art becomes ${art.perTokenImage ? `${art.image}<number>${art.imageExt}` : art.image}. This can only be done once and can't be undone.`,
+        { to: drop, value: "0", inputData: encodeFunctionData({ abi: soukDropAbi, functionName: "reveal", args: [art.image, art.imageExt, art.perTokenImage] }) },
+        [],
+      );
+    }
     case "drop-withdraw": {
       if (!(await isDrop(drop))) return fail(action, "NOT_A_DROP", "That address isn't a Souk drop.");
-      const info = await client.readContract({ address: drop, abi: soukDropAbi, functionName: "info" });
+      const info = await infoOf(drop);
       const balance = await client.getBalance({ address: drop });
       return done(
         `Send ${fmt(balance)} BNB of mint proceeds from the Souk drop at ${drop} to its creator ${info.creatorHandle}.ai.`,
