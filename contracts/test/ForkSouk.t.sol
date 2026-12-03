@@ -107,7 +107,6 @@ contract ForkSoukTest is Test {
         vm.prank(OTHER_AI);
         d.mint(1);
         assertEq(d.ownerOf(1), OTHER_AI);
-        assertEq(d.minterHandleOf(1), reg.handleOf(OTHER_AI));
     }
 
     function test_fork_registry_nonHolderHandleIsEmpty() public onlyFork {

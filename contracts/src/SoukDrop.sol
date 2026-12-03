@@ -67,7 +67,7 @@ struct DropInfo {
 }
 
 /// @title A Souk launchpad drop: an ERC-721 every Souk drop is an EIP-1167 clone of.
-/// @notice Only Agent ID holders can mint. Each token records the `.ai` name that minted it.
+/// @notice Only Agent ID holders can mint, and limits count per Agent ID (one Agent ID = one person).
 ///         Creator powers (and nothing else): edit the allowlist, end the mint early, withdraw proceeds
 ///         to the creator, mint the reserve fixed at creation, and (only if the drop was created revealable)
 ///         replace the art once. No platform fee and no owner.
@@ -114,7 +114,6 @@ contract SoukDrop is ERC721 {
     mapping(bytes32 entry => bool) public allowed;
     /// @notice Tokens minted per address. Agent IDs are soulbound, so one address = one person.
     mapping(address => uint256) public mintedBy;
-    mapping(uint256 tokenId => bytes32 packedHandle) private _minterHandle;
 
     PhaseInfo[] private _phases;
     /// @notice Whether a list entry (keccak256 of a .ai name, or walletKey(address)) may mint in early phase `phase`.
@@ -203,18 +202,18 @@ contract SoukDrop is ERC721 {
     /// @notice Mint `qty` tokens for exactly `price * qty`. Agent ID required; limits count per Agent ID.
     function mint(uint256 qty) external payable {
         if (qty == 0) revert ZeroQty();
-        string memory handle = AgentIdLib.handle(registry, msg.sender);
+        if (registry.balanceOf(msg.sender) == 0) revert AgentIdLib.NoAgentId();
         uint256 phase = _currentPhase();
         if (_ended()) revert Ended();
-        bytes32 label = AgentIdLib.labelhash(handle);
         uint256 price;
         uint256 limit;
+        // a list may hold the wallet or the .ai name; the name is looked up only when the wallet isn't listed
         if (phase < _phases.length) {
-            if (!onPhaseList[phase][label] && !onPhaseList[phase][walletKey(msg.sender)]) revert NotOnPhaseList();
+            if (!onPhaseList[phase][walletKey(msg.sender)] && !onPhaseList[phase][_label(msg.sender)]) revert NotOnPhaseList();
             price = _phases[phase].price;
             limit = _phases[phase].perPerson;
         } else {
-            if (_allowlistOnly && !allowed[label] && !allowed[walletKey(msg.sender)]) revert NotAllowlisted();
+            if (_allowlistOnly && !allowed[walletKey(msg.sender)] && !allowed[_label(msg.sender)]) revert NotAllowlisted();
             price = _price;
             limit = _perPerson;
         }
@@ -226,12 +225,13 @@ contract SoukDrop is ERC721 {
         mintedInPhase[phase][msg.sender] += qty;
         mintedBy[msg.sender] += qty;
         _totalMinted += uint32(qty);
-        bytes32 packed = AgentIdLib.pack(handle);
-        for (uint256 i; i < qty; i++) {
-            _minterHandle[firstId + i] = packed;
-            _mint(msg.sender, firstId + i);
-        }
+        for (uint256 i; i < qty; i++) _mint(msg.sender, firstId + i);
         emit Minted(msg.sender, firstId, qty);
+    }
+
+    /// @dev keccak256 of the caller's .ai name (reverts NoAgentId if the registry has no name for them).
+    function _label(address who) private view returns (bytes32) {
+        return AgentIdLib.labelhash(AgentIdLib.handle(registry, who));
     }
 
     /// @notice The phase minting is in now: early phases are 0..n-1 (kind 1 GTD, 2 FCFS); the main mint is n (kind 0).
@@ -293,10 +293,7 @@ contract SoukDrop is ERC721 {
         uint256 firstId = uint256(_totalMinted) + 1;
         _reserveMinted += uint32(qty);
         _totalMinted += uint32(qty);
-        for (uint256 i; i < qty; i++) {
-            _minterHandle[firstId + i] = _creatorHandle;
-            _mint(msg.sender, firstId + i);
-        }
+        for (uint256 i; i < qty; i++) _mint(msg.sender, firstId + i);
         emit Minted(msg.sender, firstId, qty);
         emit ReserveMinted(firstId, qty);
     }
@@ -324,10 +321,9 @@ contract SoukDrop is ERC721 {
 
     // ---------------------------------------------------------------- views
 
-    /// @notice The `.ai` handle (without ".ai") that minted `tokenId`.
-    function minterHandleOf(uint256 tokenId) external view returns (string memory) {
-        _requireOwned(tokenId);
-        return AgentIdLib.unpack(_minterHandle[tokenId]);
+    /// @notice ERC-721, ERC-165 and ERC-4906 (metadata refresh after a reveal).
+    function supportsInterface(bytes4 interfaceId) public view override returns (bool) {
+        return interfaceId == 0x49064906 || super.supportsInterface(interfaceId);
     }
 
     /// @notice On-chain JSON, built on read. Strings were validated at creation, so no escaping is needed.
@@ -344,9 +340,7 @@ contract SoukDrop is ERC721 {
             _description,
             '","image":"',
             img,
-            '","attributes":[{"trait_type":"Minted by","value":"',
-            AgentIdLib.unpack(_minterHandle[tokenId]),
-            '.ai"},{"trait_type":"Created by","value":"',
+            '","attributes":[{"trait_type":"Created by","value":"',
             AgentIdLib.unpack(_creatorHandle),
             '.ai"}]}'
         );

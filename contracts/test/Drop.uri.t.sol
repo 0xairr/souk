@@ -18,7 +18,7 @@ contract DropUriTest is DropFixture {
         assertEq(
             d.tokenURI(1),
             _uri(
-                '{"name":"Cats #1","description":"Nine lives.","image":"ipfs://bafyart","attributes":[{"trait_type":"Minted by","value":"bob.ai"},{"trait_type":"Created by","value":"alice.ai"}]}'
+                '{"name":"Cats #1","description":"Nine lives.","image":"ipfs://bafyart","attributes":[{"trait_type":"Created by","value":"alice.ai"}]}'
             )
         );
     }
@@ -35,7 +35,7 @@ contract DropUriTest is DropFixture {
         assertEq(
             d.tokenURI(2),
             _uri(
-                '{"name":"Cats #2","description":"Nine lives.","image":"ipfs://bafyfolder/2.png","attributes":[{"trait_type":"Minted by","value":"bob.ai"},{"trait_type":"Created by","value":"alice.ai"}]}'
+                '{"name":"Cats #2","description":"Nine lives.","image":"ipfs://bafyfolder/2.png","attributes":[{"trait_type":"Created by","value":"alice.ai"}]}'
             )
         );
     }
@@ -49,7 +49,7 @@ contract DropUriTest is DropFixture {
         assertEq(
             d.tokenURI(1),
             _uri(
-                '{"name":"Cats #1","description":"Nine lives.","image":"data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=","attributes":[{"trait_type":"Minted by","value":"carol.ai"},{"trait_type":"Created by","value":"alice.ai"}]}'
+                '{"name":"Cats #1","description":"Nine lives.","image":"data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=","attributes":[{"trait_type":"Created by","value":"alice.ai"}]}'
             )
         );
     }

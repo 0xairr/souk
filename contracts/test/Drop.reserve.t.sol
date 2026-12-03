@@ -21,7 +21,6 @@ contract DropReserveTest is DropFixture {
         d.mintReserve(3);
         assertEq(d.balanceOf(alice), 3);
         assertEq(d.ownerOf(3), alice);
-        assertEq(d.minterHandleOf(2), "alice");
         assertEq(d.info().reserveMinted, 3);
         assertEq(d.info().totalMinted, 3);
         assertEq(d.mintedBy(alice), 0, "reserve doesn't use the creator's public allowance");

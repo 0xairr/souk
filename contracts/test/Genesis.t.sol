@@ -45,7 +45,6 @@ contract GenesisTest is DropFixture {
         vm.prank(bob);
         g.mint(1);
         assertEq(vm.indexOf(g.tokenURI(1), "data:application/json;base64,"), 0);
-        assertEq(g.minterHandleOf(1), "bob");
     }
 
     function test_probeConfig_exactSize() public view {
