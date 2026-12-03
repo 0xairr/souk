@@ -18,7 +18,7 @@ describe("loadConfig", () => {
     expect(c.launchpad).toBe(LAUNCHPAD.toLowerCase());
     expect(c.genesis).toBe("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     expect(c.registry).toBe(REGISTRY);
-    expect(c.verified).toHaveLength(8);
+    expect(c.verified).toEqual(VERIFIED);
   });
 
   it("defaults the RPC to publicnode and genesis to undefined", () => {
@@ -49,8 +49,7 @@ describe("loadConfig", () => {
     expect(c.hiddenDrops.has("0xdef0000000000000000000000000000000000003")).toBe(true);
   });
 
-  it("lists the eight verified collections with lower-cased addresses", () => {
-    expect(VERIFIED.map((v) => v.name)).toContain("Relay");
+  it("keeps verified collection addresses lower-cased", () => {
     for (const v of VERIFIED) expect(v.address).toBe(v.address.toLowerCase());
   });
 });

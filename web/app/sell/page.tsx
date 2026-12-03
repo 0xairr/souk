@@ -11,38 +11,62 @@ export default function SellPage() {
     <div className="wrap pg">
       <div className="page-head">
         <h1>List an NFT</h1>
-        <p className="lede">Any NFT on BNB Chain. Fill three fields, hand the line to your agent.</p>
+        <p className="lede">
+          Any NFT on BNB Chain. Fill three fields, hand the line to your agent.
+        </p>
       </div>
 
       <div className="jg">
         <div className="stack">
           <AgentPrompt
-            prompt={agentPrompt("List my NFT #TOKEN_ID from the collection at COLLECTION for PRICE BNB", "list", { collection: "COLLECTION", tokenId: "TOKEN_ID", price: "PRICE" })}
+            prompt={agentPrompt(
+              "List my NFT #TOKEN_ID from the collection at COLLECTION for PRICE BNB",
+              "list",
+              { collection: "COLLECTION", tokenId: "TOKEN_ID", price: "PRICE" },
+            )}
             fields={[
-              { token: "COLLECTION", label: "Collection", kind: "address", options: VERIFIED.map((v) => [v.address, v.name] as [string, string]) },
+              {
+                token: "COLLECTION",
+                label: "Collection",
+                kind: "address",
+                options: VERIFIED.map(
+                  (v) => [v.address, v.name] as [string, string],
+                ),
+              },
               { token: "TOKEN_ID", label: "Token #", hint: "714", kind: "int" },
-              { token: "PRICE", label: "Price, BNB", hint: "0.02", kind: "bnb" },
+              {
+                token: "PRICE",
+                label: "Price, BNB",
+                hint: "0.02",
+                kind: "bnb",
+              },
             ]}
           />
           <p className="note">
-            Don&apos;t know the address or number? Ask your agent: &quot;what NFTs do I hold?&quot; It can use Souk&apos;s{" "}
-            <a href="/agents">holdings API</a> for the collections on the right, or BscScan for any other.
+            Don&apos;t know the address or number? Ask your agent: &quot;what
+            NFTs do I hold?&quot; It can use Souk&apos;s{" "}
+            <a href="/agents">holdings API</a> for the collections on the right,
+            or BscScan for any other.
           </p>
         </div>
-        <div className="panel stack">
-          <h2>Collections Souk has checked</h2>
-          <p>
-            These are shown on the home page. NFTs from any other collection are listed the same way and appear on their collection page
-            with a warning that Souk hasn&apos;t checked them.
-          </p>
-          <ul className="plain">
-            {VERIFIED.map((v) => (
-              <li key={v.address}>
-                <Link href={`/c/${v.address}`}>{v.name}</Link> <span className="note addr">{v.address}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {VERIFIED.length > 0 && (
+          <div className="panel stack">
+            <h2>Collections Souk has checked</h2>
+            <p>
+              These are shown on the home page. NFTs from any other collection
+              are listed the same way and appear on their collection page with a
+              warning that Souk hasn&apos;t checked them.
+            </p>
+            <ul className="plain">
+              {VERIFIED.map((v) => (
+                <li key={v.address}>
+                  <Link href={`/c/${v.address}`}>{v.name}</Link>{" "}
+                  <span className="note addr">{v.address}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );
