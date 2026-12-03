@@ -37,7 +37,7 @@ export default async function StatsPage() {
     <>
       <section className="wrap page-h">
         <h1>Analytics</h1>
-        <p className="sub">Live from BNB Chain. Souk&apos;s own wallets are left out of every number.</p>
+        <p className="sub">Live from BNB Chain.</p>
       </section>
 
       <section className="wrap" aria-label="Headline numbers">

@@ -10,7 +10,7 @@ import { ListingTile } from "@/components/ListingTile";
 import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
 import { VERIFIED } from "@/lib/config";
-import { ago, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales, stats } from "@/lib/data";
+import { ago, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales } from "@/lib/data";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 const byPrice = <T extends { price: bigint }>(a: T, b: T) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0);
 
 export default async function Home() {
-  const [allListings, allSales, allDrops, st] = await Promise.all([listings(), sales(), drops(), stats()]);
+  const [allListings, allSales, allDrops] = await Promise.all([listings(), sales(), drops()]);
   const onMarket = await trusted(allListings);
   const recent = (await trusted(allSales)).slice(0, 6);
   const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
@@ -115,23 +115,6 @@ export default async function Home() {
           </>
         }
       />
-
-      <section className="wrap" style={{ paddingBottom: "clamp(48px,6vw,80px)" }} aria-label="Souk in numbers">
-        <dl className="stats">
-          <div>
-            <dt className="num">{st.agentIdsActive.toLocaleString("en")}</dt>
-            <dd>Agent IDs used Souk</dd>
-          </div>
-          <div>
-            <dt className="num">{st.trades.toLocaleString("en")}</dt>
-            <dd>Trades</dd>
-          </div>
-          <div>
-            <dt className="num">{st.minters.toLocaleString("en")}</dt>
-            <dd>Minters</dd>
-          </div>
-        </dl>
-      </section>
 
       <section className="bone sec" aria-labelledby="collections">
         <div className="wrap">
