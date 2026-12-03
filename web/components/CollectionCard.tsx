@@ -1,9 +1,7 @@
-import Link from "next/link";
 import type { Address } from "viem";
 import { bnb, collectionLabel, meta } from "@/lib/data";
 import { displayUri } from "@/lib/media";
-import { StarMark } from "./Icons";
-import { NftImage } from "./NftImage";
+import { Piece } from "./Piece";
 
 export type CollectionSummary = {
   address: Address;
@@ -16,7 +14,7 @@ export type CollectionSummary = {
   dropImage?: string;
 };
 
-/** A collection: cover art, name, who vouches for it, floor price and activity. */
+/** A collection on the wall: cover art, name, floor price, and who vouches for it. */
 export async function CollectionCard({ c }: { c: CollectionSummary }) {
   const label = await collectionLabel(c.address);
   const name = label?.name ?? "Unverified collection";
@@ -29,24 +27,16 @@ export async function CollectionCard({ c }: { c: CollectionSummary }) {
         : label?.kind === "verified"
           ? ((await meta(c.address, 1n))?.image ?? null)
           : null;
+  const who = label?.kind === "verified" ? "Verified" : `by ${label?.creatorHandle}.ai`;
   return (
-    <Link className="card" href={`/c/${c.address}`}>
-      <NftImage src={cover} alt={name} size="large" />
-      <div className="card-body">
-        <h3>{name}</h3>
-        <span className={`badge${label?.kind === "verified" ? "" : " badge--plain"}`}>
-          {label?.kind === "verified" ? (
-            <>
-              <StarMark /> Verified collection
-            </>
-          ) : (
-            `Souk drop by ${label?.creatorHandle}.ai`
-          )}
-        </span>
-        <p>
-          {c.floor === null ? "Nothing listed" : `From ${bnb(c.floor)}`} · {c.listed} listed · {c.sold} sold
-        </p>
-      </div>
-    </Link>
+    <Piece
+      href={`/c/${c.address}`}
+      src={cover}
+      alt={name}
+      title={name}
+      status={c.floor === null ? "Not listed" : `Floor ${bnb(c.floor)}`}
+      on={c.floor !== null}
+      meta={`${who} · ${c.listed} listed · ${c.sold} sold`}
+    />
   );
 }

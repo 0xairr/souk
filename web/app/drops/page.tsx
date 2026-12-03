@@ -1,11 +1,15 @@
 import Link from "next/link";
+import { Rings } from "@/components/Countdown";
+import { Meter } from "@/components/Meter";
+import { Piece } from "@/components/Piece";
 import { bnb, dropPhases, drops } from "@/lib/data";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
-import { Rings } from "@/components/Countdown";
 import { displayUri } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Souk drops" };
+
+const WORD = { live: "Live", soon: "Soon", soldout: "Sold out", ended: "Ended" } as const;
 
 export default async function DropsPage() {
   const all = (await drops()).slice().reverse(); // newest first
@@ -16,60 +20,96 @@ export default async function DropsPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div className="head-main">
-          <h1>Drops</h1>
-          <p className="lede">Collections launched on Souk. One mint per person, and every token keeps the .ai name that minted it.</p>
-        </div>
-        <Link className="btn btn--acc" href="/create">
-          Launch a drop
-        </Link>
-      </div>
-      {all.length ? (
-        <div className="drops">
-          {all.map((d, i) => {
-            const st = dropStatus(d, scheds[i], now);
-            const pct = Math.min(100, Math.round((d.totalMinted / d.maxSupply) * 100));
-            const dl = dropDeadline(d, scheds[i], now);
-            const img = displayUri(d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image);
-            return (
-              <Link key={d.address} className="dcard" href={`/drops/${d.address}`}>
-                <span className="banner">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {img && <img src={img} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
-                </span>
-                <div className="dinfo">
-                  <span className={`tag ${st.kind === "live" ? "tag--live" : st.kind === "soon" ? "" : "tag--ended"}`}>{st.label}</span>
-                  <h3>{d.name}</h3>
-                  <div className="meta">
-                    <span>by {d.creatorHandle}.ai</span>
-                    <span>{d.price === 0n ? "Free" : bnb(d.price)}</span>
-                    <span>{d.perPerson} per person</span>
-                    {scheds[i].phases.length > 0 && <span>{scheds[i].phases.length === 2 ? "GTD and FCFS phases" : `${scheds[i].phases[0].kind === 1 ? "GTD" : "FCFS"} phase`}</span>}
-                  </div>
-                  <div>
-                    <div className="prog" role="progressbar" aria-label="Minted" aria-valuemin={0} aria-valuemax={d.maxSupply} aria-valuenow={d.totalMinted}>
-                      <i style={{ width: `${pct}%` }} />
-                    </div>
-                    <div className="prog-l">
-                      <span>{`${d.totalMinted.toLocaleString("en")} of ${d.maxSupply.toLocaleString("en")} minted`}</span>
-                      <span>{pct}%</span>
-                    </div>
-                  </div>
-                  {dl && <Rings to={Number(dl.at)} now={Number(now)} label={dl.label} />}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="panel stack">
-          <h2>No drops yet</h2>
-          <Link className="btn btn--acc" href="/create" style={{ justifySelf: "start" }}>
-            Launch the first one
+      <section className="wrap page-h">
+        <div className="row">
+          <div>
+            <h1>Drops</h1>
+            <p className="sub">One mint per person. Every token keeps the .ai name that minted it.</p>
+          </div>
+          <Link className="btn btn-a" href="/create">
+            Launch a drop
           </Link>
         </div>
-      )}
+      </section>
+
+      <section className="wrap" style={{ paddingBottom: "clamp(56px,7vw,96px)" }}>
+        {all.length ? (
+          all.map((d, i) => {
+            const st = dropStatus(d, scheds[i], now);
+            const dl = dropDeadline(d, scheds[i], now);
+            const img = displayUri(d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image);
+            const href = `/drops/${d.address}`;
+            const phases = scheds[i].phases;
+            return (
+              <article key={d.address} className="dcard">
+                <Piece href={href} src={img} alt={d.name} title={d.name} status={WORD[st.kind]} on={st.kind === "live"} meta={`by ${d.creatorHandle}.ai`} />
+                <div>
+                  <span className={`st ${st.kind === "live" ? "live" : st.kind === "soon" ? "soon" : ""}`}>{st.label}</span>
+                  <h2>
+                    <Link href={href}>{d.name}</Link>
+                  </h2>
+                  <div className="facts">
+                    <div>
+                      <span className="micro">Price</span>
+                      <div className="v">{d.price === 0n ? "Free" : bnb(d.price)}</div>
+                    </div>
+                    <div>
+                      <span className="micro">Supply</span>
+                      <div className="v">{d.maxSupply.toLocaleString("en")}</div>
+                    </div>
+                    <div>
+                      <span className="micro">Per person</span>
+                      <div className="v">{d.perPerson}</div>
+                    </div>
+                  </div>
+                  {phases.length > 0 && <p className="note" style={{ marginTop: 10 }}>{phases.length === 2 ? "GTD and FCFS phases first" : `${phases[0].kind === 1 ? "GTD" : "FCFS"} phase first`}</p>}
+                  {dl && <Rings to={Number(dl.at)} now={Number(now)} label={dl.label} />}
+                  <Meter minted={d.totalMinted} max={d.maxSupply} />
+                  <div className="ctas" style={{ marginTop: 20 }}>
+                    <Link className={`btn ${st.kind === "live" ? "btn-a" : "btn-o"}`} href={href}>
+                      {st.kind === "live" ? "Mint" : "See the drop"}
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        ) : (
+          <div className="empty">
+            <div>
+              <h3>No drops yet</h3>
+              <p>Launch the first one. Only Agent ID holders can mint it.</p>
+            </div>
+            <Link className="btn btn-a" href="/create">
+              Launch a drop
+            </Link>
+          </div>
+        )}
+      </section>
+
+      <section className="bone sec" aria-labelledby="gets">
+        <div className="wrap">
+          <div className="sec-h">
+            <h2 id="gets">
+              What a drop <em>gets</em>
+            </h2>
+          </div>
+          <ol className="steps">
+            <li>
+              <h3>Per person</h3>
+              <p>Limits count per Agent ID, not per wallet.</p>
+            </li>
+            <li>
+              <h3>Name lists</h3>
+              <p>Allowlists, GTD and FCFS take .ai names or wallets.</p>
+            </li>
+            <li>
+              <h3>Signed by name</h3>
+              <p>Each token stores its minter&apos;s .ai name.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
     </>
   );
 }

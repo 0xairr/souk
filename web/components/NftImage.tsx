@@ -1,7 +1,7 @@
-/** An NFT in Souk's arch frame. Images load only through <img>, so SVG art can never run script on Souk. */
-export function NftImage({ src, alt, size = "card", eager = false }: { src: string | null; alt: string; size?: "card" | "large"; eager?: boolean }) {
+/** An NFT's art. Images load only through <img>, so SVG art can never run script on Souk. */
+export function NftImage({ src, alt, eager = false }: { src: string | null; alt: string; eager?: boolean }) {
   return (
-    <span className={`art${size === "card" ? " art--square" : ""}`}>
+    <span className="art">
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" referrerPolicy="no-referrer" />

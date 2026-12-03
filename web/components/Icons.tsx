@@ -10,6 +10,12 @@ export const ArchLogo = ({ className }: P) => (
     <rect x="3" y="40" width="34" height="4.5" />
   </svg>
 );
+/** The logo as it appears in the header: the arch on an amber tile. */
+export const BrandMark = () => (
+  <span className="mark" aria-hidden="true">
+    <ArchLogo />
+  </span>
+);
 export const SearchIcon = ({ className }: P) => (
   <svg className={className} viewBox="0 0 24 24" {...s} aria-hidden="true">
     <circle cx="11" cy="11" r="7" />
@@ -24,12 +30,6 @@ export const ChevronLeft = ({ className }: P) => (
 export const ChevronRight = ({ className }: P) => (
   <svg className={className} viewBox="0 0 24 24" {...s} aria-hidden="true">
     <path d="M9 6l6 6-6 6" />
-  </svg>
-);
-export const SunIcon = ({ className }: P) => (
-  <svg className={className} viewBox="0 0 24 24" {...s} aria-hidden="true">
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
   </svg>
 );
 export const CloseIcon = ({ className }: P) => (

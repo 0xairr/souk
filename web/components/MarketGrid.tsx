@@ -1,68 +1,56 @@
 "use client";
-// Search and filter over the listings the server already rendered into data. No extra requests.
+// Every listing, narrowed to one collection and sorted by price. Works on data the server already rendered.
 import { useMemo, useState } from "react";
-import { SearchIcon } from "./Icons";
 import { ListingTile, type Tile } from "./ListingTile";
 
 export function MarketGrid({ tiles, initial = "all" }: { tiles: Tile[]; initial?: string }) {
-  const [q, setQ] = useState("");
-  const [f, setF] = useState(initial);
+  const [col, setCol] = useState(initial);
+  const [sort, setSort] = useState<"lo" | "hi">("lo");
   const collections = useMemo(() => {
     const seen = new Map<string, string>();
-    for (const t of tiles) if (t.kind !== "unchecked") seen.set(t.collection, t.collectionName);
+    for (const t of tiles) seen.set(t.collection, t.collectionName);
     return [...seen.entries()];
   }, [tiles]);
-  const cheap = BigInt(5e16); // 0.05 BNB
 
-  const shown = tiles.filter((t) => {
-    if (f === "open" && t.reserved) return false;
-    if (f === "cheap" && BigInt(t.priceWei) >= cheap) return false;
-    if (f.startsWith("0x") && t.collection !== f) return false;
-    if (!q) return true;
-    return `${t.name} ${t.collectionName} ${t.seller}`.toLowerCase().includes(q);
-  });
-
-  const pills: [string, string][] = [["all", "All"], ...collections, ["cheap", "Under 0.05 BNB"], ["open", "Open to anyone"]];
+  const shown = tiles
+    .filter((t) => col === "all" || t.collection === col)
+    .sort((a, b) => {
+      const d = BigInt(a.priceWei) - BigInt(b.priceWei);
+      return (d < 0n ? -1 : d > 0n ? 1 : 0) * (sort === "lo" ? 1 : -1);
+    });
 
   return (
     <>
-      <div className="tools">
-        <label className="search">
-          <SearchIcon />
-          <input type="search" placeholder="Search NFTs or .ai sellers" aria-label="Search NFTs, collections or .ai sellers" value={q} onChange={(e) => setQ(e.target.value.trim().toLowerCase())} />
-        </label>
-        <div className="pills" role="group" aria-label="Filter">
-          {pills.map(([k, label]) => (
-            <button key={k} type="button" className="pill" aria-pressed={f === k} onClick={() => setF(k)}>
-              {label}
-            </button>
-          ))}
+      <div className="sec-h">
+        <h2 id="all">
+          Every listing <span className="micro">· {shown.length}</span>
+        </h2>
+        <div className="row">
+          <label className="field">
+            <span>Collection</span>
+            <select className="inp" value={col} onChange={(e) => setCol(e.target.value)}>
+              <option value="all">All collections</option>
+              {collections.map(([a, n]) => (
+                <option key={a} value={a}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Sort</span>
+            <select className="inp" value={sort} onChange={(e) => setSort(e.target.value as "lo" | "hi")}>
+              <option value="lo">Price, low to high</option>
+              <option value="hi">Price, high to low</option>
+            </select>
+          </label>
         </div>
       </div>
-      <p className="count" aria-live="polite">
-        {shown.length} of {tiles.length} listed
-      </p>
-      {shown.length ? (
-        <div className="grid">
-          {shown.map((t) => (
-            <ListingTile key={t.key} t={t} />
-          ))}
-        </div>
-      ) : (
-        <div className="empty">
-          <p>No listings match.</p>
-          <button
-            type="button"
-            className="btn btn--out"
-            onClick={() => {
-              setQ("");
-              setF("all");
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
-      )}
+      <div className="grid">
+        {shown.map((t) => (
+          <ListingTile key={t.key} t={t} />
+        ))}
+      </div>
     </>
   );
 }

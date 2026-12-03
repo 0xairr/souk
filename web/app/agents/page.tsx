@@ -27,7 +27,7 @@ export default async function AgentsPage() {
     .slice(0, 8);
 
   return (
-    <>
+    <div className="wrap pg">
       <div className="page-head">
         <h1>Agents</h1>
         <p className="lede">Give your agent one file. It does the rest, and asks you before anything moves.</p>
@@ -149,6 +149,6 @@ export default async function AgentsPage() {
           </p>
         </details>
       </section>
-    </>
+    </div>
   );
 }

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { checkDropConfig, encodeConfig, type DropForm, type FieldError, ON_CHAIN_SVG_CAP } from "@/lib/dropConfig";
 import { agentPrompt } from "@/lib/prompts";
 import { AgentPrompt } from "./AgentPrompt";
-import { NftImage } from "./NftImage";
+import { Piece } from "./Piece";
 
 
 type Upload = { state: "idle" } | { state: "uploading" } | { state: "done"; image: string; note: string } | { state: "error"; message: string };
@@ -161,13 +161,13 @@ export function CreateForm() {
   return (
     <div className="create">
       <div className="preview">
-        <NftImage src={preview} alt={config.name || "Your drop"} size="large" />
-        <div className="panel stack" style={{ padding: 18, gap: 4 }}>
-          <h3>{config.name || "Your drop"}</h3>
-          <p className="muted" style={{ margin: 0 }}>
-            {priceText(config.price)} · {config.maxSupply || 0} max · {config.perPerson || 0} per person
-          </p>
-        </div>
+        <Piece
+          src={preview}
+          alt={config.name || "Your drop"}
+          title={config.name || "Your drop"}
+          status="Draft"
+          meta={`${priceText(config.price)} · ${config.maxSupply || 0} max · ${config.perPerson || 0} per person`}
+        />
       </div>
 
       <form className="wiz" onSubmit={(e) => e.preventDefault()}>

@@ -1,38 +1,40 @@
 import Link from "next/link";
-import type { Address } from "viem";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { AiName } from "@/components/AiName";
-import { CollectionCard, type CollectionSummary } from "@/components/CollectionCard";
+import { CollectionCard } from "@/components/CollectionCard";
+import { Rings } from "@/components/Countdown";
 import { HeroDemo } from "@/components/HeroDemo";
 import { HeroModes } from "@/components/HeroModes";
-import { Rings } from "@/components/Countdown";
 import { toTile } from "@/components/ListingCard";
-import { NftImage } from "@/components/NftImage";
+import { ListingTile } from "@/components/ListingTile";
+import { Meter } from "@/components/Meter";
+import { Piece } from "@/components/Piece";
 import { EscrowNote } from "@/components/RiskNote";
 import { VERIFIED } from "@/lib/config";
-import { ago, allSalesEver, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales, stats } from "@/lib/data";
+import { ago, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales, stats } from "@/lib/data";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
+import { collectionSummaries, trusted } from "@/lib/collections";
 
 export const dynamic = "force-dynamic";
 
-async function trusted<T extends { collection: Address }>(items: T[]): Promise<T[]> {
-  const labels = await Promise.all(items.map((i) => collectionLabel(i.collection)));
-  return items.filter((_, i) => labels[i] !== null);
-}
+const byPrice = <T extends { price: bigint }>(a: T, b: T) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0);
 
 export default async function Home() {
   const [allListings, allSales, allDrops, st] = await Promise.all([listings(), sales(), drops(), stats()]);
   const onMarket = await trusted(allListings);
-  const recent = (await trusted(allSales)).slice(0, 8);
+  const recent = (await trusted(allSales)).slice(0, 6);
   const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
   const genesis = allDrops.find((d) => d.address === genesisAddr);
-  const cheapest = [...onMarket].sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
-  const first = cheapest[0] ? await toTile(cheapest[0]) : null;
+  const cheapest = [...onMarket].sort(byPrice);
+  const tiles = await Promise.all(cheapest.slice(0, 8).map(toTile));
+  const first = tiles[0] ?? null;
   const demoBuy = first ? { name: first.name, price: first.price, seller: first.seller, image: first.image } : null;
-  // the round image inside the headline: the cheapest listing's art, else Genesis
-  const headArt = first?.image ?? (genesis ? displayUri(genesis.image) : null);
+  const demoMint = genesis
+    ? { name: "Souk Genesis", image: displayUri(genesis.image), next: genesis.totalMinted + 1, max: genesis.maxSupply }
+    : null;
+
   // creator view: the newest drop that is still minting or about to open, else Genesis
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
@@ -43,26 +45,12 @@ export default async function Home() {
     return k === "live" || k === "soon";
   });
   const showIdx = openIdx ?? allDrops.findIndex((d) => d.address === genesisAddr);
-  const showcase = showIdx !== undefined && showIdx >= 0 ? allDrops[showIdx] : null;
-  const showDeadline = showcase ? dropDeadline(showcase, scheds[showIdx!], nowSec) : null;
-  const demoMint = genesis
-    ? { name: "Souk Genesis", image: displayUri(genesis.image), next: genesis.totalMinted + 1, max: genesis.maxSupply }
-    : null;
+  const showcase = showIdx >= 0 ? allDrops[showIdx] : null;
+  const showStatus = showcase ? dropStatus(showcase, scheds[showIdx], nowSec) : null;
+  const showDeadline = showcase ? dropDeadline(showcase, scheds[showIdx], nowSec) : null;
 
-  // one card per collection: the verified hackathon collections and every visible Souk drop
-  const allSold = await trusted(await allSalesEver());
-  const summaries: CollectionSummary[] = [
-    ...VERIFIED.map((v) => ({ address: v.address, dropImage: undefined as string | undefined })),
-    ...allDrops.map((d) => ({ address: d.address, dropImage: d.perTokenImage ? `${d.image}1${d.imageExt}` : d.image })),
-  ].map(({ address, dropImage }) => {
-    const mine = onMarket.filter((l) => l.collection === address);
-    const low = mine.reduce<(typeof mine)[number] | null>((m, l) => (m === null || l.price < m.price ? l : m), null);
-    return { address, dropImage, floor: low?.price ?? null, listed: mine.length, sold: allSold.filter((x) => x.collection === address).length, coverTokenId: low?.tokenId ?? null };
-  });
-  // collections with listings first (cheapest first), then the rest by sales
-  summaries.sort((a, b) =>
-    a.floor !== null && b.floor !== null ? (a.floor < b.floor ? -1 : a.floor > b.floor ? 1 : 0) : a.floor !== null ? -1 : b.floor !== null ? 1 : b.sold - a.sold,
-  );
+  const summaries = await collectionSummaries();
+  const pick: [string, string][] = [...VERIFIED.map((v) => [v.address, v.name] as [string, string]), ...allDrops.map((d) => [d.address, d.name] as [string, string])];
 
   return (
     <>
@@ -70,207 +58,232 @@ export default async function Home() {
         collector={
           <>
             <div>
-              <h1>
-                Trade NFTs
-                {headArt && (
-                  <span className="h-art" aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={headArt} alt="" referrerPolicy="no-referrer" />
-                  </span>
-                )}{" "}
-                through your <em>agent</em>
+              <h1 className="h-hero">
+                Trade NFTs through your <em>agent.</em>
               </h1>
-              <p className="lede">Buy, sell and mint NFTs on BNB Chain just by asking your agent. Nothing moves until you say yes.</p>
-              <div className="row ctas">
-                <Link className="btn btn--acc" href="/market">
+              <p className="sub">Buy, sell and mint on BNB Chain just by asking. Nothing moves until you say yes.</p>
+              <div className="ctas">
+                <Link className="btn btn-a" href="/market">
                   Explore the market
                 </Link>
-                <button type="button" className="btn btn--out" data-agent-sheet>
+                <button type="button" className="btn btn-o" data-agent-sheet>
                   Use with your agent
                 </button>
               </div>
             </div>
-            <div className="stage">
-              <HeroDemo buy={demoBuy} mint={demoMint} />
-            </div>
+            <HeroDemo buy={demoBuy} mint={demoMint} />
           </>
         }
         creator={
           <>
             <div>
-              <h1>
-                Launch a drop only <em>humans</em> can mint
+              <h1 className="h-hero">
+                Launch a drop only <em>humans</em> can mint.
               </h1>
-              <p className="lede">
-                Upload the art, add GTD and FCFS lists by .ai name or wallet, and your agent launches it. One person per Agent ID,
-                enforced on-chain.
-              </p>
-              <div className="row ctas">
-                <Link className="btn btn--acc" href="/create">
+              <p className="sub">Upload the art, add GTD and FCFS lists by .ai name or wallet, and your agent launches it. One person per Agent ID, on-chain.</p>
+              <div className="ctas">
+                <Link className="btn btn-a" href="/create">
                   Create a drop
                 </Link>
-                <Link className="btn btn--out" href="/drops">
+                <Link className="btn btn-o" href="/drops">
                   See drops
                 </Link>
               </div>
             </div>
-            <div className="stage">
+            <div className="stage-drop">
               {showcase ? (
-                <Link className="showcase" href={`/drops/${showcase.address}`}>
-                  <NftImage src={displayUri(showcase.perTokenImage ? `${showcase.image}1${showcase.imageExt}` : showcase.image)} alt={showcase.name} size="large" />
-                  <span className="showcase-body">
-                    <span className="showcase-row">
-                      <b>{showcase.name}</b>
-                      <span>{showcase.price === 0n ? "Free" : bnb(showcase.price)}</span>
-                    </span>
-                    <span className="muted">by {showcase.creatorHandle}.ai · {`${showcase.totalMinted.toLocaleString("en")} of ${showcase.maxSupply.toLocaleString("en")} minted`}</span>
-                    {showDeadline ? (
-                      <Rings to={Number(showDeadline.at)} now={Number(nowSec)} label={showDeadline.label} />
-                    ) : (
-                      <span className="tag tag--live">Minting now</span>
-                    )}
-                  </span>
-                </Link>
+                <>
+                  <Piece
+                    href={`/drops/${showcase.address}`}
+                    src={displayUri(showcase.perTokenImage ? `${showcase.image}1${showcase.imageExt}` : showcase.image)}
+                    alt={showcase.name}
+                    title={showcase.name}
+                    status={showStatus?.label}
+                    on={showStatus?.kind === "live"}
+                    meta={`${showcase.price === 0n ? "Free" : bnb(showcase.price)} · ${showcase.perPerson} per person · by ${showcase.creatorHandle}.ai`}
+                  />
+                  {showDeadline && <Rings to={Number(showDeadline.at)} now={Number(nowSec)} label={showDeadline.label} />}
+                  <Meter minted={showcase.totalMinted} max={showcase.maxSupply} />
+                </>
               ) : (
-                <p className="muted">No drops yet. Be the first.</p>
+                <div className="empty">
+                  <div>
+                    <h3>No drops yet</h3>
+                    <p>Be the first to launch one.</p>
+                  </div>
+                </div>
               )}
             </div>
           </>
         }
       />
 
-      <section className="sec" aria-labelledby="so-far">
-        <div className="sec-head">
-          <h2 id="so-far">Souk so far</h2>
-          <p>Live from BNB Chain. Souk&apos;s own wallets don&apos;t count.</p>
-        </div>
+      <section className="wrap" style={{ paddingBottom: "clamp(48px,6vw,80px)" }} aria-label="Souk in numbers">
         <dl className="stats">
-          <div className="stat">
-            <dt>{st.agentIdsActive}</dt>
+          <div>
+            <dt className="num">{st.agentIdsActive.toLocaleString("en")}</dt>
             <dd>Agent IDs used Souk</dd>
           </div>
-          <div className="stat">
-            <dt>{st.trades}</dt>
+          <div>
+            <dt className="num">{st.trades.toLocaleString("en")}</dt>
             <dd>Trades</dd>
           </div>
-          <div className="stat">
-            <dt>{st.minters}</dt>
+          <div>
+            <dt className="num">{st.minters.toLocaleString("en")}</dt>
             <dd>Minters</dd>
           </div>
         </dl>
       </section>
 
-      <section className="sec" aria-labelledby="collections">
-        <div className="sec-head">
-          <h2 id="collections">Collections</h2>
-          <Link className="btn btn--out" href="/market">
-            See every listing
-          </Link>
-        </div>
-        <div className="rail">
-          {summaries.map((c) => (
-            <CollectionCard key={c.address} c={c} />
-          ))}
-        </div>
-        <div style={{ marginTop: 14 }}>
+      <section className="bone sec" aria-labelledby="collections">
+        <div className="wrap">
+          <div className="sec-h">
+            <div>
+              <h2 id="collections" className="h1">
+                The <em>collections</em>
+              </h2>
+              <p className="sub">{summaries.length} on Souk. Pick one to see what&apos;s listed.</p>
+            </div>
+            <Link className="btn btn-o" href="/market">
+              Open the market
+            </Link>
+          </div>
+          <div className="row-x">
+            {summaries.map((c) => (
+              <CollectionCard key={c.address} c={c} />
+            ))}
+          </div>
           <EscrowNote />
         </div>
       </section>
 
-      <section className="sec" aria-labelledby="how">
-        <div className="sec-head">
-          <h2 id="how">How it works</h2>
-          <p>Three steps from an Agent ID to a settled trade.</p>
+      <section className="sec" aria-labelledby="forsale">
+        <div className="wrap">
+          <div className="sec-h">
+            <div>
+              <h2 id="forsale" className="h1">
+                For sale <em>now</em>
+              </h2>
+              <p className="sub">Cheapest first.</p>
+            </div>
+            {onMarket.length > 0 && (
+              <Link className="btn btn-o" href="/market">
+                All {onMarket.length} listings
+              </Link>
+            )}
+          </div>
+          {tiles.length ? (
+            <div className="grid">
+              {tiles.map((t) => (
+                <ListingTile key={t.key} t={t} />
+              ))}
+            </div>
+          ) : (
+            <div className="empty">
+              <div>
+                <h3>Nothing listed yet</h3>
+                <p>Any NFT on BNB Chain can be listed by asking your agent.</p>
+              </div>
+              <Link className="btn btn-a" href="#list">
+                List yours
+              </Link>
+            </div>
+          )}
         </div>
-        <ol className="steps">
-          <li className="step">
-            <h3>Ask your agent</h3>
-            <p>Say what you want, like &ldquo;list my Relay #714 on Souk for 0.02 BNB&rdquo; or &ldquo;mint Souk Genesis&rdquo;.</p>
-          </li>
-          <li className="step">
-            <h3>Check the plan</h3>
-            <p>Your agent gets the exact transaction from Souk and shows you what moves, where, and for how much.</p>
-          </li>
-          <li className="step">
-            <h3>Say yes</h3>
-            <p>It sends it from your Agentic Wallet in one transaction. Listings and offers can be cancelled any time.</p>
-          </li>
-        </ol>
       </section>
 
-      {genesis && (
-        <section className="sec feature" aria-labelledby="genesis">
-          <NftImage src={displayUri(genesis.image)} alt="Souk Genesis" size="large" />
-          <div className="box">
-            <span className="tag tag--live">Free mint</span>
-            <h2 id="genesis">Souk Genesis</h2>
-            <p className="muted">
-              Free, one per Agent ID. Each token records the .ai name that minted it, on-chain. {genesis.totalMinted.toLocaleString("en")} of{" "}
-              {genesis.maxSupply.toLocaleString("en")} minted.
-            </p>
-            <AgentPrompt title="Mint Souk Genesis" prompt={agentPrompt("Mint 1 Souk Genesis (Souk's own drop)", "mint", { drop: genesis.address, qty: "1" })} />
-            <Link href={`/drops/${genesis.address}`}>See who minted it</Link>
+      <section className="deep sec" aria-labelledby="how">
+        <div className="wrap">
+          <div className="sec-h">
+            <h2 id="how" className="h1">
+              How it <em>works</em>
+            </h2>
           </div>
-        </section>
-      )}
+          <ol className="steps">
+            <li>
+              <h3>Ask your agent</h3>
+              <p>&ldquo;List my Relay #714 on Souk for 0.02 BNB.&rdquo;</p>
+            </li>
+            <li>
+              <h3>Check the plan</h3>
+              <p>It shows what moves, where, and for how much.</p>
+            </li>
+            <li>
+              <h3>Say yes</h3>
+              <p>One transaction from your Agentic Wallet.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
 
       <section className="sec" aria-labelledby="sales">
-        <div className="sec-head">
-          <h2 id="sales">Recent sales</h2>
-          <p>Completed on Souk, newest first.</p>
+        <div className="wrap">
+          <div className="sec-h">
+            <div>
+              <h2 id="sales">Recent sales</h2>
+              <p className="sub">Completed on Souk, newest first.</p>
+            </div>
+          </div>
+          {recent.length ? (
+            <div className="table-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th className="num">Price</th>
+                    <th>Buyer</th>
+                    <th>Seller</th>
+                    <th className="num">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {await Promise.all(
+                    recent.map(async (s, i) => {
+                      const [label, seller, buyer] = await Promise.all([collectionLabel(s.collection), handleOf(s.seller), handleOf(s.buyer)]);
+                      return (
+                        <tr key={i}>
+                          <td>
+                            <Link href={`/c/${s.collection}/${s.tokenId}`}>{`${label?.name} #${s.tokenId}`}</Link>
+                          </td>
+                          <td className="num">{bnb(s.price)}</td>
+                          <td>
+                            <AiName handle={buyer} address={s.buyer} />
+                          </td>
+                          <td>
+                            <AiName handle={seller} address={s.seller} />
+                          </td>
+                          <td className="num">{ago(s.time)}</td>
+                        </tr>
+                      );
+                    }),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="empty">
+              <p>No sales yet. The first one will show here.</p>
+            </div>
+          )}
         </div>
-        {recent.length ? (
-          <div className="table-wrap">
-            <table className="ledger">
-              <thead>
-                <tr>
-                  <th>NFT</th>
-                  <th>From</th>
-                  <th>To</th>
-                  <th className="num">Price</th>
-                  <th>When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {await Promise.all(
-                  recent.map(async (s, i) => {
-                    const [label, seller, buyer] = await Promise.all([collectionLabel(s.collection), handleOf(s.seller), handleOf(s.buyer)]);
-                    return (
-                      <tr key={i}>
-                        <td>
-                          <Link href={`/c/${s.collection}/${s.tokenId}`}>{`${label?.name} #${s.tokenId}`}</Link>
-                        </td>
-                        <td>
-                          <AiName handle={seller} address={s.seller} />
-                        </td>
-                        <td>
-                          <AiName handle={buyer} address={s.buyer} />
-                        </td>
-                        <td className="num">{bnb(s.price)}</td>
-                        <td>{ago(s.time)}</td>
-                      </tr>
-                    );
-                  }),
-                )}
-              </tbody>
-            </table>
+      </section>
+
+      <section className="deep sec" id="list" aria-labelledby="list-h">
+        <div className="wrap">
+          <div className="sec-h">
+            <h2 id="list-h">
+              List <em>yours</em>
+            </h2>
           </div>
-        ) : (
-          <p className="empty">No sales yet. The first one will show here.</p>
-        )}
-        {!onMarket.length && (
-          <div style={{ marginTop: 24 }}>
-            <AgentPrompt
-              title="Be the first to list"
-              prompt={agentPrompt("List my NFT #TOKEN_ID from the collection at COLLECTION for PRICE BNB", "list", { collection: "COLLECTION", tokenId: "TOKEN_ID", price: "PRICE" })}
-              fields={[
-                { token: "COLLECTION", label: "Collection contract address", hint: "0x…", kind: "address" },
-                { token: "TOKEN_ID", label: "Token number", hint: "714", kind: "int" },
-                { token: "PRICE", label: "Price in BNB", hint: "0.02", kind: "bnb" },
-              ]}
-            />
-          </div>
-        )}
+          <AgentPrompt
+            prompt={agentPrompt("List my NFT #TOKEN_ID from the collection at COLLECTION for PRICE BNB", "list", { collection: "COLLECTION", tokenId: "TOKEN_ID", price: "PRICE" })}
+            fields={[
+              { token: "COLLECTION", label: "Collection", kind: "address", options: pick },
+              { token: "TOKEN_ID", label: "Token #", hint: "714", kind: "int" },
+              { token: "PRICE", label: "Price, BNB", hint: "0.02", kind: "bnb" },
+            ]}
+          />
+        </div>
       </section>
     </>
   );

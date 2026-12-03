@@ -4,11 +4,14 @@ import { AgentPrompt } from "@/components/AgentPrompt";
 import { AiName } from "@/components/AiName";
 import { CollectionMark } from "@/components/CollectionMark";
 import { ListingCard } from "@/components/ListingCard";
+import { NftImage } from "@/components/NftImage";
 import { EscrowNote } from "@/components/RiskNote";
+import { Tabs } from "@/components/Tabs";
 import { collectionFloor } from "@/lib/chain";
-import { ago, bnb, byCollection, collectionLabel, handleOf, isContract, isHidden, listings, offers, parseCollection, sales } from "@/lib/data";
-import { agentPrompt, promptSubject } from "@/lib/prompts";
+import { ago, bnb, byCollection, collectionLabel, drops, handleOf, isContract, isHidden, listings, meta, offers, parseCollection, sales, short } from "@/lib/data";
 import { timeLeft } from "@/lib/dropStatus";
+import { displayUri } from "@/lib/media";
+import { agentPrompt, promptSubject } from "@/lib/prompts";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +25,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
   const c = parseCollection((await params).collection);
   if (!c || isHidden(c) || !(await isContract(c))) notFound();
   const [label, allListings, allOffers, allSales] = await Promise.all([collectionLabel(c), listings(), offers(), sales()]);
-  const here = byCollection(allListings, c);
+  const here = byCollection(allListings, c).sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
   const floor = collectionFloor(allListings, c);
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
@@ -32,149 +35,190 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
   const name = label?.name ?? "Unverified collection";
   const subject = promptSubject(label, c);
   const volume = sold.reduce((v, s) => v + s.price, 0n);
+  // cover: a Souk drop's own art, else the cheapest listing, else token #1 (only for collections Souk can label)
+  const drop = label?.kind === "drop" ? (await drops()).find((d) => d.address === c) : undefined;
+  const cover = drop
+    ? displayUri(drop.perTokenImage ? `${drop.image}1${drop.imageExt}` : drop.image)
+    : label
+      ? ((await meta(c, here[0]?.tokenId ?? 1n))?.image ?? null)
+      : null;
+
+  const offerRows = await Promise.all(open.map(async (o) => ({ o, maker: await handleOf(o.maker) })));
 
   return (
     <>
-      <Link className="back" href="/market">
-        Back to the market
-      </Link>
-      <div className="page-head">
-        <div className="stack">
-          <h1>{name}</h1>
-          <CollectionMark label={label} />
-        </div>
-        <p className="note">
-          Contract <a className="addr" href={`https://bscscan.com/address/${c}`}>{c}</a>
-        </p>
-      </div>
-
-      <dl className="stats stats--4">
-        <div className="stat">
-          <dt>{floor === null ? "None" : bnb(floor).replace(" BNB", "")}</dt>
-          <dd>Cheapest listing{floor !== null && <small>in BNB</small>}</dd>
-        </div>
-        <div className="stat">
-          <dt>{here.length}</dt>
-          <dd>Listed on Souk</dd>
-        </div>
-        <div className="stat">
-          <dt>{sold.length}</dt>
-          <dd>Sold on Souk</dd>
-        </div>
-        <div className="stat">
-          <dt>{bnb(volume).replace(" BNB", "")}</dt>
-          <dd>
-            Volume<small>BNB, recent sales</small>
-          </dd>
-        </div>
-      </dl>
-
-      <section className="sec" style={{ marginTop: 40 }} aria-labelledby="listed">
-        <h2 id="listed" className="sr">
-          Listings
-        </h2>
-        {here.length ? (
-          <div className="grid">
-            {here.map((l) => (
-              <ListingCard key={`${l.tokenId}`} listing={l} />
-            ))}
+      <section className="wrap page-h">
+        <Link className="back" href="/market">
+          Market
+        </Link>
+        <div className="c-head">
+          <div className="frame">
+            <div className="mat">
+              <NftImage src={cover} alt={name} eager />
+            </div>
           </div>
-        ) : (
-          <p className="empty">No listings in this collection yet.</p>
-        )}
-        <div style={{ marginTop: 14 }}>
-          <EscrowNote />
+          <div>
+            <CollectionMark label={label} />
+            <h1 style={{ marginTop: 12 }}>{name}</h1>
+            <p className="sub">
+              <a className="lk" href={`https://bscscan.com/address/${c}`}>
+                {short(c)}
+              </a>{" "}
+              · BNB Chain
+            </p>
+          </div>
         </div>
       </section>
 
-      <section className="sec jg" aria-label="Actions">
-        <AgentPrompt
-          title="List one of your NFTs from this collection"
-          prompt={agentPrompt(`List my NFT #TOKEN_ID from ${subject} for PRICE BNB`, "list", { collection: c, tokenId: "TOKEN_ID", price: "PRICE" })}
-          fields={[
-            { token: "TOKEN_ID", label: "Token number", hint: "714", kind: "int" },
-            { token: "PRICE", label: "Price in BNB", hint: "0.02", kind: "bnb" },
+      <section className="wrap" style={{ paddingBottom: 36 }}>
+        <dl className="stats stats--4">
+          <div>
+            <dt>{floor === null ? "None" : bnb(floor).replace(" BNB", "")}</dt>
+            <dd>Cheapest{floor !== null && <small>in BNB</small>}</dd>
+          </div>
+          <div>
+            <dt>{here.length}</dt>
+            <dd>Listed</dd>
+          </div>
+          <div>
+            <dt>{sold.length}</dt>
+            <dd>Sold</dd>
+          </div>
+          <div>
+            <dt>{bnb(volume).replace(" BNB", "")}</dt>
+            <dd>
+              Volume<small>BNB, recent sales</small>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="wrap" style={{ paddingBottom: "clamp(56px,7vw,96px)" }}>
+        <Tabs
+          label="Collection"
+          tabs={[
+            {
+              id: "list",
+              label: `Listings · ${here.length}`,
+              body: here.length ? (
+                <>
+                  <div className="grid">
+                    {here.map((l) => (
+                      <ListingCard key={`${l.tokenId}`} listing={l} />
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 18 }}>
+                    <EscrowNote />
+                  </div>
+                </>
+              ) : (
+                <div className="empty">
+                  <div>
+                    <h3>No listings yet</h3>
+                    <p>Own one? Use the &ldquo;List one&rdquo; tab.</p>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: "sell",
+              label: "List one",
+              body: (
+                <AgentPrompt
+                  prompt={agentPrompt(`List my NFT #TOKEN_ID from ${subject} for PRICE BNB`, "list", { collection: c, tokenId: "TOKEN_ID", price: "PRICE" })}
+                  fields={[
+                    { token: "TOKEN_ID", label: "Token #", hint: "714", kind: "int" },
+                    { token: "PRICE", label: "Price, BNB", hint: "0.02", kind: "bnb" },
+                  ]}
+                />
+              ),
+            },
+            {
+              id: "offer",
+              label: "Offer on any",
+              body: (
+                <AgentPrompt
+                  prompt={agentPrompt(`Offer AMOUNT BNB for any NFT from ${subject}, valid for DAYS days`, "collection-offer", { collection: c, amount: "AMOUNT", days: "DAYS" })}
+                  fields={[
+                    { token: "AMOUNT", label: "Your offer, BNB", hint: "0.01", kind: "bnb" },
+                    { token: "DAYS", label: "Valid for, days", hint: "7", kind: "int" },
+                  ]}
+                />
+              ),
+            },
+            {
+              id: "offers",
+              label: `Offers · ${open.length}`,
+              body: offerRows.length ? (
+                <div className="table-wrap">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>For</th>
+                        <th className="num">Offer</th>
+                        <th>From</th>
+                        <th className="num">Expires in</th>
+                        <th className="num">No.</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {offerRows.map(({ o, maker }) => (
+                        <tr key={`${o.id}`}>
+                          <td>{o.anyToken ? "Any token" : <Link href={`/c/${c}/${o.tokenId}`}>{`#${o.tokenId}`}</Link>}</td>
+                          <td className="num">{bnb(o.amount)}</td>
+                          <td>
+                            <AiName handle={maker} address={o.maker} />
+                          </td>
+                          <td className="num">{timeLeft(o.expiry, nowSec)}</td>
+                          <td className="num">{`#${o.id}`}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="note" style={{ marginTop: 12 }}>
+                    BNB is held by the market until an offer is accepted, cancelled or expires.
+                  </p>
+                </div>
+              ) : (
+                <div className="empty">
+                  <p>No open offers.</p>
+                </div>
+              ),
+            },
+            {
+              id: "sales",
+              label: "Sales",
+              body: sold.length ? (
+                <div className="table-wrap">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>Token</th>
+                        <th className="num">Price</th>
+                        <th className="num">When</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sold.slice(0, 20).map((s, i) => (
+                        <tr key={i}>
+                          <td>
+                            <Link href={`/c/${c}/${s.tokenId}`}>{`#${s.tokenId}`}</Link>
+                          </td>
+                          <td className="num">{bnb(s.price)}</td>
+                          <td className="num">{ago(s.time)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="empty">
+                  <p>No sales in this collection yet.</p>
+                </div>
+              ),
+            },
           ]}
         />
-        <AgentPrompt
-          title="Offer on any NFT in this collection"
-          prompt={agentPrompt(`Offer AMOUNT BNB for any NFT from ${subject}, valid for 7 days`, "collection-offer", { collection: c, amount: "AMOUNT", days: "7" })}
-          fields={[{ token: "AMOUNT", label: "Your offer in BNB", hint: "0.01", kind: "bnb" }]}
-        />
-      </section>
-
-      <section className="sec" aria-labelledby="offers">
-        <div className="sec-head">
-          <h2 id="offers">Open offers</h2>
-          <p>BNB held by the market until an offer is accepted, cancelled or expires.</p>
-        </div>
-        {open.length ? (
-          <div className="table-wrap">
-            <table className="ledger">
-              <thead>
-                <tr>
-                  <th>For</th>
-                  <th>From</th>
-                  <th className="num">Amount</th>
-                  <th>Expires in</th>
-                  <th>Offer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {await Promise.all(
-                  open.map(async (o) => {
-                    const maker = await handleOf(o.maker);
-                    return (
-                      <tr key={`${o.id}`}>
-                        <td>{o.anyToken ? "Any token" : <Link href={`/c/${c}/${o.tokenId}`}>{`#${o.tokenId}`}</Link>}</td>
-                        <td>
-                          <AiName handle={maker} address={o.maker} />
-                        </td>
-                        <td className="num">{bnb(o.amount)}</td>
-                        <td className="num">{timeLeft(o.expiry, nowSec)}</td>
-                        <td>{`#${o.id}`}</td>
-                      </tr>
-                    );
-                  }),
-                )}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="empty">No open offers.</p>
-        )}
-      </section>
-
-      <section className="sec" aria-labelledby="sold">
-        <div className="sec-head">
-          <h2 id="sold">Sales</h2>
-        </div>
-        {sold.length ? (
-          <div className="table-wrap">
-            <table className="ledger">
-              <thead>
-                <tr>
-                  <th>Token</th>
-                  <th className="num">Price</th>
-                  <th>When</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sold.slice(0, 20).map((s, i) => (
-                  <tr key={i}>
-                    <td>
-                      <Link href={`/c/${c}/${s.tokenId}`}>{`#${s.tokenId}`}</Link>
-                    </td>
-                    <td className="num">{bnb(s.price)}</td>
-                    <td>{ago(s.time)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="empty">No sales in this collection yet.</p>
-        )}
       </section>
     </>
   );

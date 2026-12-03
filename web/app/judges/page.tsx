@@ -31,7 +31,7 @@ export default async function JudgesPage() {
   ]);
 
   return (
-    <>
+    <div className="wrap pg">
       <div className="page-head">
         <h1>For judges</h1>
       </div>
@@ -150,6 +150,6 @@ export default async function JudgesPage() {
           </ul>
         </details>
       </section>
-    </>
+    </div>
   );
 }

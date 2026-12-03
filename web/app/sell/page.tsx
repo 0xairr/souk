@@ -9,43 +9,20 @@ export const metadata = { title: "List an NFT on Souk" };
 /** List any ERC-721 on BNB Chain: a verified hackathon collection or any other. */
 export default function SellPage() {
   return (
-    <>
+    <div className="wrap pg">
       <div className="page-head">
         <h1>List an NFT</h1>
-        <p className="lede">
-          Any NFT on BNB Chain can be listed on Souk, not only the collections below. Paste the collection&apos;s contract address, the
-          token number and your price, then give the sentence to your agent.
-        </p>
+        <p className="lede">Any NFT on BNB Chain. Fill three fields, hand the line to your agent.</p>
       </div>
 
       <div className="jg">
         <div className="stack">
           <AgentPrompt
-            title="List my NFT"
-            prompt={agentPrompt("List my NFT #TOKEN_ID from the collection at COLLECTION for PRICE BNB", "list", {
-              collection: "COLLECTION",
-              tokenId: "TOKEN_ID",
-              price: "PRICE",
-            })}
+            prompt={agentPrompt("List my NFT #TOKEN_ID from the collection at COLLECTION for PRICE BNB", "list", { collection: "COLLECTION", tokenId: "TOKEN_ID", price: "PRICE" })}
             fields={[
-              {
-                token: "COLLECTION",
-                label: "Collection contract address",
-                hint: "0x…",
-                kind: "address",
-              },
-              {
-                token: "TOKEN_ID",
-                label: "Token number",
-                hint: "714",
-                kind: "int",
-              },
-              {
-                token: "PRICE",
-                label: "Price in BNB",
-                hint: "0.02",
-                kind: "bnb",
-              },
+              { token: "COLLECTION", label: "Collection", kind: "address", options: VERIFIED.map((v) => [v.address, v.name] as [string, string]) },
+              { token: "TOKEN_ID", label: "Token #", hint: "714", kind: "int" },
+              { token: "PRICE", label: "Price, BNB", hint: "0.02", kind: "bnb" },
             ]}
           />
           <EscrowNote />
@@ -69,6 +46,6 @@ export default function SellPage() {
           </ul>
         </div>
       </div>
-    </>
+    </div>
   );
 }

@@ -1,15 +1,16 @@
 "use client";
-// The interactive bits of the page frame: nav highlighting, theme switch, mobile tabs and the "use with your
-// agent" sheet. Everything else on Souk is rendered on the server.
+// The interactive bits of the page frame: nav highlighting, mobile tabs and the "add to agent" sheet.
+// Everything else on Souk is rendered on the server.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FALLBACK_SITE } from "@/lib/siteUrl";
-import { ClipIcon, CloseIcon, DropIcon, GridIcon, HomeIcon, PlusIcon, SunIcon } from "./Icons";
+import { ClipIcon, CloseIcon, DropIcon, GridIcon, HomeIcon, PlusIcon } from "./Icons";
 
 const NAV = [
   { href: "/market", label: "Market" },
   { href: "/drops", label: "Drops" },
+  { href: "/create", label: "Create" },
   { href: "/agents", label: "Agents" },
   { href: "/judges", label: "Judges" },
 ];
@@ -17,7 +18,7 @@ const NAV = [
 function active(path: string, href: string) {
   if (href === "/") return path === "/";
   if (href === "/market") return path === "/market" || path.startsWith("/c/") || path === "/sell";
-  if (href === "/drops") return path.startsWith("/drops") || path === "/create";
+  if (href === "/drops") return path.startsWith("/drops");
   if (href === "/agents") return path === "/agents" || path.startsWith("/shop/");
   return path.startsWith(href);
 }
@@ -25,7 +26,7 @@ function active(path: string, href: string) {
 export function NavLinks() {
   const path = usePathname();
   return (
-    <nav className="links" aria-label="Main">
+    <nav className="nav" aria-label="Main">
       {NAV.map((n) => (
         <Link key={n.href} href={n.href} aria-current={active(path, n.href) ? "page" : undefined}>
           {n.label}
@@ -35,26 +36,11 @@ export function NavLinks() {
   );
 }
 
-export function ThemeToggle() {
-  const flip = () => {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("souk-theme", next);
-    } catch {}
-  };
-  return (
-    <button type="button" className="icon" onClick={flip} aria-label="Switch light or dark theme">
-      <SunIcon />
-    </button>
-  );
-}
-
 export function MobileTabs() {
   const path = usePathname();
   const cur = (href: string) => (active(path, href) ? "page" : undefined);
   return (
-    <nav className="tabs" aria-label="Tabs">
+    <nav className="tabbar" aria-label="Tabs">
       <Link href="/" aria-current={cur("/")}>
         <HomeIcon />
         Home
@@ -63,8 +49,8 @@ export function MobileTabs() {
         <GridIcon />
         Market
       </Link>
-      <button type="button" data-agent-sheet>
-        <span className="plus">
+      <button type="button" className="mid" data-agent-sheet>
+        <span className="b">
           <PlusIcon />
         </span>
         Agent
@@ -81,29 +67,12 @@ export function MobileTabs() {
   );
 }
 
-function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setDone(true);
-          setTimeout(() => setDone(false), 1600);
-        } catch {}
-      }}
-    >
-      {done ? "Copied" : label}
-    </button>
-  );
-}
-
 const noSubscribe = () => () => {};
 
 /** One dialog for the whole site; any element with data-agent-sheet opens it. */
 export function AgentSheet({ site }: { site: string }) {
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => null);
@@ -136,22 +105,38 @@ export function AgentSheet({ site }: { site: string }) {
     <div className={`sheet${open ? " open" : ""}`} aria-hidden={!open}>
       <button type="button" className="sheet-back" aria-label="Close" tabIndex={-1} onClick={() => setOpen(false)} />
       <div className="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-        <button ref={closeRef} type="button" className="icon sheet-x" aria-label="Close" onClick={() => setOpen(false)}>
+        <button ref={closeRef} type="button" className="sheet-x" aria-label="Close" onClick={() => setOpen(false)}>
           <CloseIcon />
         </button>
-        <h2 id="sheet-title">Add Souk to your agent</h2>
+        <h2 id="sheet-title">
+          Add Souk to your <em>agent</em>
+        </h2>
         <ol>
-          <li>Turn on Developer Mode in your Binance Agentic Wallet (Settings, Developer Mode).</li>
-          <li>Paste this line to your AI agent.</li>
-          <li>Say yes to each transaction it shows you. Nothing moves without your yes.</li>
+          <li>Turn on Developer Mode in your Binance Agentic Wallet.</li>
+          <li>Paste this line to your agent.</li>
+          <li>Say yes to each transaction it shows you.</li>
         </ol>
-        <div className="copyline">
+        <div className="linebox">
           <code>{line}</code>
-          <Copy text={line} />
+          <button
+            type="button"
+            className="btn btn-a sm"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(line);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              } catch {}
+            }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
         </div>
-        <p className="note">No wallet connection and no keys. Your agent reads one file and sends transactions from your own wallet.</p>
         <p className="note">
-          You need an Agent ID (a .ai name), the Agentic Wallet, and an agent that can run baw. <Link href="/agents" onClick={() => setOpen(false)}>Full guide</Link>
+          No wallet connection, no keys. Needs an Agent ID (a .ai name) and an agent that runs baw.{" "}
+          <Link href="/agents" onClick={() => setOpen(false)}>
+            Full guide
+          </Link>
         </p>
       </div>
     </div>

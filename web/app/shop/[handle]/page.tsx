@@ -22,7 +22,7 @@ export default async function ShopPage({ params }: { params: Promise<{ handle: s
   const minted = (await Promise.all(allDrops.map((d) => dropMinters(d.address)))).flat().filter((h) => h === handle).length;
 
   return (
-    <>
+    <div className="wrap pg">
       <Link className="back" href="/agents">
         All shops
       </Link>
@@ -82,6 +82,6 @@ export default async function ShopPage({ params }: { params: Promise<{ handle: s
           <EscrowNote />
         </div>
       </section>
-    </>
+    </div>
   );
 }

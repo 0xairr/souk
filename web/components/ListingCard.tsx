@@ -18,6 +18,7 @@ export async function toTile(l: Listing): Promise<Tile> {
     priceWei: l.price.toString(),
     collection: l.collection,
     collectionName,
+    tokenId: l.tokenId.toString(),
     kind: label?.kind ?? "unchecked",
     seller: seller ? `${seller}.ai` : short(l.seller),
     reserved: l.reservedFor !== ZERO,
