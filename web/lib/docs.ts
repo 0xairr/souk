@@ -37,7 +37,7 @@ const SAFETY = (site: string) => `1. Check Developer Mode: run \`baw wallet sett
 2. Get the plan: \`GET ${site}/api/plan/<action>?from=<the user's wallet address>&...\`. The reply is JSON: \`{ok, summary, tx: {to, value, inputData}, command, warnings}\`. If \`ok\` is false, tell the user the \`error\` and stop.
 3. Show the user the \`summary\` and every line of \`warnings\`, and ask them to say yes. Only an explicit yes from the user counts.
 4. Run \`command\` exactly (it is \`baw contract-call preview ...\`). Show the user the preview's parsed transaction and risks. If the preview fails or is blocked, stop.
-5. Run \`baw contract-call execute --requestId <requestId from the preview> --json\`. A tx hash means submitted, not yet confirmed.`;
+5. Run \`baw contract-call execute --requestId <requestId from the preview> --json\`. A tx hash means submitted, not yet confirmed. If it instead returns \`status: "PENDING_CONFIRMATION"\` with no tx hash, the wallet wants a second approval: tell the user to open the Binance App and approve it within 5 minutes. Listing, gifting and accepting an offer move an NFT out of the wallet, so they often need this.`;
 
 const RULES = `- Never send an NFT to the Souk market with a plain \`transferFrom\`: it is not listed and can't be recovered. Always use the plan's \`safeTransferFrom\`.
 - Never skip the user's yes, and never batch several actions behind one yes.
