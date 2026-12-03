@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StarMark } from "@/components/Icons";
 import { ListingCard } from "@/components/ListingCard";
-import { EscrowNote } from "@/components/RiskNote";
 import { dropMinters, drops, ownerOfHandle, shopListings, tradesOf } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +78,6 @@ export default async function ShopPage({ params }: { params: Promise<{ handle: s
           <p className="empty">Nothing listed right now.</p>
         )}
         <div style={{ marginTop: 14 }}>
-          <EscrowNote />
         </div>
       </section>
     </div>

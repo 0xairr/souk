@@ -5,7 +5,6 @@ import { AgentPrompt } from "@/components/AgentPrompt";
 import { AiName } from "@/components/AiName";
 import { CollectionMark } from "@/components/CollectionMark";
 import { Piece } from "@/components/Piece";
-import { EscrowNote } from "@/components/RiskNote";
 import { Tabs } from "@/components/Tabs";
 import { ago, bnb, collectionLabel, handleOf, isContract, isHidden, listings, meta, offers, ownerOf, parseCollection, sales, short } from "@/lib/data";
 import { timeLeft } from "@/lib/dropStatus";
@@ -70,9 +69,6 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
                 prompt={agentPrompt(`List my ${subject} for PRICE BNB`, "list", { ...base, price: "PRICE" })}
                 fields={[{ token: "PRICE", label: "Price, BNB", hint: "0.02", kind: "bnb" }]}
               />
-              <div style={{ marginTop: 10 }}>
-                <EscrowNote />
-              </div>
             </>
           ),
         },

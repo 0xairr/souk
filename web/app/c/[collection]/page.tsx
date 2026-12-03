@@ -5,9 +5,7 @@ import { AiName } from "@/components/AiName";
 import { CollectionMark } from "@/components/CollectionMark";
 import { ListingCard } from "@/components/ListingCard";
 import { NftImage } from "@/components/NftImage";
-import { EscrowNote } from "@/components/RiskNote";
 import { Tabs } from "@/components/Tabs";
-import { collectionFloor } from "@/lib/chain";
 import { ago, bnb, byCollection, collectionLabel, drops, handleOf, isContract, isHidden, listings, meta, offers, parseCollection, sales, short } from "@/lib/data";
 import { timeLeft } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
@@ -26,7 +24,6 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
   if (!c || isHidden(c) || !(await isContract(c))) notFound();
   const [label, allListings, allOffers, allSales] = await Promise.all([collectionLabel(c), listings(), offers(), sales()]);
   const here = byCollection(allListings, c).sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
-  const floor = collectionFloor(allListings, c);
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
   const nowSec = BigInt(Math.floor(Date.now() / 1000));
@@ -71,11 +68,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
       </section>
 
       <section className="wrap" style={{ paddingBottom: 36 }}>
-        <dl className="stats stats--4">
-          <div>
-            <dt>{floor === null ? "None" : bnb(floor).replace(" BNB", "")}</dt>
-            <dd>Cheapest{floor !== null && <small>in BNB</small>}</dd>
-          </div>
+        <dl className="stats">
           <div>
             <dt>{here.length}</dt>
             <dd>Listed</dd>
@@ -106,9 +99,6 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
                     {here.map((l) => (
                       <ListingCard key={`${l.tokenId}`} listing={l} />
                     ))}
-                  </div>
-                  <div style={{ marginTop: 18 }}>
-                    <EscrowNote />
                   </div>
                 </>
               ) : (

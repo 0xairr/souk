@@ -3,7 +3,6 @@ import Link from "next/link";
 import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 import { AgentSheet, MobileTabs, NavLinks } from "@/components/Chrome";
 import { BrandMark } from "@/components/Icons";
-import { RiskNote } from "@/components/RiskNote";
 import { siteUrl } from "@/lib/prompts";
 import "./globals.css";
 
@@ -63,13 +62,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               </nav>
               <nav aria-label="About">
                 <h3>About</h3>
-                <Link href="/judges">Judges</Link>
-                <Link href="/judges#transparency">Contracts</Link>
+                <Link href="/stats">Analytics</Link>
+                <Link href="/stats#contracts">Contracts</Link>
               </nav>
-            </div>
-            <div className="f-base">
-              <span>© 2026 Souk · BNB Chain · No owner, no fee</span>
-              <RiskNote />
             </div>
           </div>
         </footer>

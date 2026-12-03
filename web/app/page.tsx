@@ -9,7 +9,6 @@ import { toTile } from "@/components/ListingCard";
 import { ListingTile } from "@/components/ListingTile";
 import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
-import { EscrowNote } from "@/components/RiskNote";
 import { VERIFIED } from "@/lib/config";
 import { ago, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales, stats } from "@/lib/data";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
@@ -61,7 +60,6 @@ export default async function Home() {
               <h1 className="h-hero">
                 Trade NFTs through your <em>agent.</em>
               </h1>
-              <p className="sub">Buy, sell and mint on BNB Chain just by asking. Nothing moves until you say yes.</p>
               <div className="ctas">
                 <Link className="btn btn-a" href="/market">
                   Explore the market
@@ -153,7 +151,6 @@ export default async function Home() {
               <CollectionCard key={c.address} c={c} />
             ))}
           </div>
-          <EscrowNote />
         </div>
       </section>
 
@@ -164,7 +161,6 @@ export default async function Home() {
               <h2 id="forsale" className="h1">
                 For sale <em>now</em>
               </h2>
-              <p className="sub">Cheapest first.</p>
             </div>
             {onMarket.length > 0 && (
               <Link className="btn btn-o" href="/market">

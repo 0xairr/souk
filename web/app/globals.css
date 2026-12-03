@@ -1588,6 +1588,47 @@ a.who:hover {
   margin: 4px 0 14px;
 }
 
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.seg .choice {
+  margin: 0;
+}
+.phase-card {
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--amber);
+  padding: 14px 16px;
+  margin-top: 14px;
+  display: grid;
+  gap: 12px;
+}
+.phase-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.phase-top b {
+  font: 400 24px/1 var(--serif);
+}
+.phase-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 12px;
+}
+.rev-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.rev-head b {
+  font: 400 clamp(32px, 3.4vw, 44px) / 1 var(--serif);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- sheet ---------- */
 .sheet {
   position: fixed;
@@ -1837,6 +1878,8 @@ footer.foot {
   .steps--4,
   .fields,
   .phase-box,
+  .phase-row,
+  .seg,
   .ask-f {
     grid-template-columns: 1fr;
   }

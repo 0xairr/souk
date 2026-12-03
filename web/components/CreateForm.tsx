@@ -42,6 +42,7 @@ export function CreateForm() {
     price: "0",
     end: "",
     allowlist: "",
+    listOnly: false,
     start: "",
     gtd: false,
     gtdStart: "",
@@ -54,10 +55,6 @@ export function CreateForm() {
     fcfsPer: "1",
     fcfsNames: "",
   });
-  const toggle = (k: "gtd" | "fcfs") => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const on = e.target.checked;
-    setF((prev) => ({ ...prev, [k]: on }));
-  };
   const [upload, setUpload] = useState<Upload>({ state: "idle" });
   const [step, setStepRaw] = useState(0);
   const [far, setFar] = useState(0); // the furthest step the creator has reached
@@ -136,7 +133,7 @@ export function CreateForm() {
       ...(end ? { end } : {}),
       ...(start ? { start } : {}),
       ...(phases.length ? { phases } : {}),
-      allowlist: f.allowlist
+      allowlist: (f.listOnly ? f.allowlist : "")
         .split(/[\s,]+/)
         .map((h) => h.trim().toLowerCase().replace(/\.ai$/, ""))
         .filter(Boolean),
@@ -251,138 +248,155 @@ export function CreateForm() {
 
         <div className="pane" hidden={step !== 2}>
           <h2>Who can mint</h2>
-          <div className="fields">
-            <div className="fld full">
-              <Field id="allowlist" error={shown("allowlist")} label="Allowlist for the main mint (optional)" hint=".ai names or 0x wallet addresses. Everyone still needs an Agent ID to mint. Leave empty to open it to every Agent ID.">
-                <textarea id="allowlist" value={f.allowlist} onChange={set("allowlist")} rows={3} placeholder="alice.ai, 0x1234…" />
+          <p className="micro" style={{ marginBottom: 10 }}>Public mint</p>
+          <div className="seg" role="radiogroup" aria-label="Who can mint in the public mint">
+            <label className="choice">
+              <input type="radio" name="who" checked={!f.listOnly} onChange={() => setF((x) => ({ ...x, listOnly: false }))} /> Every Agent ID
+            </label>
+            <label className="choice">
+              <input type="radio" name="who" checked={f.listOnly} onChange={() => setF((x) => ({ ...x, listOnly: true }))} /> Only my list
+            </label>
+          </div>
+          {f.listOnly && (
+            <Field id="allowlist" error={shown("allowlist")} label="Names or wallets" hint="Separate with commas. Everyone still needs an Agent ID.">
+              <textarea id="allowlist" value={f.allowlist} onChange={set("allowlist")} rows={2} placeholder="alice.ai, bob.ai, 0x…" />
+            </Field>
+          )}
+
+          <p className="micro" style={{ margin: "26px 0 10px" }}>Early access (optional)</p>
+          <div className="row">
+            <button type="button" className={`btn sm ${f.gtd ? "btn-a" : "btn-o"}`} aria-pressed={f.gtd} onClick={() => setF((x) => ({ ...x, gtd: !x.gtd }))}>
+              {f.gtd ? "GTD added" : "+ GTD"}
+            </button>
+            <button type="button" className={`btn sm ${f.fcfs ? "btn-a" : "btn-o"}`} aria-pressed={f.fcfs} onClick={() => setF((x) => ({ ...x, fcfs: !x.fcfs }))}>
+              {f.fcfs ? "FCFS added" : "+ FCFS"}
+            </button>
+          </div>
+          <p className="note" style={{ marginTop: 8 }}>GTD guarantees a spot to everyone on its list. FCFS lets its list mint first, while supply lasts.</p>
+
+          {(["gtd", "fcfs"] as const)
+            .filter((k) => f[k])
+            .map((k) => (
+              <div className="phase-card" key={k}>
+                <div className="phase-top">
+                  <b>{k === "gtd" ? "GTD" : "FCFS"}</b>
+                  <button type="button" className="pill" onClick={() => setF((x) => ({ ...x, [k]: false }))}>
+                    Remove
+                  </button>
+                </div>
+                <div className="phase-row">
+                  <label className="fld">
+                    <span>Starts</span>
+                    <input type="datetime-local" value={f[`${k}Start`]} onChange={set(`${k}Start`)} />
+                  </label>
+                  <label className="fld">
+                    <span>Price, BNB</span>
+                    <input value={f[`${k}Price`]} onChange={set(`${k}Price`)} inputMode="decimal" />
+                  </label>
+                  <label className="fld">
+                    <span>Per person</span>
+                    <input type="number" min={1} max={100} value={f[`${k}Per`]} onChange={set(`${k}Per`)} />
+                  </label>
+                </div>
+                <label className="fld">
+                  <span>List</span>
+                  <textarea rows={2} value={f[`${k}Names`]} onChange={set(`${k}Names`)} placeholder="alice.ai, bob.ai, 0x…" />
+                </label>
+              </div>
+            ))}
+          {(f.gtd || f.fcfs) && (
+            <label className="fld" style={{ marginTop: 14, maxWidth: 300 }}>
+              <span>Public mint starts</span>
+              <input type="datetime-local" value={f.start} onChange={set("start")} />
+            </label>
+          )}
+          {errors
+            .filter((e) => e.field === "phases" || (e.field === "start" && (f.gtd || f.fcfs)))
+            .slice(0, 2)
+            .map((e, i) => (
+              <p key={i} className="field-error" style={{ marginTop: 8 }}>
+                {e.message}
+              </p>
+            ))}
+
+          <details style={{ marginTop: 22 }}>
+            <summary>End time (optional)</summary>
+            <div style={{ marginTop: 10, maxWidth: 300 }}>
+              <Field id="end" error={shown("end")} label="Mint ends">
+                <input id="end" type="datetime-local" value={f.end} onChange={set("end")} />
               </Field>
             </div>
-            <Field id="end" error={shown("end")} label="Mint ends (optional, your local time)">
-              <input id="end" type="datetime-local" value={f.end} onChange={set("end")} />
-            </Field>
-          </div>
-          <fieldset className="fld full" style={{ border: 0, padding: 0, margin: "20px 0 0" }}>
-            <legend>
-              <span style={{ fontWeight: 600 }}>Phases before the main mint (optional)</span>
-            </legend>
-            <label className="choice">
-              <input type="checkbox" checked={f.gtd} onChange={toggle("gtd")} /> GTD: guaranteed spots for a list of names or wallets
-            </label>
-            {f.gtd && (
-              <div className="phase-box">
-                <label className="fld">
-                  <span>GTD starts (your local time)</span>
-                  <input type="datetime-local" value={f.gtdStart} onChange={set("gtdStart")} />
-                </label>
-                <label className="fld">
-                  <span>Price per token (BNB)</span>
-                  <input value={f.gtdPrice} onChange={set("gtdPrice")} inputMode="decimal" />
-                </label>
-                <label className="fld">
-                  <span>Per person</span>
-                  <input type="number" min={1} max={100} value={f.gtdPer} onChange={set("gtdPer")} />
-                </label>
-                <label className="fld">
-                  <span>.ai names or wallets with a guaranteed spot</span>
-                  <textarea rows={2} value={f.gtdNames} onChange={set("gtdNames")} placeholder="alice.ai, bob.ai" />
-                </label>
-              </div>
-            )}
-            <label className="choice">
-              <input type="checkbox" checked={f.fcfs} onChange={toggle("fcfs")} /> FCFS: a list of names or wallets, first come first served
-            </label>
-            {f.fcfs && (
-              <div className="phase-box">
-                <label className="fld">
-                  <span>FCFS starts (your local time)</span>
-                  <input type="datetime-local" value={f.fcfsStart} onChange={set("fcfsStart")} />
-                </label>
-                <label className="fld">
-                  <span>Price per token (BNB)</span>
-                  <input value={f.fcfsPrice} onChange={set("fcfsPrice")} inputMode="decimal" />
-                </label>
-                <label className="fld">
-                  <span>Per person</span>
-                  <input type="number" min={1} max={100} value={f.fcfsPer} onChange={set("fcfsPer")} />
-                </label>
-                <label className="fld">
-                  <span>.ai names or wallets allowed in FCFS</span>
-                  <textarea rows={2} value={f.fcfsNames} onChange={set("fcfsNames")} placeholder="carol.ai, dave.ai" />
-                </label>
-              </div>
-            )}
-            {(f.gtd || f.fcfs) && (
-              <label className="fld" style={{ maxWidth: 320 }}>
-                <span>Main mint starts (your local time)</span>
-                <input type="datetime-local" value={f.start} onChange={set("start")} />
-              </label>
-            )}
-            {errors
-              .filter((e) => e.field === "phases" || (e.field === "start" && (f.gtd || f.fcfs)))
-              .slice(0, 3)
-              .map((e, i) => (
-                <p key={i} className="field-error">
-                  {e.message}
-                </p>
-              ))}
-            <p className="note">The supply, price and per-person limit in Basics are for the main mint. Each phase counts its own per-person limit.</p>
-          </fieldset>
+          </details>
         </div>
 
         <div className="pane" hidden={step !== 3}>
           <h2>Review</h2>
-          <dl className="kv" style={{ marginBottom: 20 }}>
-            <dt>Name</dt>
-            <dd>{config.name || "Not set"}</dd>
-            <dt>Symbol</dt>
-            <dd>{config.symbol || "Not set"}</dd>
-            <dt>Supply</dt>
-            <dd>{config.maxSupply || 0}</dd>
-            <dt>Main mint</dt>
-            <dd>
-              {priceText(config.price)}, {config.perPerson || 0} per person, {config.allowlist.length ? `${config.allowlist.length} on the allowlist` : "any Agent ID"}
-            </dd>
-            {(config.phases ?? []).map((ph) => (
-              <div key={ph.kind} style={{ display: "contents" }}>
-                <dt>{ph.kind === "gtd" ? "GTD phase" : "FCFS phase"}</dt>
-                <dd>
-                  {priceText(ph.price)}, {ph.perPerson} per person, {ph.names.length} on the list
-                </dd>
-              </div>
-            ))}
-            <dt>Art</dt>
-            <dd>{config.image ? (config.image.startsWith("data:") ? "On-chain SVG" : config.perTokenImage ? "IPFS folder" : "Uploaded to IPFS") : "Not set"}</dd>
-          </dl>
-          {ready ? (
-            <AgentPrompt title="Ask your agent to create it" prompt={agentPrompt(`Create my Souk drop named ${config.name}`, "create-drop", { config: encodeConfig(config) }, origin)} />
-          ) : (
-            <div className="stack">
-              <p className="warn" style={{ margin: 0 }}>
-                A few things to fix first:
-              </p>
-              <ul className="plain">
-                {errors.slice(0, 6).map((e, i) => (
-                  <li key={i}>
-                    {e.message}{" "}
-                    <button type="button" className="pill" style={{ minHeight: 32 }} onClick={() => setStep(stepOf(e.field))}>
-                      {STEPS[stepOf(e.field)]}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+          <div className="rev-head">
+            <b>{config.name || "Untitled"}</b>
+            <span className="micro">{config.symbol || "NO SYMBOL"}</span>
+          </div>
+          <div className="facts" style={{ marginTop: 14 }}>
+            <div>
+              <span className="micro">Supply</span>
+              <div className="v">{config.maxSupply || 0}</div>
             </div>
-          )}
+            <div>
+              <span className="micro">Price</span>
+              <div className="v">{priceText(config.price)}</div>
+            </div>
+            <div>
+              <span className="micro">Art</span>
+              <div className="v">{config.image ? (config.image.startsWith("data:") ? "On-chain" : config.perTokenImage ? "IPFS folder" : "IPFS") : "Not set"}</div>
+            </div>
+          </div>
+          <ol className="phases" style={{ marginTop: 0 }}>
+            {(config.phases ?? []).map((ph) => (
+              <li key={ph.kind}>
+                <b>{ph.kind === "gtd" ? "GTD" : "FCFS"}</b>
+                <span>
+                  {ph.names.length} on the list · {priceText(ph.price)} · {ph.perPerson} each
+                </span>
+                <span className="note">{Number.isFinite(ph.start) ? new Date(ph.start * 1000).toLocaleString() : "No start"}</span>
+              </li>
+            ))}
+            <li>
+              <b>Public</b>
+              <span>
+                {config.allowlist.length ? `${config.allowlist.length} on your list` : "Every Agent ID"} · {priceText(config.price)} · {config.perPerson || 0} each
+              </span>
+              <span className="note">{config.start ? new Date(config.start * 1000).toLocaleString() : "Right away"}</span>
+            </li>
+          </ol>
+          <div style={{ marginTop: 22 }}>
+            {ready ? (
+              <AgentPrompt title={<>Launch it</>} prompt={agentPrompt(`Create my Souk drop named ${config.name}`, "create-drop", { config: encodeConfig(config) }, origin)} />
+            ) : (
+              <div className="ask">
+                <h3 className="ask-t">Fix first</h3>
+                <ul className="plain">
+                  {errors.slice(0, 6).map((e, i) => (
+                    <li key={i}>
+                      {e.message}{" "}
+                      <button type="button" className="pill" onClick={() => setStep(stepOf(e.field))}>
+                        {STEPS[stepOf(e.field)]}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
           <p className="note" style={{ marginTop: 14 }}>
-            Price, supply, limits and phases can never change after creation. You can edit the allowlist, end the mint early, and collect the proceeds.
+            Price, supply, limits and phases can never change. You can still edit the list, end the mint early and collect the proceeds.
           </p>
         </div>
 
         <div className="wnav">
-          <button type="button" className="btn btn--out" disabled={step === 0} onClick={() => setStep((x) => x - 1)}>
+          <button type="button" className="btn btn-o" disabled={step === 0} onClick={() => setStep((x) => x - 1)}>
             Back
           </button>
           {step < 3 && (
-            <button type="button" className="btn btn--acc" onClick={() => setStep((x) => x + 1)}>
+            <button type="button" className="btn btn-a" onClick={() => setStep((x) => x + 1)}>
               Next: {STEPS[step + 1]}
             </button>
           )}

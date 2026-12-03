@@ -3,7 +3,6 @@ import type { Address } from "viem";
 import { CollectionCard } from "@/components/CollectionCard";
 import { toTile } from "@/components/ListingCard";
 import { MarketGrid } from "@/components/MarketGrid";
-import { EscrowNote } from "@/components/RiskNote";
 import { collectionSummaries, trusted } from "@/lib/collections";
 import { listings } from "@/lib/data";
 
@@ -64,9 +63,6 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
               </div>
             </>
           )}
-          <div style={{ marginTop: 18 }}>
-            <EscrowNote />
-          </div>
         </div>
       </section>
     </>

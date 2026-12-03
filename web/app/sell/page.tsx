@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AgentPrompt } from "@/components/AgentPrompt";
-import { EscrowNote } from "@/components/RiskNote";
 import { VERIFIED } from "@/lib/config";
 import { agentPrompt } from "@/lib/prompts";
 
@@ -25,7 +24,6 @@ export default function SellPage() {
               { token: "PRICE", label: "Price, BNB", hint: "0.02", kind: "bnb" },
             ]}
           />
-          <EscrowNote />
           <p className="note">
             Don&apos;t know the address or number? Ask your agent: &quot;what NFTs do I hold?&quot; It can use Souk&apos;s{" "}
             <a href="/agents">holdings API</a> for the collections on the right, or BscScan for any other.

@@ -12,7 +12,7 @@ const NAV = [
   { href: "/drops", label: "Drops" },
   { href: "/create", label: "Create" },
   { href: "/agents", label: "Agents" },
-  { href: "/judges", label: "Judges" },
+  { href: "/stats", label: "Analytics" },
 ];
 
 function active(path: string, href: string) {
@@ -59,9 +59,9 @@ export function MobileTabs() {
         <DropIcon />
         Drops
       </Link>
-      <Link href="/judges" aria-current={cur("/judges")}>
+      <Link href="/stats" aria-current={cur("/stats")}>
         <ClipIcon />
-        Judges
+        Stats
       </Link>
     </nav>
   );

@@ -100,6 +100,7 @@ export function AgentPrompt({ title, prompt, fields = [], button = "Copy for you
       >
         {!ready ? "Fill in to copy" : copied ? "Copied. Paste it to your agent" : button}
       </button>
+      <p className="note">NFT prices can go to zero. Souk promises no returns.</p>
       <details className="ask-see">
         <summary>What your agent gets</summary>
         <p className="prompt-text">{sentence}</p>

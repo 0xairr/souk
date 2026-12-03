@@ -79,7 +79,7 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
 
   const phases = c.phases ?? [];
   if (phases.length) {
-    if (c.start === undefined) errs.push({ field: "start", message: "With GTD or FCFS phases, set when the main mint starts." });
+    if (c.start === undefined) errs.push({ field: "start", message: "With GTD or FCFS phases, set when the public mint starts." });
     const bad = (message: string) => errs.push({ field: "phases", message });
     if (phases.length > 2) bad("At most two phases: GTD, then FCFS.");
     phases.forEach((ph, i) => {
@@ -87,7 +87,7 @@ export function checkDropConfig(c: DropForm, now = Math.floor(Date.now() / 1000)
       if (ph.kind === "gtd" && i !== 0) bad("GTD has to be the first phase.");
       if (!Number.isFinite(ph.start)) bad(`Set when ${name} starts.`);
       else if (i > 0 && ph.start < phases[i - 1].start + 600) bad(`${name} must start at least 10 minutes after the phase before it.`);
-      if (c.start !== undefined && ph.start + 600 > c.start) bad(`${name} must start at least 10 minutes before the main mint.`);
+      if (c.start !== undefined && ph.start + 600 > c.start) bad(`${name} must start at least 10 minutes before the public mint.`);
       if (!/^\d{1,12}(\.\d{1,18})?$/.test(ph.price)) bad(`${name} price must be an amount in BNB, or 0.`);
       if (!Number.isInteger(ph.perPerson) || ph.perPerson < 1 || ph.perPerson > Math.min(100, c.maxSupply || 100)) {
         bad(`${name} per person must be 1 to 100, and no more than the supply.`);
