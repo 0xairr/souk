@@ -17,14 +17,17 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 (`0x4e59b44847b379578588920cA78FbF26c0B4956C`, salt `keccak256("souk.v1")`), all verified on BscScan
 [verified: `forge verify-contract`, "Pass - Verified"]. Details: `deployments/56.json`.
 
-| Contract | Address |
-|---|---|
-| SoukMarket | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
-| SoukLaunchpad | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
-| SoukDrop (implementation) | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
-| SoukLaunchpad **v2** (current) | [`0xafec10e8cF054846974f03c73849d49EA257732C`](https://bscscan.com/address/0xafec10e8cF054846974f03c73849d49EA257732C) |
-| SoukDrop **v2** (implementation) | [`0x5639B136418a81333C6A41A9a5E42734D89f813B`](https://bscscan.com/address/0x5639B136418a81333C6A41A9a5E42734D89f813B) |
-| Souk Genesis (drop) | not created |
+| Contract | Status | Address |
+|---|---|---|
+| SoukMarket | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukLaunchpad **v3** | **current** | [`0x26F74fCf8D58685D88F660b7c839B11A86c054ee`](https://bscscan.com/address/0x26F74fCf8D58685D88F660b7c839B11A86c054ee) |
+| SoukDrop **v3** (implementation) | **current** | [`0x79b727071F583a9AE657d9CFe0aC7ca460436EA6`](https://bscscan.com/address/0x79b727071F583a9AE657d9CFe0aC7ca460436EA6) |
+| SoukLaunchpad v2 | retired | [`0xafec10e8cF054846974f03c73849d49EA257732C`](https://bscscan.com/address/0xafec10e8cF054846974f03c73849d49EA257732C) |
+| SoukDrop v2 (implementation) | retired | [`0x5639B136418a81333C6A41A9a5E42734D89f813B`](https://bscscan.com/address/0x5639B136418a81333C6A41A9a5E42734D89f813B) |
+| SoukLaunchpad v1 | retired | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
+| SoukDrop v1 (implementation) | retired | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
+| Agent ID registry (Binance) | external | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
+| Souk Genesis (drop) | — | not created |
 
 Drops created through the launchpad so far: Souk Test `0xf62cd09f4937ea6d283d41696c9314ee43ea0f93` and Souk
 Lanterns `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (live tests: `docs/testing/2026-12-03-live-tests.md`).
@@ -89,7 +92,7 @@ Offers last at most 30 days. While an NFT is listed it sits in the market contra
 
 ## Powers (complete list)
 
-**v2 drops add two creator powers, both fixed at creation:** `mintReserve(qty)` mints from a reserve whose
+**v2 and v3 drops add two creator powers, both fixed at creation:** `mintReserve(qty)` mints from a reserve whose
 size is set at creation and can never grow (public mints can never use it), and, only for drops created with
 `revealable = true`, `reveal(image, imageExt, perTokenImage)` replaces the art exactly once and then locks it.
 A drop created with `revealable = false` can never change its art.

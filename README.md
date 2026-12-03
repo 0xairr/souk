@@ -33,7 +33,7 @@ Numbers in this file are marked **[verified: how]**, **[self-reported: source]**
                                                    ▼
         ┌────────────────── BNB Chain (chain id 56) ───────────────────┐
         │ SoukMarket      list / buy / offers / gifts, escrow, no fee   │
-        │ SoukLaunchpad   creates drops (EIP-1167 clones of SoukDrop)   │
+        │ SoukLaunchpad v3  creates drops (EIP-1167 clones of SoukDrop) │
         │ SoukDrop        one collection: GTD → FCFS → public phases    │
         │ Agent ID registry (Binance)  handleOf / ownerOfHandle         │
         └───────────────────────────────────────────────────────────────┘
@@ -44,7 +44,6 @@ the person's own wallet simulates and sends it.
 
 ### Where Agent ID does real work (it's checked on-chain, not just a gate)
 - **One person, one limit:** drop limits count per Agent ID, not per wallet.
-- **Minted by name:** every Souk drop token stores the `.ai` name that minted it.
 - **Name lists:** allowlists, GTD and FCFS lists take `.ai` names (or wallets); minting still needs an Agent ID.
 - **Gift to a name:** send an NFT to `alice.ai`; the market resolves the owner on-chain.
 - **Sell to a name:** a listing can be reserved so only one `.ai` name can buy it.
@@ -52,12 +51,21 @@ the person's own wallet simulates and sends it.
 
 ## Live deployment (BNB Chain mainnet)
 
-| Contract | Address |
-|---|---|
-| SoukMarket | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
-| SoukLaunchpad | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
-| SoukDrop (implementation) | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
-| Agent ID registry (Binance) | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
+| Contract | Status | Address |
+|---|---|---|
+| SoukMarket | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukLaunchpad **v3** | **current** | [`0x26F74fCf8D58685D88F660b7c839B11A86c054ee`](https://bscscan.com/address/0x26F74fCf8D58685D88F660b7c839B11A86c054ee) |
+| SoukDrop **v3** (implementation) | **current** | [`0x79b727071F583a9AE657d9CFe0aC7ca460436EA6`](https://bscscan.com/address/0x79b727071F583a9AE657d9CFe0aC7ca460436EA6) |
+| SoukLaunchpad v2 | retired | [`0xafec10e8cF054846974f03c73849d49EA257732C`](https://bscscan.com/address/0xafec10e8cF054846974f03c73849d49EA257732C) |
+| SoukDrop v2 (implementation) | retired | [`0x5639B136418a81333C6A41A9a5E42734D89f813B`](https://bscscan.com/address/0x5639B136418a81333C6A41A9a5E42734D89f813B) |
+| SoukLaunchpad v1 | retired | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
+| SoukDrop v1 (implementation) | retired | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
+| Agent ID registry (Binance) | external | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
+
+"Retired" launchpads make no new drops; drops they made stay valid and keep counting on `/stats`. All verified on
+BscScan [verified: `forge verify-contract`, "Pass - Verified"]. v2 added a creator reserve and an optional
+one-time reveal; v3 (final) drops the stored minter name (cheaper mints: one public mint 126,860 → 100,087 gas)
+and reports ERC-4906.
 
 Deployed 2026-12-02 from the builder's Agentic Wallet through the deterministic CREATE2 deployer, and all three
 are verified on BscScan [verified: `forge verify-contract`, "Pass - Verified"]. Drops created so far:
@@ -101,7 +109,7 @@ cd contracts && forge build && forge test --no-match-contract Fork
 # web (reads BNB Chain mainnet; set the addresses above)
 cd web && npm install
 SOUK_MARKET=0xF6e40C38adc92b76C62806773e8526d0Af5fa502 \
-SOUK_LAUNCHPAD=0x2192a85aCf8352444410772e2279CfF4D768716b npm run dev
+SOUK_LAUNCHPAD=0x26F74fCf8D58685D88F660b7c839B11A86c054ee npm run dev
 npm run test:unit
 ```
 
