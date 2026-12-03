@@ -3,7 +3,7 @@ import type { Address } from "viem";
 import { CollectionCard } from "@/components/CollectionCard";
 import { toTile } from "@/components/ListingCard";
 import { MarketGrid } from "@/components/MarketGrid";
-import { collectionSummaries, trusted } from "@/lib/collections";
+import { collectionSummaries, shown, trusted } from "@/lib/collections";
 import { listings } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata = { title: "Souk market" };
 /** Collections first; every listing below, filterable by collection and sortable by price. */
 export default async function MarketPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
   const [summaries, all] = await Promise.all([collectionSummaries(), listings()]);
-  const onMarket = (await trusted(all)).sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
+  const onMarket = shown(await trusted(all)).sort((a, b) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0));
   const tiles = await Promise.all(onMarket.map(toTile));
   const c = (await searchParams).c?.toLowerCase();
   const initial = c && tiles.some((t) => t.collection === (c as Address)) ? c : "all";

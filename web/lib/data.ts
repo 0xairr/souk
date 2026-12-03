@@ -24,6 +24,11 @@ export const isContract = (c: Address) =>
   memo(`code:${c}`, async () => ((await readerCtx().client.getCode({ address: c })) ?? "0x").length > 2);
 export const allSalesEver = () => memo("sales:all", () => reader().getSales());
 export const drops = () => memo("drops", () => reader().getDrops());
+/** Drops shown on the home, market and drops pages (unlisted ones still count in analytics). */
+export const listedDrops = async () => {
+  const unlisted = loadConfig().unlistedDrops;
+  return (await drops()).filter((d) => !unlisted.has(d.address));
+};
 export const dropMinters = (d: Address) => memo(`minters:${d}`, () => reader().getDropMinters(d));
 /** A drop's early phases (GTD, FCFS) and which phase is open now (index phases.length = the main mint). */
 export const dropPhases = (d: Address) =>

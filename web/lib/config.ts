@@ -25,6 +25,8 @@ export type SoukConfig = {
   registry: Address;
   verified: { address: Address; name: string }[];
   hiddenDrops: Set<string>;
+  /** drops left off the home, market and drops pages but still counted in analytics */
+  unlistedDrops: Set<string>;
   ownWallets: Set<string>;
 };
 
@@ -63,6 +65,7 @@ export function loadConfig(env: Env = process.env): SoukConfig {
     registry: REGISTRY,
     verified: VERIFIED,
     hiddenDrops: addressSet(env, "SOUK_HIDDEN_DROPS"),
+    unlistedDrops: addressSet(env, "SOUK_UNLISTED_DROPS"),
     ownWallets: addressSet(env, "SOUK_OWN_WALLETS"),
   };
 }

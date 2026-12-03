@@ -10,20 +10,20 @@ import { ListingTile } from "@/components/ListingTile";
 import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
 import { VERIFIED } from "@/lib/config";
-import { ago, bnb, collectionLabel, dropPhases, drops, handleOf, listings, sales } from "@/lib/data";
+import { ago, bnb, collectionLabel, dropPhases, handleOf, listedDrops, listings, sales } from "@/lib/data";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
-import { collectionSummaries, trusted } from "@/lib/collections";
+import { collectionSummaries, shown, trusted } from "@/lib/collections";
 
 export const dynamic = "force-dynamic";
 
 const byPrice = <T extends { price: bigint }>(a: T, b: T) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0);
 
 export default async function Home() {
-  const [allListings, allSales, allDrops] = await Promise.all([listings(), sales(), drops()]);
-  const onMarket = await trusted(allListings);
-  const recent = (await trusted(allSales)).slice(0, 6);
+  const [allListings, allSales, allDrops] = await Promise.all([listings(), sales(), listedDrops()]);
+  const onMarket = shown(await trusted(allListings));
+  const recent = shown(await trusted(allSales)).slice(0, 6);
   const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
   const genesis = allDrops.find((d) => d.address === genesisAddr);
   const cheapest = [...onMarket].sort(byPrice);

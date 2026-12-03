@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Rings } from "@/components/Countdown";
 import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
-import { bnb, dropPhases, drops } from "@/lib/data";
+import { bnb, dropPhases, listedDrops } from "@/lib/data";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 
@@ -12,7 +12,7 @@ export const metadata = { title: "Souk drops" };
 const WORD = { live: "Live", soon: "Soon", soldout: "Sold out", ended: "Ended" } as const;
 
 export default async function DropsPage() {
-  const all = (await drops()).slice().reverse(); // newest first
+  const all = (await listedDrops()).slice().reverse(); // newest first
   const scheds = await Promise.all(all.map((d) => dropPhases(d.address)));
   // rendered per request (force-dynamic), so reading the clock here is intended
   // eslint-disable-next-line react-hooks/purity
