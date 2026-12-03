@@ -24,6 +24,9 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 | SoukDrop (implementation) | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
 | Souk Genesis (drop) | not created yet |
 
+Drops created through the launchpad so far: Souk Test `0xf62cd09f4937ea6d283d41696c9314ee43ea0f93` and Souk
+Lanterns `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (live tests: `docs/testing/2026-12-03-live-tests.md`).
+
 ### Verifying all four on BscScan
 
 Every drop, Genesis included, is its own contract address, so a judge counting "addresses that

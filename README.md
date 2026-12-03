@@ -1,0 +1,118 @@
+# Souk
+
+An NFT market and launchpad on BNB Chain where every buyer, seller and minter holds an Agent ID (a `.ai` name).
+People don't connect a wallet to the site: they tell their AI agent what to do, the agent gets the exact
+transaction from Souk, shows them what it does, and sends it from their Binance Agentic Wallet only after they
+say yes.
+
+- **Live site:** https://soukagent.xyz
+- **Agent entry point:** https://soukagent.xyz/skill.md (and `/llms.txt`)
+- **Analytics:** https://soukagent.xyz/stats
+- Built for the Binance Wallet × BNB Chain Agent ID Hackathon (deadline 2026-12-09 08:00 UTC).
+
+Numbers in this file are marked **[verified: how]**, **[self-reported: source]** or **[inference]**.
+
+## How it works
+
+```
+ person ──"list my Relay #714 for 0.02 BNB"──▶ their AI agent
+                                                  │ 1. reads soukagent.xyz/skill.md
+                                                  │ 2. GET /api/plan/list?…&from=<wallet>
+                                                  ▼
+                                    ┌──────────────────────────────┐
+                                    │ Souk web (Next.js on Vercel)  │
+                                    │  /api/plan/<action>           │  checks the chain, builds the tx,
+                                    │  pages, read APIs, skill.md   │  explains it in one sentence
+                                    └──────────────┬───────────────┘
+                                                   │ {summary, warnings, tx:{to,value,inputData}}
+                                                   ▼
+                     3. shows summary + warnings ─▶ person says yes
+                     4. baw contract-call preview   (wallet simulates, flags risks)
+                     5. baw contract-call execute   (sends; some NFT moves also ask for
+                                                     a second approval in the Binance App)
+                                                   ▼
+        ┌────────────────── BNB Chain (chain id 56) ───────────────────┐
+        │ SoukMarket      list / buy / offers / gifts, escrow, no fee   │
+        │ SoukLaunchpad   creates drops (EIP-1167 clones of SoukDrop)   │
+        │ SoukDrop        one collection: GTD → FCFS → public phases    │
+        │ Agent ID registry (Binance)  handleOf / ownerOfHandle         │
+        └───────────────────────────────────────────────────────────────┘
+```
+
+The site never signs anything and never holds keys. Every transaction is built by a public, read-only API, and
+the person's own wallet simulates and sends it.
+
+### Where Agent ID does real work (it's checked on-chain, not just a gate)
+- **One person, one limit:** drop limits count per Agent ID, not per wallet.
+- **Minted by name:** every Souk drop token stores the `.ai` name that minted it.
+- **Name lists:** allowlists, GTD and FCFS lists take `.ai` names (or wallets); minting still needs an Agent ID.
+- **Gift to a name:** send an NFT to `alice.ai`; the market resolves the owner on-chain.
+- **Sell to a name:** a listing can be reserved so only one `.ai` name can buy it.
+- **A shop per name:** `/shop/<name>` shows a person's listings, trades and mints.
+
+## Live deployment (BNB Chain mainnet)
+
+| Contract | Address |
+|---|---|
+| SoukMarket | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukLaunchpad | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
+| SoukDrop (implementation) | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
+| Agent ID registry (Binance) | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
+
+Deployed 2026-12-02 from the builder's Agentic Wallet through the deterministic CREATE2 deployer, and all three
+are verified on BscScan [verified: `forge verify-contract`, "Pass - Verified"]. Drops created so far:
+**Souk Test** `0xf62cd09f4937ea6d283d41696c9314ee43ea0f93` and **Souk Lanterns**
+`0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (50 IPFS-folder lanterns with GTD and FCFS phases). Souk Genesis
+is not created yet.
+
+**Owner powers:** the market and launchpad have no owner (no admin, pause, fee or upgrade). A drop's creator can
+only edit its list, end the mint early (never before or during GTD), and withdraw proceeds. The website can hide
+a drop from its own pages and unpin art it uploaded; that never touches tokens. Full list:
+[contracts/README.md](contracts/README.md#powers-complete-list).
+
+## Repository
+
+```
+contracts/   Foundry: SoukMarket, SoukLaunchpad, SoukDrop, tests, deploy + CREATE2 scripts
+web/         Next.js 16 site + plan API + agent docs (skill.md / llms.txt), deployed on Vercel
+docs/        research, design spec, plans, live test log
+```
+
+- [contracts/README.md](contracts/README.md): flows, exact `data` encodings, powers, warnings, tests.
+- [web/README.md](web/README.md): pages, APIs, configuration, caching, design system.
+- [docs/testing/2026-12-03-live-tests.md](docs/testing/2026-12-03-live-tests.md): every mainnet test with tx hashes and timings.
+- [docs/superpowers/specs/2026-12-01-souk-design.md](docs/superpowers/specs/2026-12-01-souk-design.md): the design spec (status notes at the top).
+
+## Tests
+
+- Contracts: **101 tests pass** [verified: `forge test --no-match-contract Fork`, 2026-12-03], plus mainnet-fork
+  suites `ForkSoukTest` 7/7 and `Create2KitForkTest` 1/1 [verified: 2026-12-02].
+- Web: **56 unit tests pass** [verified: `npm run test:unit`, 2026-12-03]; typecheck and lint clean.
+- Live on mainnet: create drop (single image and IPFS folder), mint in GTD, FCFS and public phases, list, reprice, cancel, offer, collection offer,
+  cancel offers, gift. See the [live test log](docs/testing/2026-12-03-live-tests.md). Not yet tested live:
+  buying, accepting an offer and reserved listings, which need a second person (never a second wallet of ours).
+
+## Run it
+
+```bash
+# contracts
+cd contracts && forge build && forge test --no-match-contract Fork
+
+# web (reads BNB Chain mainnet; set the addresses above)
+cd web && npm install
+SOUK_MARKET=0xF6e40C38adc92b76C62806773e8526d0Af5fa502 \
+SOUK_LAUNCHPAD=0x2192a85aCf8352444410772e2279CfF4D768716b npm run dev
+npm run test:unit
+```
+
+Deploy: `cd web && npx vercel deploy --prod`. Configuration is in [web/README.md](web/README.md#configuration).
+
+## Safety rules the product follows
+- No wallet connection, QR or pairing code on the site; it never asks for keys or seeds.
+- The agent instructions never skip the person's yes, the wallet preview, or the in-App approval.
+- No token approvals: listing moves the NFT into the market in one transfer; buying sends exact BNB.
+- Risk line on every trading action ("NFT prices can go to zero. Souk promises no returns."), and the plan API
+  returns warnings the agent must show.
+- Public numbers are real chain data only, and the builders' own wallets are left out of every figure.
+- No "look up someone's wallet by name" feature; names are only used as the person's own identity or as a
+  recipient they choose.
