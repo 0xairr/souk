@@ -88,3 +88,27 @@ reserve 2, revealable, GTD and FCFS for `airr`, then public.
 | Reveal | 4.7 s | OK; tokenURI image changed from the lantern folder to the new image | `0x5128a044ddb1ff4c8a1dd340d25deaa930e47c082d4f96883efbd6e02dae664c` |
 | Reveal again | — | Refused: ALREADY_REVEALED | — |
 | List a v2 token on the market | — | Wallet returned PENDING_CONFIRMATION (in-App approval), same as the v1 listing | — |
+
+## Launchpad v3, final (2026-12-03)
+
+Launchpad v3 `0x26F74fCf8D58685D88F660b7c839B11A86c054ee` (deploy tx
+`0x1beb9cf0585e183eac1c9b80ddbf52f5d15a917c83063c704fbf3c868fb9d7bb`, block 137212941, verified). Test drop
+**Souk Test v3** `0x66E427B02BEBc48517319a5481b59D754243f9a4` (unlisted): supply 10, reserve 2, revealable, GTD and
+FCFS for `airr`, then public.
+
+| Step | Time | Gas (v3) | Gas (v2, same step) | Tx |
+|---|---|---|---|---|
+| Create drop | 4.2 s | 755,967 | 755,879 | `0x562413162363a78553c37d471b5c6f12d961e0244ec9b37bdaecfbd2ad182853` |
+| Public mint before opening | refused: NotStarted | | | — |
+| Mint reserve (2) | 3.9 s | 112,637 | 159,379 | `0x3994f2d5d87e29a2bd67c04280f6dbded8cb01ddd692ac1068392d74ec7a80e8` |
+| Reserve again | refused: NO_RESERVE | | | — |
+| `supportsInterface(0x49064906)` | true | | | — |
+| GTD mint | 4.9 s | 137,110 | 156,223 | `0x11cec4fa53ae21b76c722edd8b1b77dce2375e0475255fbd1462066b5bafeb42` |
+| FCFS mint | 7.5 s | 117,488 | 136,601 | `0x31f99f4c0d4118cf90d53e2064a485c347e194deceb13dc4c0f050dbd4a10265` |
+| Public mint | 4.9 s | 102,620 | 129,569 | `0x276ffe0aebb35a277b5c8959da4478f12657993d3111f0f4698deb87deb52e36` |
+| Reveal | 4.5 s | 87,767 | 87,767 | `0x40d4ebc8102a1f16603b79fdf583706d798ae63b9f3e56c9ba80fdd45fb22cd6` |
+| Reveal again | refused: ALREADY_REVEALED | | | — |
+
+Token metadata after the reveal points at the new image, and v3 metadata carries only "Created by" (no stored
+minter name). One plan call ("reserve 3 of 2") returned CHAIN_UNAVAILABLE once (a public RPC hiccup); the next
+calls worked, and OVER_RESERVE is covered by unit tests and the v2 live test.
