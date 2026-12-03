@@ -30,6 +30,9 @@ export default async function StatsPage() {
   ]);
   const minted = allDrops.reduce((n, d) => n + d.totalMinted, 0);
   const recent = (await trusted(recentAll)).slice(0, 8);
+  // the tables show the current launchpad's public drops; every number above still counts all drops
+  const unlisted = c.unlistedDrops;
+  const current = allDrops.filter((d) => d.version === 3 && !unlisted.has(d.address));
   const top = summaries.filter((s) => s.sold > 0 || s.listed > 0).slice(0, 8);
   const own = await Promise.all([...c.ownWallets].map(async (a) => (await handleOf(a as `0x${string}`)) ?? `${a.slice(0, 6)}…${a.slice(-4)}`));
 
@@ -90,7 +93,7 @@ export default async function StatsPage() {
           <div className="sec-h">
             <h2 id="drops">Drops</h2>
           </div>
-          {allDrops.length ? (
+          {current.length ? (
             <div className="table-wrap">
               <table className="tbl">
                 <thead>
@@ -102,7 +105,7 @@ export default async function StatsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[...allDrops].reverse().map((d) => (
+                  {[...current].reverse().map((d) => (
                     <tr key={d.address}>
                       <td>
                         <Link href={`/drops/${d.address}`}>{d.name}</Link>
@@ -225,19 +228,6 @@ export default async function StatsPage() {
             <dd>{scan(c.launchpad)}</dd>
             <dt>Drop contract v3</dt>
             <dd>{scan(implementation.toLowerCase())}</dd>
-            {[
-              ["Launchpad v2 (retired)", c.launchpadV2],
-              ["Launchpad v1 (retired)", c.launchpadV1],
-            ].map(([label, a]) =>
-              a ? (
-                <div key={label} style={{ display: "contents" }}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {scan(a)} <span className="note">no new drops; its drops and mints still count here</span>
-                  </dd>
-                </div>
-              ) : null,
-            )}
             <dt>Agent ID registry</dt>
             <dd>{scan(c.registry)}</dd>
           </dl>
@@ -245,6 +235,7 @@ export default async function StatsPage() {
             <li>The market and launchpad have no owner: no admin, pause, fee or upgrade.</li>
             <li>A drop&apos;s creator can only edit its list, end the mint early (never before or during GTD), collect proceeds, mint the team reserve fixed at creation, and, only if the drop was created revealable, swap its art once.</li>
             <li>The website can hide a drop from this site and unpin art it uploaded. That never touches tokens.</li>
+            <li>Numbers include drops from earlier, retired contract versions.</li>
             <li>Left out of the numbers: {own.length ? own.map((h) => (h.startsWith("0x") ? h : `${h}.ai`)).join(", ") : "none yet"}.</li>
           </ul>
         </div>

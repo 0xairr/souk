@@ -61,6 +61,8 @@ export type DropSummary = {
   reserveMinted: number;
   revealable: boolean;
   revealed: boolean;
+  /** which launchpad made it: 3 is current, 1 and 2 are retired */
+  version: Version;
 };
 
 const PAGE = 200n;
@@ -237,7 +239,7 @@ export function souk(ctx: ReaderCtx) {
     return infos.map((info, i) => {
       if (!info) throw new Error(`could not read drop ${addrs[i]}`);
       const v2 = { reserve: 0, reserveMinted: 0, revealable: false, revealed: false, ...info };
-      return { ...v2, address: addrs[i], creator: lc(info.creator) };
+      return { ...v2, address: addrs[i], creator: lc(info.creator), version: versionOf.get(addrs[i]) ?? 3 };
     });
   }
 
