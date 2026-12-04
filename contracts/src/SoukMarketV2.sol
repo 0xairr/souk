@@ -121,7 +121,9 @@ contract SoukMarketV2 is ReentrancyGuard {
         IERC721 collection = IERC721(o.collection);
         if (collection.ownerOf(o.tokenId) != o.seller) revert NotOwner();
         if (collection.getApproved(o.tokenId) != address(this) && !collection.isApprovedForAll(o.seller, address(this)))
-        revert NotApproved();
+        {
+            revert NotApproved();
+        }
 
         // Spend the nonce before any external call, so no reentrant fill can reuse this order.
         nonceUsed[o.seller][o.nonce] = true;
@@ -137,6 +139,11 @@ contract SoukMarketV2 is ReentrancyGuard {
         // cannot be caught here by anyone — that is why Souk vouches for collections off-chain.
         if (collection.ownerOf(o.tokenId) != msg.sender) revert NotDelivered();
 
+        // The escrow market credits `owed` instead of reverting here, because by that point it already
+        // held the seller's NFT and the sale had to complete somehow. Nothing is escrowed here, so
+        // reverting is the better outcome: the buyer keeps their BNB and the seller keeps their token.
+        // A seller is always a key holder (their signature was recovered above), so this is only
+        // reachable at all for an EOA that has been given code.
         (bool ok,) = o.seller.call{value: msg.value}("");
         if (!ok) revert PaymentFailed();
     }
