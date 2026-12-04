@@ -99,6 +99,12 @@ A drop created with `revealable = false` can never change its art.
 
 
 - **`SoukMarket`:** none. No owner, admin, pause, rescue, fee or upgrade.
+- **`SoukMarketV2`:** none. No owner, admin, pause, rescue, fee or upgrade. It never holds an NFT and
+  is approved for one token at a time, never a whole collection (`setApprovalForAll` is accepted if a
+  seller already granted it elsewhere, but Souk never asks for it). It keeps no BNB: a fill forwards
+  the exact `msg.value` to the seller. BNB force-fed to it by `selfdestruct` or a block reward is
+  stuck there permanently, since there is no sweep and no owner to call one; nobody can spend it.
+  A seller can retire their own orders for one token (`cancelOrdersUpTo`) and nobody else's.
 - **`SoukLaunchpad`:** none. No owner and no fee.
 - **A drop's creator** can do only these things:
   - add or remove main-mint allowlist entries, .ai names or wallets (`allow` / `disallow`, only on allowlist drops)
