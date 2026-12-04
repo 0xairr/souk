@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 import {Script, console} from "forge-std/Script.sol";
 import {SoukMarket} from "../src/SoukMarket.sol";
 import {SoukLaunchpad} from "../src/SoukLaunchpad.sol";
+import {SoukMarketV2} from "../src/SoukMarketV2.sol";
 
 /// @notice Deploy Souk from an Agentic Wallet, which can only call contracts (baw needs a `--to`). The standard
 ///         deterministic deployer (0x4e59…956C, no owner, on every major chain) CREATE2-deploys whatever creation code
@@ -18,9 +19,16 @@ contract Create2Kit is Script {
     bytes32 public constant SALT_V2 = keccak256("souk.v2");
     /// @dev Launchpad v3 (no stored minter names, cheaper Agent ID check, ERC-4906). The final launchpad.
     bytes32 public constant SALT_V3 = keccak256("souk.v3");
+    /// @dev SoukMarketV2: signed listing orders, the NFT stays in the seller's wallet. Runs beside the
+    ///      escrow market, which keeps Souk Chests so the chest claims keep reading its sale log.
+    bytes32 public constant SALT_MARKET_V2 = keccak256("souk.market.v2");
 
     function marketInit() public pure returns (bytes memory) {
         return abi.encodePacked(type(SoukMarket).creationCode, abi.encode(REGISTRY));
+    }
+
+    function marketV2Init() public pure returns (bytes memory) {
+        return abi.encodePacked(type(SoukMarketV2).creationCode, abi.encode(REGISTRY));
     }
 
     function launchpadInit() public pure returns (bytes memory) {
@@ -54,6 +62,15 @@ contract Create2Kit is Script {
         vm.writeFile("deployments/create2-launchpad-v3.hex", vm.toString(abi.encodePacked(SALT_V3, l)));
         console.log("SoukLaunchpad v3 will be:   ", predictWith(SALT_V3, l));
         console.log("launchpad v3 calldata bytes:", abi.encodePacked(SALT_V3, l).length);
+    }
+
+    /// @notice Only the signed-order market:  forge script script/Create2Kit.s.sol --sig "runMarketV2()"
+    function runMarketV2() external {
+        bytes memory m = marketV2Init();
+        vm.writeFile("deployments/create2-market-v2.hex", vm.toString(abi.encodePacked(SALT_MARKET_V2, m)));
+        console.log("to (deterministic deployer):", PROXY);
+        console.log("SoukMarketV2 will be:       ", predictWith(SALT_MARKET_V2, m));
+        console.log("market v2 calldata bytes:   ", abi.encodePacked(SALT_MARKET_V2, m).length);
     }
 
     function run() external {
