@@ -107,10 +107,39 @@ export function fillability(order: SignedOrderFields, state: OnChainState): stri
  */
 export const ORDER_TAG = "soukOrder";
 
+export type IndexedOrder = { id: string; stored: StoredOrder };
+
+export type OrderQuery = {
+  /** Stop reading pins at this many. The bound has to be on the fetch, not on the result. */
+  limit: number;
+  collection?: Address;
+  tokenId?: bigint;
+  seller?: Address;
+};
+
 export type OrderIndexLike = {
   put(stored: StoredOrder): Promise<void>;
-  all(): Promise<StoredOrder[]>;
+  list(q: OrderQuery): Promise<IndexedOrder[]>;
+  remove(ids: string[]): Promise<void>;
 };
+
+/**
+ * Pins this new order makes pointless: the same seller's earlier orders for the same token.
+ * Repricing signs a new order and retires the old one on-chain, so without this the old pin would
+ * sit in the index for good — hidden by the feed but still costing storage and a read every scan.
+ * Only strictly older nonces go, so a replayed older order can never evict a newer listing.
+ */
+export function supersededIds(existing: IndexedOrder[], incoming: SignedOrderFields): string[] {
+  return existing
+    .filter(
+      (e) =>
+        e.stored.order.seller.toLowerCase() === incoming.seller.toLowerCase() &&
+        e.stored.order.collection.toLowerCase() === incoming.collection.toLowerCase() &&
+        e.stored.order.tokenId === incoming.tokenId &&
+        e.stored.order.nonce < incoming.nonce,
+    )
+    .map((e) => e.id);
+}
 
 /** Pinata as the order index. Returns null when PINATA_JWT is unset, same as uploads. */
 export function pinataOrderIndex(env: Record<string, string | undefined> = process.env): OrderIndexLike | null {
@@ -128,19 +157,32 @@ export function pinataOrderIndex(env: Record<string, string | undefined> = proce
           seller: stored.order.seller,
         });
     },
-    async all() {
+    async list(q) {
       const { PinataSDK } = await import("pinata");
       const sdk = new PinataSDK({ pinataJwt: env.PINATA_JWT, pinataGateway: env.PINATA_GATEWAY });
-      const out: StoredOrder[] = [];
-      for await (const f of sdk.files.public.list().keyvalues({ [ORDER_TAG]: "1" })) {
+      const keyvalues: Record<string, string> = { [ORDER_TAG]: "1" };
+      if (q.collection) keyvalues.collection = q.collection;
+      if (q.tokenId !== undefined) keyvalues.tokenId = q.tokenId.toString();
+      if (q.seller) keyvalues.seller = q.seller;
+      const out: IndexedOrder[] = [];
+      // The iterator pages as it goes, so breaking at the cap is what actually bounds the work:
+      // slicing afterwards would already have fetched and parsed every pin in the index.
+      for await (const f of sdk.files.public.list().keyvalues(keyvalues)) {
+        if (out.length >= q.limit) break;
         try {
           const { data } = await sdk.gateways.public.get(f.cid);
-          out.push(parseStoredOrder(typeof data === "string" ? JSON.parse(data) : data));
+          out.push({ id: f.id, stored: parseStoredOrder(typeof data === "string" ? JSON.parse(data) : data) });
         } catch {
           // A pin we cannot read or parse is not a listing. Skip it rather than fail the whole feed.
         }
       }
       return out;
+    },
+    async remove(ids) {
+      if (!ids.length) return;
+      const { PinataSDK } = await import("pinata");
+      const sdk = new PinataSDK({ pinataJwt: env.PINATA_JWT, pinataGateway: env.PINATA_GATEWAY });
+      await sdk.files.public.delete(ids);
     },
   };
 }

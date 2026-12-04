@@ -1,8 +1,8 @@
 // JSON views for agents: what's for sale, open offers, collections and drops. Read-only, cached 30 s, bigint as strings.
-import { erc721Abi, type Address } from "viem";
+import { erc721Abi, isAddress, type Address } from "viem";
 import { soukMarketV2Abi } from "./abi";
 import { checkOrder } from "./orders";
-import { fillability, parseStoredOrder, pinataOrderIndex, verifyOrderSignature, type StoredOrder } from "./orderStore";
+import { fillability, parseStoredOrder, pinataOrderIndex, supersededIds, verifyOrderSignature, type StoredOrder } from "./orderStore";
 import { createMemo } from "./memo";
 import { collectionLabel, drops, listings, offers } from "./data";
 import { readerCtx } from "./server";
@@ -70,15 +70,18 @@ async function orderChainState(order: StoredOrder["order"], market: Address, now
 export async function openOrders(collection?: string): Promise<StoredOrder[]> {
   const ctx = readerCtx();
   if (!ctx.marketV2) return [];
+  // The memo is capped at 64 entries, so an unchecked query string could churn it and evict the
+  // real feeds. Anything that is not an address is not a collection, so there is nothing to show.
+  if (collection !== undefined && !isAddress(collection, { strict: false })) return [];
+  const filter = collection?.toLowerCase() as Address | undefined;
   const index = pinataOrderIndex();
   if (!index) throw new Error("order index not configured");
   const market = ctx.marketV2;
-  return ordersMemo.memo(collection?.toLowerCase() ?? "all", async () => {
+  return ordersMemo.memo(filter ?? "all", async () => {
     const now = BigInt(Math.floor(Date.now() / 1000));
     const out: StoredOrder[] = [];
-    for (const s of (await index.all()).slice(0, MAX_INDEX_SCAN)) {
+    for (const { stored: s } of await index.list({ limit: MAX_INDEX_SCAN, collection: filter })) {
       const o = s.order;
-      if (collection && o.collection !== collection.toLowerCase()) continue;
       // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
       if (!(await collectionLabel(o.collection))) continue;
       try {
@@ -126,6 +129,15 @@ export async function submitOrder(
     return { ok: false, error: "That token could not be read on-chain", status: 400 };
   }
   if (why) return { ok: false, error: why, status: 400 };
+
+  // Replace this seller's earlier orders for this token rather than piling up beside them.
+  const mine = await index.list({
+    limit: 50,
+    collection: stored.order.collection,
+    tokenId: stored.order.tokenId,
+    seller: stored.order.seller,
+  });
   await index.put(stored);
+  await index.remove(supersededIds(mine, stored.order));
   return { ok: true };
 }

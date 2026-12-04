@@ -3,7 +3,7 @@ import { hashTypedData, recoverAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { buildOrder, orderTypedData } from "../lib/orders";
 import { selectUnused } from "../lib/uploads";
-import { ORDER_TAG, fillability, parseStoredOrder, serializeStoredOrder, verifyOrderSignature } from "../lib/orderStore";
+import { ORDER_TAG, fillability, parseStoredOrder, serializeStoredOrder, supersededIds, verifyOrderSignature } from "../lib/orderStore";
 
 const MARKET = "0x00000000000000000000000000000000000000a1" as const;
 const COLLECTION = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
@@ -127,5 +127,29 @@ describe("the index does not collide with the uploads cleanup cron", () => {
     // listSoukFiles only ever returns souk-tagged pins, so an order pin is never even a candidate.
     expect(selectUnused([], [], Date.now())).toEqual([]);
     expect(selectUnused([{ id: "a", cid: "Qm1", createdAt: old }], [], Date.now())).toEqual(["a"]);
+  });
+});
+
+describe("the index does not grow forever", () => {
+  const other = "0x5add3ef02f9d0810a8936806e48eaad958ec0b77" as const;
+
+  // Every reprice signs a new order. Without pruning, the old pin stays for good: the feed hides it
+  // once it is unfillable, but the storage and the read cost keep climbing with every price change.
+  it("supersedes the seller's older pins for the same token", async () => {
+    const old100 = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
+    const old150 = { id: "p2", stored: await signed(fresh({ nonce: 150n })) };
+    const fresh200 = fresh({ nonce: 200n });
+    expect(supersededIds([old100, old150], fresh200).sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("leaves a newer pin alone, so a replayed older order cannot evict it", async () => {
+    const newer = { id: "p9", stored: await signed(fresh({ nonce: 300n })) };
+    expect(supersededIds([newer], fresh({ nonce: 200n }))).toEqual([]);
+  });
+
+  it("never touches another token or another seller", async () => {
+    const otherToken = { id: "t2", stored: await signed(fresh({ tokenId: 2n, nonce: 100n })) };
+    const otherCollection = { id: "c2", stored: await signed(fresh({ collection: other, nonce: 100n })) };
+    expect(supersededIds([otherToken, otherCollection], fresh({ nonce: 200n }))).toEqual([]);
   });
 });
