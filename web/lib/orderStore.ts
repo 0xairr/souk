@@ -99,3 +99,48 @@ export function fillability(order: SignedOrderFields, state: OnChainState): stri
   if (state.now >= order.expiry) return "expired";
   return null;
 }
+
+/**
+ * Tag the index pins carry. Deliberately NOT `souk`, which the uploads cleanup cron scans: that job
+ * unpins anything tagged `souk` and older than 48 hours that no drop image references, so an order
+ * stored under that tag would be deleted out from under the market two days after it was signed.
+ */
+export const ORDER_TAG = "soukOrder";
+
+export type OrderIndexLike = {
+  put(stored: StoredOrder): Promise<void>;
+  all(): Promise<StoredOrder[]>;
+};
+
+/** Pinata as the order index. Returns null when PINATA_JWT is unset, same as uploads. */
+export function pinataOrderIndex(env: Record<string, string | undefined> = process.env): OrderIndexLike | null {
+  if (!env.PINATA_JWT) return null;
+  return {
+    async put(stored) {
+      const { PinataSDK } = await import("pinata");
+      const sdk = new PinataSDK({ pinataJwt: env.PINATA_JWT, pinataGateway: env.PINATA_GATEWAY });
+      await sdk.upload.public
+        .json(serializeStoredOrder(stored))
+        .keyvalues({
+          [ORDER_TAG]: "1",
+          collection: stored.order.collection,
+          tokenId: stored.order.tokenId.toString(),
+          seller: stored.order.seller,
+        });
+    },
+    async all() {
+      const { PinataSDK } = await import("pinata");
+      const sdk = new PinataSDK({ pinataJwt: env.PINATA_JWT, pinataGateway: env.PINATA_GATEWAY });
+      const out: StoredOrder[] = [];
+      for await (const f of sdk.files.public.list().keyvalues({ [ORDER_TAG]: "1" })) {
+        try {
+          const { data } = await sdk.gateways.public.get(f.cid);
+          out.push(parseStoredOrder(typeof data === "string" ? JSON.parse(data) : data));
+        } catch {
+          // A pin we cannot read or parse is not a listing. Skip it rather than fail the whole feed.
+        }
+      }
+      return out;
+    },
+  };
+}

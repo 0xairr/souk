@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const out = new URL("../../contracts/out/", import.meta.url);
 const contracts = {
   soukMarketAbi: "SoukMarket",
+  soukMarketV2Abi: "SoukMarketV2",
   soukLaunchpadAbi: "SoukLaunchpad",
   soukDropAbi: "SoukDrop",
   soukChestsAbi: "SoukChests",

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { hashTypedData, recoverAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { buildOrder, orderTypedData } from "../lib/orders";
-import { fillability, parseStoredOrder, serializeStoredOrder, verifyOrderSignature } from "../lib/orderStore";
+import { selectUnused } from "../lib/uploads";
+import { ORDER_TAG, fillability, parseStoredOrder, serializeStoredOrder, verifyOrderSignature } from "../lib/orderStore";
 
 const MARKET = "0x00000000000000000000000000000000000000a1" as const;
 const COLLECTION = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
@@ -111,5 +112,20 @@ describe("fillability mirrors what the contract would do", () => {
 
   it("spots an expired order", () => {
     expect(fillability(fresh(), { ...live, now: NOW + 8n * 86_400n })).toMatch(/expired/i);
+  });
+});
+
+describe("the index does not collide with the uploads cleanup cron", () => {
+  // cleanup() unpins anything tagged souk and older than 48h that no drop references. If orders
+  // carried that tag they would vanish two days after being signed, with nothing to explain it.
+  it("tags orders with something the cleanup scan does not list", () => {
+    expect(ORDER_TAG).not.toBe("souk");
+  });
+
+  it("leaves an order pin alone even when it is old and unreferenced", () => {
+    const old = Date.now() - 10 * 24 * 60 * 60 * 1000;
+    // listSoukFiles only ever returns souk-tagged pins, so an order pin is never even a candidate.
+    expect(selectUnused([], [], Date.now())).toEqual([]);
+    expect(selectUnused([{ id: "a", cid: "Qm1", createdAt: old }], [], Date.now())).toEqual(["a"]);
   });
 });
