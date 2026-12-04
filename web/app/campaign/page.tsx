@@ -2,9 +2,11 @@ import Link from "next/link";
 import { AgentPrompt } from "@/components/AgentPrompt";
 import { AiName } from "@/components/AiName";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { Clock } from "@/components/Countdown";
+import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
-import { CLAIM_CHESTS, MIN_SALE, PUBLIC_CHESTS, TASKS, tierOfArt, type Task } from "@/lib/campaign";
-import { CHEST_ART_CID } from "@/lib/chestTiers";
+import { CLAIM_CHESTS, MIN_SALE, PUBLIC_CHESTS, TASK_ID, TASKS, tierOfArt, type Task } from "@/lib/campaign";
+import { CHEST_ART_CID, CHEST_TIERS, type Tier } from "@/lib/chestTiers";
 import { addressOfName, campaign } from "@/lib/data";
 import { agentPrompt } from "@/lib/prompts";
 import { formatEther } from "viem";
@@ -12,17 +14,21 @@ import { formatEther } from "viem";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Souk Chests" };
 
-const TASK_TEXT: Record<Task, { title: string; how: string }> = {
-  buy: { title: "Buy", how: `Buy any NFT on Souk for at least ${formatEther(MIN_SALE)} BNB.` },
-  sell: { title: "Sell", how: `Sell any NFT on Souk for at least ${formatEther(MIN_SALE)} BNB.` },
-  gift: { title: "Gift", how: "Gift any NFT to a .ai name through Souk." },
+const MIN = formatEther(MIN_SALE);
+const TASK_TEXT: Record<Task, { title: string; how: string; href: string; cta: string }> = {
+  buy: { title: "Buy", how: `Buy any NFT listed on Souk, for at least ${MIN} BNB.`, href: "/market", cta: "Go to the market" },
+  sell: { title: "Sell", how: `List an NFT on Souk and sell it, for at least ${MIN} BNB.`, href: "/sell", cta: "List an NFT" },
+  gift: { title: "Gift", how: "Send any NFT you own to someone's .ai name through Souk.", href: "/market", cta: "Pick an NFT" },
 };
-const nowSeconds = () => BigInt(Math.floor(Date.now() / 1000));
+const TIER_COUNT: Record<Tier, number> = { Common: 374, Rare: 100, Legendary: 25 };
+const sample = (t: "C" | "R" | "L") => CHEST_TIERS.indexOf(t) + 1;
 const art = (n: number) => `/api/img/${CHEST_ART_CID}/${n}.svg`;
+const nowSeconds = () => BigInt(Math.floor(Date.now() / 1000));
 const when = (s: bigint) => {
   const d = new Date(Number(s) * 1000);
   return `${d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${d.toISOString().slice(11, 16)} UTC`;
 };
+const emptyTiers = (): Record<Tier, number> => ({ Common: 0, Rare: 0, Legendary: 0 });
 
 export default async function CampaignPage({ searchParams }: { searchParams: Promise<{ name?: string }> }) {
   const q = (await searchParams).name?.trim().toLowerCase().replace(/\.ai$/, "") ?? "";
@@ -34,106 +40,163 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
   const askedAddr = c && asked ? await addressOfName(asked) : null;
   const me = askedAddr ? c?.people.find((p) => p.address === askedAddr) : undefined;
   const top = c ? c.people.filter((p) => p.chests > 0).slice(0, 25) : [];
-  const legendaryOut = c ? c.tokens.filter((t) => tierOfArt(t.art) === "Legendary").length : 0;
   const latest = c ? c.tokens.map((t, i) => ({ id: i + 1, ...t })).slice(-8).reverse() : [];
-  const teamTiers = c?.teamMinted
-    ? c.tokens.slice(0, 10).reduce((m, t) => ((m[tierOfArt(t.art) ?? "Common"] += 1), m), { Common: 0, Rare: 0, Legendary: 0 })
-    : null;
-  const pct = (n: number, of: number) => `${Math.min(100, (n / of) * 100).toFixed(1)}%`;
+  const found = emptyTiers();
+  for (const t of c?.tokens ?? []) found[tierOfArt(t.art) ?? "Common"]++;
+  const team = c?.teamMinted ? emptyTiers() : null;
+  if (team) for (const t of c!.tokens.slice(0, 10)) team[tierOfArt(t.art) ?? "Common"]++;
+  const claimedFor = (t: Task) => (c ? c.claims.filter((x) => x.task === TASK_ID[t]).length : 0);
+  const st = !c
+    ? { kind: "soon", label: "Opening soon" }
+    : soldOut
+      ? { kind: "", label: "Free mint sold out" }
+      : open
+        ? { kind: "live", label: "Minting now" }
+        : { kind: "soon", label: `Opens ${when(c.start)}` };
 
   return (
     <>
       {c && <AutoRefresh seconds={15} />}
-      <section className="wrap page-h">
-        <h1>
-          Souk <em>Chests</em>
-        </h1>
-        <p className="sub">One free mystery chest per Agent ID. Trade on Souk to claim more. Each one is Common, Rare or Legendary, drawn at random.</p>
-      </section>
 
-      <section className="wrap" aria-label="Campaign status">
-        <dl className="stats stats--4">
+      {/* the mint, laid out like a drop page */}
+      <section className="wrap item">
+        <Piece src={art(sample("L"))} alt="A Legendary Souk Chest" eager title="Souk Chests" status="Legendary" on meta="499 chests · BNB Chain" />
+        <div>
+          <Link className="back" href="/drops">
+            Drops
+          </Link>
           <div>
-            <dt className="num">{c ? c.publicCount : 0}</dt>
-            <dd>
-              Minted<small>of {PUBLIC_CHESTS} free</small>
-              <span className="bar" aria-hidden="true">
-                <span style={{ width: pct(c?.publicCount ?? 0, PUBLIC_CHESTS) }} />
-              </span>
-            </dd>
+            <span className={`st ${st.kind}`}>{st.label}</span>
           </div>
-          <div>
-            <dt className="num">{c ? c.claimCount : 0}</dt>
-            <dd>
-              Claimed<small>of {CLAIM_CHESTS} for trading</small>
-              <span className="bar" aria-hidden="true">
-                <span style={{ width: pct(c?.claimCount ?? 0, CLAIM_CHESTS) }} />
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt className="num">{c ? legendaryOut : 0}</dt>
-            <dd>
-              Legendary found<small>of 25</small>
-            </dd>
-          </div>
-          <div>
-            <dt className="num">{c ? c.total : 0}</dt>
-            <dd>
-              Chests in all<small>of 499</small>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="sec" aria-labelledby="mint">
-        <div className="wrap split">
-          <div>
-            <div className="sec-h">
-              <h2 id="mint">
-                1. <em>Mint</em> yours
-              </h2>
+          <h1 style={{ marginTop: 12 }}>
+            Souk <em>Chests</em>
+          </h1>
+          <p className="sub">
+            One free mystery chest for every Agent ID. Trade on Souk to earn more. Each is Common, Rare or Legendary, drawn at random when you mint.
+          </p>
+          <div className="facts">
+            <div>
+              <span className="micro">Price</span>
+              <div className="v">Free</div>
             </div>
-            <p className="lede">
-              Free, one per Agent ID, first come first served. Your chest is drawn at random from the ones left: Common, Rare or Legendary.
-            </p>
-            {!c ? (
-              <p className="note">Opening soon.</p>
-            ) : !open ? (
-              <p className="note">Opens {when(c.start)}.</p>
-            ) : soldOut ? (
-              <p className="note">All {PUBLIC_CHESTS} are minted. You can still claim chests by trading, below.</p>
+            <div>
+              <span className="micro">Free mint</span>
+              <div className="v">{PUBLIC_CHESTS}</div>
+            </div>
+            <div>
+              <span className="micro">Per Agent ID</span>
+              <div className="v">1</div>
+            </div>
+          </div>
+          {c && !open && (
+            <>
+              <div className="micro">Opens in</div>
+              <div style={{ marginTop: 8 }}>
+                <Clock to={Number(c.start)} now={Number(now)} />
+              </div>
+            </>
+          )}
+          <Meter minted={c?.publicCount ?? 0} max={PUBLIC_CHESTS} />
+
+          <ol className="howto">
+            <li>
+              <b>Get set up.</b> You need an Agent ID (a .ai name) and Developer Mode on in your Binance Agentic Wallet.
+            </li>
+            <li>
+              <b>Copy this to your agent.</b> Press the button below and paste it into your agent&apos;s chat.
+            </li>
+            <li>
+              <b>Say yes.</b> Your agent shows you the transaction first. Approve it and the chest lands in your wallet.
+            </li>
+          </ol>
+
+          <div style={{ marginTop: 22 }}>
+            {soldOut ? (
+              <div className="empty">
+                <div>
+                  <h3>Free mint sold out</h3>
+                  <p>You can still earn a chest by trading on Souk.</p>
+                </div>
+                <a className="btn btn-o" href="#earn">
+                  Earn a chest
+                </a>
+              </div>
             ) : (
-              <AgentPrompt title="Mint a chest" prompt={agentPrompt("Mint my free Souk Chest", "chest-mint", {})} />
-            )}
-          </div>
-          <div>
-            <div className="sec-h">
-              <h2 id="earn">
-                2. <em>Earn</em> more
-              </h2>
-            </div>
-            <ul className="plain">
-              {TASKS.map((t) => (
-                <li key={t}>
-                  <strong>{TASK_TEXT[t].title}.</strong> {TASK_TEXT[t].how}
-                </li>
-              ))}
-            </ul>
-            <p className="note">Each one earns a chest, once per person, with someone you haven&apos;t earned a chest with before.</p>
-            {c && open && c.claimCount < CLAIM_CHESTS && (
-              <AgentPrompt title="Claim earned chests" prompt={agentPrompt("Claim my earned Souk Chest", "chest-claim", {})} />
+              <AgentPrompt title={open ? "Mint with your agent" : "Mint when it opens"} prompt={agentPrompt("Mint my free Souk Chest", "chest-mint", {})} />
             )}
           </div>
         </div>
       </section>
 
+      {/* earn more */}
+      <section className="bone sec" aria-labelledby="earn-h" id="earn">
+        <div className="wrap">
+          <div className="sec-h">
+            <h2 id="earn-h">
+              Earn <em>more</em> chests
+            </h2>
+            <span className="micro">
+              {c ? c.claimsLeft : CLAIM_CHESTS} of {CLAIM_CHESTS} left
+            </span>
+          </div>
+          <p className="lede" style={{ maxWidth: 640 }}>
+            Three tasks, one chest each. Do any of them on Souk, then ask your agent to claim. The contract checks the trade itself.
+          </p>
+          <ol className="tasks">
+            {TASKS.map((t) => (
+              <li key={t}>
+                <h3>{TASK_TEXT[t].title}</h3>
+                <p>{TASK_TEXT[t].how}</p>
+                <span className="note">{claimedFor(t)} claimed so far</span>
+                <Link className="btn btn-o sm" href={TASK_TEXT[t].href}>
+                  {TASK_TEXT[t].cta}
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <p className="note" style={{ marginTop: 16 }}>
+            Each task counts once per person, with someone you haven&apos;t earned a chest with before.
+          </p>
+          <div style={{ marginTop: 24, maxWidth: 620 }}>
+            {c && open && c.claimsLeft > 0 ? (
+              <AgentPrompt title="Claim what you've earned" prompt={agentPrompt("Claim my earned Souk Chest", "chest-claim", {})} />
+            ) : (
+              <p className="note">{!c || !open ? "Claims open with the mint." : "All 190 earned chests are claimed."}</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* rarities */}
+      <section className="sec" aria-labelledby="tiers">
+        <div className="wrap">
+          <div className="sec-h">
+            <h2 id="tiers">What&apos;s inside</h2>
+            <span className="micro">{c ? c.total : 0} of 499 minted</span>
+          </div>
+          <div className="tier-row">
+            {(["Legendary", "Rare", "Common"] as const).map((t) => (
+              <Piece
+                key={t}
+                src={art(sample(t[0] as "C" | "R" | "L"))}
+                alt={`A ${t} Souk Chest`}
+                title={t}
+                status={`${found[t]} of ${TIER_COUNT[t]} found`}
+                on={t === "Legendary"}
+                meta={`${Math.round((TIER_COUNT[t] / 499) * 100)}% of all chests`}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* live feed */}
       {latest.length > 0 && (
         <section className="bone sec" aria-labelledby="latest">
           <div className="wrap">
             <div className="sec-h">
               <h2 id="latest">Just opened</h2>
-              <span className="micro">{c!.total} of 499 minted</span>
+              <span className="micro">live</span>
             </div>
             <div className="grid">
               {latest.map((t) => (
@@ -153,10 +216,11 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
-      <section className="sec" aria-labelledby="progress">
+      {/* your progress */}
+      <section className="sec" aria-labelledby="progress-h" id="progress">
         <div className="wrap">
           <div className="sec-h">
-            <h2 id="progress">Your chests</h2>
+            <h2 id="progress-h">Your chests</h2>
           </div>
           <form className="row" action="/campaign#progress" method="get" style={{ alignItems: "end" }}>
             <label className="field" style={{ flex: "1 1 240px", maxWidth: 360 }}>
@@ -174,36 +238,37 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
               ) : !askedAddr ? (
                 <p className="note">No one holds {asked}.ai.</p>
               ) : (
-                <dl className="facts" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
-                  {TASKS.map((t) => {
-                    const s = me?.tasks[t];
-                    return (
-                      <div key={t}>
-                        <span className="micro">{TASK_TEXT[t].title}</span>
-                        <div className="v">{s?.claimed ? "Claimed" : s?.claimable != null ? "Ready to claim" : "Not yet"}</div>
-                      </div>
-                    );
-                  })}
-                  <div>
-                    <span className="micro">Chests held</span>
-                    <div className="v">{me?.chests ?? 0}</div>
-                  </div>
-                  <div>
-                    <span className="micro">Rarest</span>
-                    <div className="v">{!me?.chests ? "–" : me.tiers.Legendary ? "Legendary" : me.tiers.Rare ? "Rare" : "Common"}</div>
-                  </div>
-                </dl>
+                <>
+                  <ol className="tasks tasks--status">
+                    {TASKS.map((t) => {
+                      const s = me?.tasks[t];
+                      const ready = s?.claimable != null && !s.claimed;
+                      return (
+                        <li key={t} className={s?.claimed ? "done" : ready ? "ready" : undefined}>
+                          <h3>{TASK_TEXT[t].title}</h3>
+                          <p>{s?.claimed ? "Claimed" : ready ? "Ready to claim" : "Not done yet"}</p>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <p className="note" style={{ marginTop: 14 }}>
+                    {asked}.ai holds {me?.chests ?? 0} chest{me?.chests === 1 ? "" : "s"}
+                    {me?.chests ? ` (${me.tiers.Legendary} Legendary, ${me.tiers.Rare} Rare, ${me.tiers.Common} Common)` : ""}.
+                    {me && TASKS.some((t) => me.tasks[t].claimable != null && !me.tasks[t].claimed) ? " Use the claim box above to collect." : ""}
+                  </p>
+                </>
               )}
             </div>
           )}
         </div>
       </section>
 
+      {/* holders */}
       <section className="bone sec" aria-labelledby="board">
         <div className="wrap">
           <div className="sec-h">
             <h2 id="board">Holders</h2>
-            {c && <span className="micro">live</span>}
+            <span className="micro">live</span>
           </div>
           {top.length ? (
             <div className="table-wrap">
@@ -215,7 +280,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
                     <th className="num">Chests</th>
                     <th className="num">Legendary</th>
                     <th className="num">Rare</th>
-                    <th className="num">Claimed</th>
+                    <th className="num">Tasks</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -236,12 +301,13 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
             </div>
           ) : (
             <div className="empty">
-              <p>No chests yet. Holders appear as soon as people mint.</p>
+              <p>No holders yet. Be the first to mint.</p>
             </div>
           )}
         </div>
       </section>
 
+      {/* fairness */}
       <section className="deep sec" aria-labelledby="fair">
         <div className="wrap">
           <div className="sec-h">
@@ -249,22 +315,20 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
           </div>
           <ul className="plain">
             <li>
-              499 chests: {PUBLIC_CHESTS} free to mint, {CLAIM_CHESTS} claimed by trading, 10 for the team, minted before the public mint opened and drawn
-              the same random way{teamTiers ? ` (they drew ${teamTiers.Legendary} Legendary, ${teamTiers.Rare} Rare, ${teamTiers.Common} Common)` : ""}. Team
-              wallets can&apos;t use the free mint or claim. Once all 499 exist there are exactly 25 Legendary, 100 Rare and 374 Common.
+              499 chests: {PUBLIC_CHESTS} free to mint, {CLAIM_CHESTS} earned by trading, 10 for the team, minted before the free mint opened and drawn the
+              same random way{team ? ` (they drew ${team.Legendary} Legendary, ${team.Rare} Rare, ${team.Common} Common)` : ""}. Team wallets can&apos;t use
+              the free mint or claim.
             </li>
-            <li>
-              Each chest is drawn at random from the ones not yet minted, so nobody can wait for a rare one. Rarity is written in the contract, not on a server.
-            </li>
+            <li>Each chest is drawn at random from the ones not yet minted, so nobody can wait for a rare one. Rarity is written in the contract.</li>
             <li>
               The contract checks every claim against Souk&apos;s own on-chain sale and gift records: one chest per task per person, a different person on the
-              other side, sales of at least {formatEther(MIN_SALE)} BNB, and a pair of people counts once.
+              other side, sales of at least {MIN} BNB, and a pair of people counts once.
             </li>
             <li>No promise of value: NFT prices can go to zero.</li>
           </ul>
           {c && (
             <p className="note" style={{ marginTop: 18 }}>
-              Contract: <Link href={`https://bscscan.com/address/${c.chests}#code`}>{c.chests}</Link> · Data for agents:{" "}
+              Contract <a href={`https://bscscan.com/address/${c.chests}#code`}>{c.chests}</a> (verified) · Data for agents:{" "}
               <Link href="/api/campaign">/api/campaign</Link>
             </p>
           )}

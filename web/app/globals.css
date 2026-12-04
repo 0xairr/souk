@@ -2010,30 +2010,93 @@ footer.foot {
   }
 }
 
-/* campaign: progress bar under a stat, and a two-column section */
-.bar {
-  display: block;
-  height: 3px;
-  margin-top: 10px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
+/* ---------- Souk Chests campaign ---------- */
+.howto {
+  list-style: none;
+  counter-reset: h;
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
 }
-.bar > span {
-  display: block;
-  height: 100%;
-  background: var(--amber);
-  transition: width 0.6s ease;
+.howto li {
+  counter-increment: h;
+  position: relative;
+  padding: 12px 0 12px 34px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg2);
+  font-size: 13px;
+  line-height: 1.5;
 }
-.split {
+.howto li::before {
+  content: "0" counter(h);
+  position: absolute;
+  left: 0;
+  top: 13px;
+  font-size: 12px;
+  color: var(--amber);
+}
+.howto b {
+  color: var(--fg);
+  font-weight: 500;
+}
+.tasks {
+  list-style: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 56px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 26px;
+  counter-reset: t;
 }
-.split > div > :last-child {
-  margin-top: 18px;
+.tasks li {
+  counter-increment: t;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--line);
+  padding: 22px 22px 24px;
+}
+.tasks li::before {
+  content: "0" counter(t);
+  font-size: 12px;
+  color: var(--fg2);
+}
+.tasks h3 {
+  font: 400 34px/1 var(--serif);
+}
+.tasks p {
+  color: var(--fg2);
+  font-size: 13px;
+  flex: 1;
+}
+.tasks .btn {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.tasks--status li {
+  padding: 16px 18px;
+}
+.tasks--status h3 {
+  font-size: 26px;
+}
+.tasks--status li.ready {
+  border-color: var(--amber);
+}
+.tasks--status li.ready p {
+  color: var(--amber);
+}
+.tasks--status li.done p {
+  color: var(--fg);
+}
+.tier-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(20px, 3vw, 40px);
 }
 @media (max-width: 860px) {
-  .split {
+  .tasks,
+  .tier-row {
     grid-template-columns: 1fr;
-    gap: 40px;
+  }
+  .tier-row > .piece {
+    max-width: 420px;
   }
 }
