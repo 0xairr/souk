@@ -7,6 +7,7 @@ import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
 import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { multicallAll, type ReaderCtx } from "./chain";
 import { nameRisk } from "./prompts";
+import { tierOfArt } from "./campaign";
 import { dropVersion, isSoukDrop, readDropInfo } from "./drops";
 
 export const PLAN_ACTIONS = [
@@ -366,10 +367,29 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     if (days < 1 || days > 30) return fail(action, "BAD_DAYS", "Offers must last between 1 and 30 days.");
   }
   const needsToken = ["list", "buy", "cancel", "set-price", "offer", "accept", "gift"].includes(action);
-  const tokenId = needsToken ? uint(p, "tokenId") : 0n;
+  // list or gift "my Souk Chest" with no tokenId: use a chest this wallet holds (a new holder rarely knows its number)
+  const autoChest =
+    (action === "list" || action === "gift") &&
+    !p.get("tokenId")?.trim() && !!p.get("collection")?.trim() &&
+    p.get("collection")?.trim().toLowerCase() === loadConfig().chests?.toLowerCase();
+  let tokenId = needsToken && !autoChest ? uint(p, "tokenId") : 0n;
   const collection = ["list", "buy", "cancel", "set-price", "offer", "collection-offer", "gift"].includes(action)
     ? addr(p, "collection")
     : (zeroAddress as Address);
+  let pickedNote: string | undefined;
+  if (autoChest) {
+    const { campaign } = await import("./data");
+    const mine = ((await campaign())?.tokens ?? []).map((tk, i) => ({ id: BigInt(i + 1), tier: tierOfArt(tk.art), owner: tk.owner })).filter((tk) => tk.owner.toLowerCase() === from.toLowerCase());
+    // only a Common is picked for you; a Rare or Legendary is listed or given only when asked for by number
+    const pick = mine.find((tk) => tk.tier === "Common");
+    if (!mine.length) return fail(action, "NOT_OWNER", "No Souk Chest found in this wallet. If you just minted, try again in a minute.");
+    if (!pick) {
+      const list = mine.map((tk) => `${tk.tier} #${tk.id}`).join(", ");
+      return fail(action, "PICK_ONE", `Your chests are ${list}, none Common, so none was picked for you. To use one, add tokenId (and for a sale, choose your own price).`);
+    }
+    tokenId = pick.id;
+    pickedNote = `Picked your Common chest #${pick.id}${mine.length > 1 ? ` (you hold ${mine.length}; add tokenId to choose another)` : ""}.`;
+  }
   const reservedFor = p.get("reservedFor")?.trim().replace(/\.ai$/, "") || undefined;
   if (reservedFor !== undefined && !/^[a-z0-9]{1,64}$/.test(reservedFor)) {
     throw new PlanInputError("reservedFor must be a .ai name like bob");
@@ -417,6 +437,8 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
   const describe = async (c: Address): Promise<{ subject: string; warnings: string[]; untrustedName?: string }> => {
     const v = ctx.verified.find((x) => x.address === c);
     if (v) return { subject: v.name, warnings: [RISK_WARNING] };
+    // Souk's own campaign contract: fixed name, no owner
+    if (c.toLowerCase() === loadConfig().chests?.toLowerCase()) return { subject: "Souk Chest", warnings: [RISK_WARNING] };
     if (await isDrop(c)) {
       const info = await infoOf(c);
       const risk = nameRisk(info.name, ctx.verified.map((x) => x.name));
@@ -463,7 +485,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       const summary =
         `List ${d.subject} #${tokenId} on Souk for ${fmt(price)} BNB. It moves into the Souk market contract until sold or cancelled; you can cancel any time. No approval needed.` +
         (reservedFor ? ` Only ${reservedFor}.ai can buy it.` : "");
-      return done(summary, buildListTx(ctx.market, { from, collection, tokenId, price, reservedFor }), [...d.warnings, ESCROW_NOTE], d.untrustedName);
+      return done(summary, buildListTx(ctx.market, { from, collection, tokenId, price, reservedFor }), [...(pickedNote ? [pickedNote] : []), ...d.warnings, ESCROW_NOTE], d.untrustedName);
     }
     case "gift": {
       const owner = await ownerOf(collection, tokenId);
@@ -479,7 +501,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       return done(
         `Give ${d.subject} #${tokenId} to ${giftTo}.ai for free. Souk looks up who owns ${giftTo}.ai on-chain and sends it straight to them. A gift can't be undone.`,
         buildGiftTx(ctx.market, { from, collection, tokenId, to: giftTo }),
-        d.warnings,
+        [...(pickedNote ? [pickedNote] : []), ...d.warnings],
         d.untrustedName,
       );
     }

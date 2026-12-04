@@ -7,7 +7,7 @@ import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
 import { CLAIM_CHESTS, MIN_SALE, PUBLIC_CHESTS, TASK_ID, TASKS, tierOfArt, type Task } from "@/lib/campaign";
 import { CHEST_ART_CID, CHEST_TIERS, type Tier } from "@/lib/chestTiers";
-import { addressOfName, campaign } from "@/lib/data";
+import { addressOfName, campaign, listings } from "@/lib/data";
 import { agentPrompt } from "@/lib/prompts";
 import { formatEther } from "viem";
 
@@ -16,9 +16,9 @@ export const metadata = { title: "Souk Chests" };
 
 const MIN = formatEther(MIN_SALE);
 const TASK_TEXT: Record<Task, { title: string; how: string; href: string; cta: string }> = {
-  buy: { title: "Buy", how: `Buy any NFT listed on Souk, for at least ${MIN} BNB.`, href: "/market", cta: "Go to the market" },
-  sell: { title: "Sell", how: `List an NFT on Souk and sell it, for at least ${MIN} BNB.`, href: "/sell", cta: "List an NFT" },
-  gift: { title: "Gift", how: "Send any NFT you own to someone's .ai name through Souk.", href: "/market", cta: "Pick an NFT" },
+  buy: { title: "Buy", how: `Buy any NFT on Souk for at least ${MIN} BNB. A chest someone listed counts.`, href: "/market", cta: "Go to the market" },
+  sell: { title: "Sell", how: `Sell any NFT on Souk for at least ${MIN} BNB. Your chest counts.`, href: "/sell", cta: "List an NFT" },
+  gift: { title: "Gift", how: "Send any NFT you own to a friend's .ai name through Souk. They keep it, you earn a chest.", href: "/market", cta: "Pick an NFT" },
 };
 const TIER_COUNT: Record<Tier, number> = { Common: 374, Rare: 100, Legendary: 25 };
 const sample = (t: "C" | "R" | "L") => CHEST_TIERS.indexOf(t) + 1;
@@ -35,6 +35,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
   const q = (await searchParams).name?.trim().toLowerCase().replace(/\.ai$/, "") ?? "";
   const asked = /^[a-z0-9]{1,64}$/.test(q) ? q : "";
   const c = await campaign();
+  const forSale = c ? (await listings().catch(() => [])).filter((l) => l.collection.toLowerCase() === c.chests.toLowerCase()) : [];
   const now = nowSeconds();
   const open = !!c && now >= c.start;
   const soldOut = !!c && c.publicCount >= PUBLIC_CHESTS;
@@ -140,9 +141,31 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
               {c ? c.claimsLeft : CLAIM_CHESTS} of {CLAIM_CHESTS} left
             </span>
           </div>
-          <p className="lede" style={{ maxWidth: 640 }}>
-            Three tasks, one chest each. Do any of them on Souk, then ask your agent to claim. The contract checks the trade itself.
+          <p className="lede" style={{ maxWidth: 680 }}>
+            The quickest way: list the chest you minted. When someone buys it, you <em>both</em> earn a new chest, you for
+            selling and them for buying. Each new chest is drawn at random, so it can be Rare or Legendary.
           </p>
+          {c && open && (
+            <ol className="howto" style={{ marginTop: 28 }}>
+              <li>
+                <b>List your chest for {MIN} BNB.</b> Your agent picks a Common chest (never a Rare or Legendary) and shows the transaction before
+                anything is sent.
+                <div style={{ marginTop: 12, maxWidth: 620 }}>
+                  <AgentPrompt title="List my chest" prompt={agentPrompt(`List my Souk Chest for ${MIN} BNB`, "list", { collection: c.chests, price: MIN })} />
+                </div>
+              </li>
+              <li>
+                <b>Buy someone else&apos;s.</b> {forSale.length ? `${forSale.length} chest${forSale.length === 1 ? " is" : "s are"} for sale right now.` : "None listed yet; be the first to list."}{" "}
+                <Link href={`/c/${c.chests}`}>See chests for sale</Link>
+              </li>
+              <li>
+                <b>Claim.</b> Once a sale or gift goes through, ask your agent to claim. It finds what you earned.
+              </li>
+            </ol>
+          )}
+          <h3 className="micro" style={{ marginTop: 40 }}>
+            All three tasks, one chest each
+          </h3>
           <ol className="tasks">
             {TASKS.map((t) => (
               <li key={t}>
@@ -156,7 +179,8 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
             ))}
           </ol>
           <p className="note" style={{ marginTop: 16 }}>
-            Each task counts once per person, with someone you haven&apos;t earned a chest with before.
+            Each task counts once per person, with someone you haven&apos;t earned a chest with before. Trades with Souk&apos;s own
+            wallets don&apos;t count. Sellers set their own prices; a chest has no guaranteed value, so only spend what you&apos;re fine losing.
           </p>
           <div style={{ marginTop: 24, maxWidth: 620 }}>
             {c && open && c.claimsLeft > 0 ? (

@@ -2,7 +2,7 @@
 import { ESCROW_NOTE, PLAN_ACTIONS, RISK_WARNING, type PlanAction } from "./plan";
 
 export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> = {
-  list: { params: "collection, tokenId, price (BNB), reservedFor (optional .ai name)", does: "List an NFT you own; it moves into the market until sold or cancelled" },
+  list: { params: "collection, tokenId (optional for Souk Chests: a Common chest the wallet holds is picked; Rare and Legendary only by number), price (BNB), reservedFor (optional .ai name)", does: "List an NFT you own; it moves into the market until sold or cancelled" },
   buy: { params: "collection, tokenId, price (BNB the user agreed to; strongly recommended)", does: "Buy a listed NFT for its exact price; refused with PRICE_CHANGED if the price moved" },
   cancel: { params: "collection, tokenId", does: "Cancel your listing; the NFT comes back" },
   "set-price": { params: "collection, tokenId, price (BNB)", does: "Change the price of your listing" },
@@ -18,7 +18,7 @@ export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> =
   reveal: { params: "drop, image, imageExt, perTokenImage", does: "Creator only, for drops created revealable: replace the art once; it is locked afterwards" },
   "chest-mint": { params: "(none)", does: "Mint your free Souk Chest: one per Agent ID, drawn at random (Common, Rare or Legendary)" },
   "chest-claim": { params: "task (optional: buy, sell or gift)", does: "Claim a Souk Chest you earned by buying, selling or gifting on Souk; Souk finds the qualifying trade or gift for you" },
-  gift: { params: "collection, tokenId, to (.ai name, e.g. alice)", does: "Give an NFT you own to a .ai name; Souk resolves the name on-chain, so nobody handles an address. It can't be undone" },
+  gift: { params: "collection, tokenId (optional for Souk Chests, as in list), to (.ai name, e.g. alice)", does: "Give an NFT you own to a .ai name; Souk resolves the name on-chain, so nobody handles an address. It can't be undone" },
 };
 
 export type DocsCtx = { site: string; market: string; launchpad: string; genesis?: string };
@@ -39,7 +39,8 @@ Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment,
 
 const CAMPAIGN = (site: string) => `Souk Chests are free mystery chests for Agent ID holders: one free mint per Agent ID (299 in all), plus one chest each for buying, selling and gifting on Souk (190 in all), claimed straight from the contract. Each chest is drawn at random: Common, Rare or Legendary.
 - Mint: the \`chest-mint\` action. Claim earned chests: the \`chest-claim\` action (Souk finds the qualifying trade or gift; repeat it for each one).
-- A sale counts at ≥ 0.001 BNB; the other side must be someone you haven't earned a chest with before.
+- A sale counts at ≥ 0.001 BNB; the other side must be someone you haven't earned a chest with before. Trades with Souk's own wallets don't count.
+- Easiest way to earn: list the chest you minted (\`list\` with collection = the Souk Chests contract, price=0.001, no tokenId). When someone buys it, the seller claims a Sell chest and the buyer a Buy chest. Chests for sale: the collection page or \`GET ${site}/api/listings\`. A chest has no guaranteed value; say so if the user asks about price.
 - Progress for a name: \`GET ${site}/api/campaign?name=<handle without .ai>\`. Totals and holders: \`GET ${site}/api/campaign\`. Page: ${site}/campaign.`;
 
 const SAFETY = (site: string) => `1. Check Developer Mode: run \`baw wallet settings --json\`. \`devMode.enabled\` must be true and \`devMode.expiresAt\` in the future. If not, tell the user to turn on Developer Mode in the Binance App (Agentic Wallet, Settings, Developer Mode) and wait until they say it is on.
