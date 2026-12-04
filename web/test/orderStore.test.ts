@@ -3,7 +3,7 @@ import { hashTypedData, recoverAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { buildOrder, orderTypedData } from "../lib/orders";
 import { selectUnused } from "../lib/uploads";
-import { ORDER_TAG, fillability, parseStoredOrder, serializeStoredOrder, supersededIds, verifyOrderSignature } from "../lib/orderStore";
+import { ORDER_TAG, fillability, pickLiveOrder, parseStoredOrder, serializeStoredOrder, supersededIds, verifyOrderSignature } from "../lib/orderStore";
 
 const MARKET = "0x00000000000000000000000000000000000000a1" as const;
 const COLLECTION = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
@@ -164,5 +164,30 @@ describe("pruning only removes orders the chain has actually retired", () => {
     const otherToken = { id: "t2", stored: await signed(fresh({ tokenId: 2n, nonce: 100n })) };
     const otherCollection = { id: "c2", stored: await signed(fresh({ collection: other, nonce: 100n })) };
     expect(supersededIds([otherToken, otherCollection], fresh({ nonce: 200n }), 999n)).toEqual([]);
+  });
+});
+
+describe("choosing which order a buyer should fill", () => {
+  it("picks the newest order that is actually fillable", async () => {
+    const a = { id: "a", stored: await signed(fresh({ nonce: 100n, price: 5n })) };
+    const b = { id: "b", stored: await signed(fresh({ nonce: 200n, price: 9n })) };
+    expect(pickLiveOrder([a, b], 0n, NOW + 60n)?.order.nonce).toBe(200n);
+  });
+
+  it("skips orders the chain has retired", async () => {
+    const retired = { id: "a", stored: await signed(fresh({ nonce: 100n })) };
+    const live = { id: "b", stored: await signed(fresh({ nonce: 200n })) };
+    expect(pickLiveOrder([retired, live], 150n, NOW + 60n)?.order.nonce).toBe(200n);
+    expect(pickLiveOrder([retired], 150n, NOW + 60n)).toBeNull();
+  });
+
+  it("skips expired and not-yet-started orders", async () => {
+    const o = { id: "a", stored: await signed(fresh({ nonce: 100n })) };
+    expect(pickLiveOrder([o], 0n, NOW + 8n * 86_400n)).toBeNull();
+    expect(pickLiveOrder([o], 0n, NOW - 60n)).toBeNull();
+  });
+
+  it("has nothing to pick from an empty index", () => {
+    expect(pickLiveOrder([], 0n, NOW)).toBeNull();
   });
 });

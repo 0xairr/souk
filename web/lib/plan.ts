@@ -3,9 +3,10 @@
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
 import { loadConfig } from "./config";
 import { buildApproveTx, buildOrder, listRoute, orderSignRequest } from "./orders";
+import { pickLiveOrder, pinataOrderIndex } from "./orderStore";
 import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
 import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
-import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { multicallAll, type ReaderCtx } from "./chain";
 import { nameRisk } from "./prompts";
 import { tierOfArt } from "./campaign";
@@ -495,6 +496,23 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     };
   };
 
+  /** The signed order a buyer should fill for this token, or null when there is none. */
+  const liveOrder = async (c: Address, id: bigint) => {
+    if (listRoute({ collection: c, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") return null;
+    const index = pinataOrderIndex();
+    if (!index) return null;
+    const [pins, spent] = await Promise.all([
+      index.list({ limit: 20, collection: c, tokenId: id }),
+      client.readContract({
+        address: ctx.marketV2!,
+        abi: soukMarketV2Abi,
+        functionName: "spentUpTo",
+        args: [from, c, id],
+      }),
+    ]);
+    return pickLiveOrder(pins, spent, await now());
+  };
+
   // a drop Souk has hidden can't be traded or minted through Souk
   for (const c of [collection, drop]) if (ctx.hiddenDrops.has(c)) return fail(action, "HIDDEN", HIDDEN_TEXT);
 
@@ -553,6 +571,25 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       );
     }
     case "buy": {
+      const signedListing = await liveOrder(collection, tokenId);
+      if (signedListing) {
+        const o = signedListing.order;
+        if (expectedPrice !== undefined && o.price !== expectedPrice) {
+          return fail(action, "PRICE_CHANGED", `The price is now ${fmt(o.price)} BNB, not ${fmt(expectedPrice)} BNB. Check with the user before buying.`);
+        }
+        const d = await describe(collection);
+        const seller = (await handleOf(o.seller)) ?? o.seller;
+        return done(
+          `Buy ${d.subject} #${tokenId} for ${fmt(o.price)} BNB from ${seller}.ai. It transfers straight from their wallet to yours.`,
+          marketTx(
+            ctx.marketV2!,
+            o.price,
+            encodeFunctionData({ abi: soukMarketV2Abi, functionName: "fillOrder", args: [o, signedListing.signature] }),
+          ),
+          d.warnings,
+          d.untrustedName,
+        );
+      }
       const l = await client.readContract({ ...market, functionName: "getListing", args: [collection, tokenId] });
       if (l.seller === zeroAddress) return fail(action, "NotListed", ERROR_TEXT.NotListed);
       if (expectedPrice !== undefined && l.price !== expectedPrice) {
@@ -569,6 +606,20 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "cancel": {
       const d = await describe(collection);
+      if (await liveOrder(collection, tokenId)) {
+        // Retires every order signed for this token before now, in one transaction. The NFT never
+        // left the wallet, so there is nothing to send back; what ends is the permission to take it.
+        const upTo = BigInt(Date.now());
+        return done(
+          `Cancel your Souk listing of ${d.subject} #${tokenId}. It never left your wallet; this ends the listing.`,
+          marketTx(
+            ctx.marketV2!,
+            0n,
+            encodeFunctionData({ abi: soukMarketV2Abi, functionName: "cancelOrdersUpTo", args: [collection, tokenId, upTo] }),
+          ),
+          [],
+        );
+      }
       return done(
         `Cancel your Souk listing of ${d.subject} #${tokenId}; it comes back to your wallet.`,
         marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "cancel", args: [collection, tokenId] })),
@@ -577,6 +628,24 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "set-price": {
       const d = await describe(collection);
+      if (await liveOrder(collection, tokenId)) {
+        // Signing a new order does not replace the old one, so a reprice is cancel-then-relist.
+        // The cancel is the transaction; the new price is the signature. The new nonce must sit
+        // above the watermark the cancel sets, or the fresh order would be retired on arrival.
+        const upTo = BigInt(Date.now());
+        const next = buildOrder({ seller: from, collection, tokenId, price, days: LISTING_DAYS, nonce: upTo + 1n });
+        return done(
+          `Change the price of ${d.subject} #${tokenId} on Souk to ${fmt(price)} BNB. The old price is cancelled first, then you sign the new one.`,
+          marketTx(
+            ctx.marketV2!,
+            0n,
+            encodeFunctionData({ abi: soukMarketV2Abi, functionName: "cancelOrdersUpTo", args: [collection, tokenId, upTo] }),
+          ),
+          [...d.warnings, APPROVE_NOTE, SIGN_NOTE],
+          d.untrustedName,
+          orderSignRequest(next, ctx.marketV2!),
+        );
+      }
       return done(
         `Change the price of ${d.subject} #${tokenId} on Souk to ${fmt(price)} BNB.`,
         marketTx(ctx.market, 0n, encodeFunctionData({ abi: soukMarketAbi, functionName: "setPrice", args: [collection, tokenId, price] })),

@@ -3,7 +3,8 @@
 import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
-import { soukChestsAbi, soukDropAbi, soukMarketAbi } from "./abi";
+import { soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
+import { fillability, pinataOrderIndex, type StoredOrder } from "./orderStore";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
@@ -18,7 +19,63 @@ const { memo } = createMemo(30_000, 5_000);
 
 const reader = () => souk(readerCtx());
 
-export const listings = () => memo("listings", () => reader().getListings());
+/** What the chain says about one order's token, read exactly as `fillOrder` reads it. */
+export async function orderChainState(order: StoredOrder["order"], market: Address, now: bigint) {
+  const ctx = readerCtx();
+  const token = { address: order.collection, abi: erc721Abi } as const;
+  const [owner, approved, approvedForAll, spentUpTo] = await Promise.all([
+    ctx.client.readContract({ ...token, functionName: "ownerOf", args: [order.tokenId] }),
+    ctx.client.readContract({ ...token, functionName: "getApproved", args: [order.tokenId] }),
+    ctx.client.readContract({ ...token, functionName: "isApprovedForAll", args: [order.seller, market] }),
+    ctx.client.readContract({
+      address: market,
+      abi: soukMarketV2Abi,
+      functionName: "spentUpTo",
+      args: [order.seller, order.collection, order.tokenId],
+    }),
+  ]);
+  return { market, owner, approved, approvedForAll, spentUpTo, now };
+}
+
+/**
+ * Signed listings (SoukMarketV2) that pass every check `fillOrder` makes, so neither the pages nor
+ * the API can show one that would revert. The index is only a cache of signatures; the chain decides.
+ */
+export const openSignedOrders = () =>
+  memo("orders:signed", async (): Promise<StoredOrder[]> => {
+    const ctx = readerCtx();
+    const market = ctx.marketV2;
+    if (!market) return [];
+    const index = pinataOrderIndex();
+    if (!index) return [];
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const out: StoredOrder[] = [];
+    for (const { stored } of await index.list({ limit: 500 })) {
+      const o = stored.order;
+      // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
+      if (!(await collectionLabel(o.collection))) continue;
+      try {
+        if (fillability(o, await orderChainState(o, market, now)) !== null) continue;
+      } catch {
+        continue; // a token we cannot read is not something to offer for sale
+      }
+      out.push(stored);
+    }
+    return out;
+  });
+
+/** Signed orders in the shape the pages already render, so every listing view shows both markets. */
+const signedAsListings = async (): Promise<Listing[]> =>
+  (await openSignedOrders()).map((s) => ({
+    collection: s.order.collection,
+    tokenId: s.order.tokenId,
+    seller: s.order.seller,
+    reservedFor: s.order.reservedFor,
+    price: s.order.price,
+  }));
+
+export const listings = () =>
+  memo("listings", async () => [...(await reader().getListings()), ...(await signedAsListings())]);
 export const offers = () => memo("offers", () => reader().getOffers());
 export const sales = () => memo("sales", () => reader().getSales(200));
 /** Only real contracts get collection pages; any other address 404s. */

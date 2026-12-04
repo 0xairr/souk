@@ -195,3 +195,23 @@ export function pinataOrderIndex(env: Record<string, string | undefined> = proce
     },
   };
 }
+
+/**
+ * The order a buyer should be handed for one token: the newest one the chain would still accept.
+ * A seller can hold several live orders at different prices (signing a new one does not void the
+ * old), so "newest" means highest nonce — the same ordering the contract's watermark uses.
+ */
+export function pickLiveOrder(
+  orders: IndexedOrder[],
+  spentUpTo: bigint,
+  now: bigint,
+): StoredOrder | null {
+  let best: StoredOrder | null = null;
+  for (const { stored } of orders) {
+    const o = stored.order;
+    if (o.nonce <= spentUpTo) continue;
+    if (now < o.signedAt || now >= o.expiry) continue;
+    if (!best || o.nonce > best.order.nonce) best = stored;
+  }
+  return best;
+}

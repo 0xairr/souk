@@ -4,7 +4,7 @@ import { soukMarketV2Abi } from "./abi";
 import { checkOrder } from "./orders";
 import { fillability, parseStoredOrder, pinataOrderIndex, supersededIds, verifyOrderSignature, type StoredOrder } from "./orderStore";
 import { createMemo } from "./memo";
-import { collectionLabel, drops, listings, offers } from "./data";
+import { collectionLabel, drops, listings, offers, openSignedOrders, orderChainState } from "./data";
 import { readerCtx } from "./server";
 
 const j = (v: unknown) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x)));
@@ -44,55 +44,15 @@ export async function collectionsView() {
   ];
 }
 
-/** The most pins one request will read. Bounds the work a visitor can ask of the feed. */
-const MAX_INDEX_SCAN = 500;
-const ordersMemo = createMemo(30_000, 64);
-
-/** What the chain says about one order's token, read exactly as `fillOrder` reads it. */
-async function orderChainState(order: StoredOrder["order"], market: Address, now: bigint) {
-  const ctx = readerCtx();
-  const token = { address: order.collection, abi: erc721Abi } as const;
-  const [owner, approved, approvedForAll, spentUpTo] = await Promise.all([
-    ctx.client.readContract({ ...token, functionName: "ownerOf", args: [order.tokenId] }),
-    ctx.client.readContract({ ...token, functionName: "getApproved", args: [order.tokenId] }),
-    ctx.client.readContract({ ...token, functionName: "isApprovedForAll", args: [order.seller, market] }),
-    ctx.client.readContract({
-      address: market,
-      abi: soukMarketV2Abi,
-      functionName: "spentUpTo",
-      args: [order.seller, order.collection, order.tokenId],
-    }),
-  ]);
-  return { market, owner, approved, approvedForAll, spentUpTo, now };
-}
-
-/** Signed listings that pass every check `fillOrder` makes, so the feed never shows a dud. */
+/** Signed listings that can be filled right now, newest-cheapest first. */
 export async function openOrders(collection?: string): Promise<StoredOrder[]> {
-  const ctx = readerCtx();
-  if (!ctx.marketV2) return [];
-  // The memo is capped at 64 entries, so an unchecked query string could churn it and evict the
-  // real feeds. Anything that is not an address is not a collection, so there is nothing to show.
+  // Anything that is not an address is not a collection, so there is nothing to show.
   if (collection !== undefined && !isAddress(collection, { strict: false })) return [];
-  const filter = collection?.toLowerCase() as Address | undefined;
-  const index = pinataOrderIndex();
-  if (!index) throw new Error("order index not configured");
-  const market = ctx.marketV2;
-  return ordersMemo.memo(filter ?? "all", async () => {
-    const now = BigInt(Math.floor(Date.now() / 1000));
-    const out: StoredOrder[] = [];
-    for (const { stored: s } of await index.list({ limit: MAX_INDEX_SCAN, collection: filter })) {
-      const o = s.order;
-      // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
-      if (!(await collectionLabel(o.collection))) continue;
-      try {
-        if (fillability(o, await orderChainState(o, market, now)) !== null) continue;
-      } catch {
-        continue; // a token we cannot read is not something to offer for sale
-      }
-      out.push(s);
-    }
-    return out.sort((a, b) => (a.order.price < b.order.price ? -1 : a.order.price > b.order.price ? 1 : 0));
-  });
+  const want = collection?.toLowerCase();
+  const all = await openSignedOrders();
+  return all
+    .filter((s) => !want || s.order.collection === want)
+    .sort((a, b) => (a.order.price < b.order.price ? -1 : a.order.price > b.order.price ? 1 : 0));
 }
 
 /** Store a listing its seller signed. Returns the reason and an HTTP status when it is refused. */
