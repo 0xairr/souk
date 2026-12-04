@@ -46,8 +46,9 @@ contract SoukMarketV2 is ReentrancyGuard {
 
     IAgentIdRegistry public immutable registry;
 
-    /// @notice Spent order nonces, per seller. Set by a fill or by `cancelOrder`; never unset.
-    mapping(address seller => mapping(uint256 nonce => bool)) public nonceUsed;
+    /// @notice The highest order nonce retired for one of a seller's tokens. An order fills only if its
+    ///         nonce is above this, so retiring one nonce retires every order older than it. Only rises.
+    mapping(address seller => mapping(address collection => mapping(uint256 tokenId => uint256))) public spentUpTo;
     /// @notice Completed trades (as buyer or seller) per address.
     mapping(address => uint256) public trades;
 
@@ -56,7 +57,7 @@ contract SoukMarketV2 is ReentrancyGuard {
     event Sold(
         address indexed collection, uint256 indexed tokenId, address indexed seller, address buyer, uint256 price
     );
-    event OrderCancelled(address indexed seller, uint256 nonce);
+    event OrdersCancelled(address indexed seller, address indexed collection, uint256 indexed tokenId, uint256 upTo);
 
     error BadSignature();
     error WrongPayment();
@@ -76,11 +77,15 @@ contract SoukMarketV2 is ReentrancyGuard {
         registry = registry_;
     }
 
-    /// @notice Spend one of your own order nonces so the order can never be filled.
-    /// @dev Scoped to `msg.sender`, so it can only ever invalidate your own orders.
-    function cancelOrder(uint256 nonce) external {
-        nonceUsed[msg.sender][nonce] = true;
-        emit OrderCancelled(msg.sender, nonce);
+    /// @notice Retire every order you have signed for this token with a nonce at or below `upTo`.
+    /// @dev Scoped to `msg.sender`, so it can only ever retire your own orders, and it only moves
+    ///      forward: letting it fall back would revive orders the seller had already killed.
+    ///      Relisting at a new price does NOT void the old order by itself. This is what does, and
+    ///      it is why repricing costs one transaction rather than being a free signature.
+    function cancelOrdersUpTo(address collection, uint256 tokenId, uint256 upTo) external {
+        if (upTo <= spentUpTo[msg.sender][collection][tokenId]) revert NonceUsed();
+        spentUpTo[msg.sender][collection][tokenId] = upTo;
+        emit OrdersCancelled(msg.sender, collection, tokenId, upTo);
     }
 
     function domainSeparator() public view returns (bytes32) {
@@ -107,7 +112,7 @@ contract SoukMarketV2 is ReentrancyGuard {
         if (o.expiry <= o.signedAt || o.expiry - o.signedAt > MAX_ORDER_DURATION) revert BadExpiry();
         if (block.timestamp < o.signedAt) revert NotStarted();
         if (block.timestamp >= o.expiry) revert Expired();
-        if (nonceUsed[o.seller][o.nonce]) revert NonceUsed();
+        if (o.nonce <= spentUpTo[o.seller][o.collection][o.tokenId]) revert NonceUsed();
         if (o.price == 0) revert ZeroPrice();
         if (msg.value != o.price) revert WrongPayment();
         if (msg.sender == o.seller) revert OwnListing();
@@ -125,8 +130,9 @@ contract SoukMarketV2 is ReentrancyGuard {
             revert NotApproved();
         }
 
-        // Spend the nonce before any external call, so no reentrant fill can reuse this order.
-        nonceUsed[o.seller][o.nonce] = true;
+        // Retire this nonce and every older one before any external call, so no reentrant fill can
+        // reuse this order and no older order for this token survives the sale.
+        spentUpTo[o.seller][o.collection][o.tokenId] = o.nonce;
         trades[o.seller]++;
         trades[msg.sender]++;
         _sales.push(Sale(o.collection, o.tokenId, o.seller, msg.sender, o.price, uint64(block.timestamp)));

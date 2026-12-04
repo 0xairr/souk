@@ -135,7 +135,7 @@ contract MarketV2OrdersTest is Test {
         vm.prank(alice);
         nft.approve(address(market), 1);
         vm.prank(alice);
-        market.cancelOrder(o.nonce);
+        market.cancelOrdersUpTo(o.collection, o.tokenId, o.nonce);
 
         vm.prank(bob);
         vm.expectRevert(SoukMarketV2.NonceUsed.selector);
@@ -146,7 +146,7 @@ contract MarketV2OrdersTest is Test {
     function test_cancelIsScopedToTheCallersOwnNonces() public {
         reg.set(nobody, "nobodyhandle");
         vm.prank(nobody);
-        market.cancelOrder(1);
+        market.cancelOrdersUpTo(address(nft), 1, 1);
 
         Order memory o = order(1, 1 ether);
         bytes memory sig = sign(aliceKey, o);
@@ -267,6 +267,83 @@ contract MarketV2OrdersTest is Test {
         vm.prank(bob);
         vm.expectRevert(SoukMarketV2.WrongPayment.selector);
         market.fillOrder{value: 0.9 ether}(o, sig);
+    }
+
+    // ------------------------------------------- relisting must void the old price
+
+    /// @dev The hole an automated review caught: signing a new order does not invalidate the old one.
+    ///      Alice lists at 1 BNB, thinks better of it and relists at 5. The 1 BNB order is still
+    ///      signed, still approved and still inside its 30 days, so a buyer takes the cheap one.
+    ///      One cancel must void every order older than it, not just one nonce.
+    function test_oneCancelVoidsEveryOlderOrderForThatToken() public {
+        Order memory cheap = order(1, 1 ether);
+        cheap.nonce = 100;
+        bytes memory cheapSig = sign(aliceKey, cheap);
+
+        Order memory dear = order(1, 5 ether);
+        dear.nonce = 200;
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+
+        // Alice relists higher and cancels everything up to the new order.
+        vm.prank(alice);
+        market.cancelOrdersUpTo(address(nft), 1, dear.nonce);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.NonceUsed.selector);
+        market.fillOrder{value: 1 ether}(cheap, cheapSig);
+    }
+
+    /// @dev Filling the newer order must also retire the older one, with no extra transaction.
+    function test_fillingANewerOrderRetiresOlderOnesForThatToken() public {
+        Order memory cheap = order(1, 1 ether);
+        cheap.nonce = 100;
+        bytes memory cheapSig = sign(aliceKey, cheap);
+
+        Order memory dear = order(1, 5 ether);
+        dear.nonce = 200;
+        bytes memory dearSig = sign(aliceKey, dear);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        market.fillOrder{value: 5 ether}(dear, dearSig);
+
+        vm.prank(bob);
+        nft.transferFrom(bob, alice, 1);
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.NonceUsed.selector);
+        market.fillOrder{value: 1 ether}(cheap, cheapSig);
+    }
+
+    /// @dev A cancel that went backwards would un-void orders the seller had already killed.
+    function test_cancelCannotGoBackwards() public {
+        vm.prank(alice);
+        market.cancelOrdersUpTo(address(nft), 1, 500);
+        vm.prank(alice);
+        vm.expectRevert(SoukMarketV2.NonceUsed.selector);
+        market.cancelOrdersUpTo(address(nft), 1, 400);
+        assertEq(market.spentUpTo(alice, address(nft), 1), 500);
+    }
+
+    /// @dev Cancelling one token must leave the seller's other listings alone.
+    function test_cancelOnlyTouchesTheTokenNamed() public {
+        Order memory other = order(2, 1 ether);
+        other.nonce = 100;
+        bytes memory sig = sign(aliceKey, other);
+
+        vm.prank(alice);
+        market.cancelOrdersUpTo(address(nft), 1, 999);
+        vm.prank(alice);
+        nft.approve(address(market), 2);
+
+        vm.prank(bob);
+        market.fillOrder{value: 1 ether}(other, sig);
+        assertEq(nft.ownerOf(2), bob);
     }
 
     // --------------------------------------------- how long an order may stay alive
