@@ -22,7 +22,7 @@ contract ChestsTest is SoukFixture {
         for (uint256 id = 20; id <= 25; id++) nft.mint(carol, id);
         start = uint64(block.timestamp + 1 hours);
         chests = new SoukChests(
-            IAgentIdRegistry(address(reg)), market, team, new address[](0), "ipfs://bafychests/", ".svg", start, start
+            IAgentIdRegistry(address(reg)), market, team, new address[](0), "ipfs://bafychests/", ".svg", start
         );
     }
 
@@ -193,26 +193,58 @@ contract ChestsTest is SoukFixture {
         assertEq(chests.claimMinted(), 190);
     }
 
-    // ---- metadata and reveal
-    function test_tokenURI_reveal_interfaces() public {
+    // ---- metadata, rarity and the random draw
+    function test_tokenURI_hasArtAndRarity() public {
         open();
         vm.prank(bob);
         chests.mint();
         string memory uri = chests.tokenURI(1);
         assertEq(vm.indexOf(uri, "data:application/json;base64,"), 0);
+        uint256 art = chests.artOf(1);
+        assertTrue(art >= 1 && art <= 499);
+        string memory r = chests.rarityOf(1);
+        assertTrue(keccak256(bytes(r)) == keccak256("Common") || keccak256(bytes(r)) == keccak256("Rare") || keccak256(bytes(r)) == keccak256("Legendary"));
         assertTrue(chests.supportsInterface(0x80ac58cd));
-        assertTrue(chests.supportsInterface(0x49064906));
-        vm.prank(bob);
-        vm.expectRevert(SoukChests.NotCreator.selector);
-        chests.reveal("ipfs://bafyopen/", ".png");
+    }
+
+    /// All 499 minted (team, public, claims): every art file is used exactly once, so the rarity totals are exact.
+    function test_fullRun_everyArtOnce_exactRarities() public {
         vm.prank(team);
-        vm.expectRevert(SoukChests.BadImage.selector);
-        chests.reveal("https://x/", ".png");
-        vm.prank(team);
-        chests.reveal("ipfs://bafyopen/", ".png");
-        vm.prank(team);
-        vm.expectRevert(SoukChests.AlreadyRevealed.selector);
-        chests.reveal("ipfs://bafyagain/", ".png");
+        chests.mintTeam();
+        open();
+        for (uint256 i; i < 299; i++) {
+            address a = address(uint160(0x10000 + i));
+            reg.set(a, string.concat("u", vm.toString(i)));
+            vm.roll(block.number + 1);
+            vm.prank(a);
+            chests.mint();
+        }
+        for (uint256 i; i < 190; i++) {
+            address s = address(uint160(0x20000 + i));
+            address b = address(uint160(0x30000 + i));
+            reg.set(s, string.concat("s", vm.toString(i)));
+            reg.set(b, string.concat("b", vm.toString(i)));
+            vm.deal(b, 1 ether);
+            nft.mint(s, 1000 + i);
+            uint256 idx = sell(s, b, 1000 + i, 0.001 ether);
+            vm.roll(block.number + 1);
+            vm.prank(b);
+            chests.claimBuy(idx);
+        }
+        assertEq(chests.totalMinted(), 499);
+        bool[500] memory seen;
+        uint256 l;
+        uint256 r;
+        for (uint256 id = 1; id <= 499; id++) {
+            uint256 art = chests.artOf(id);
+            assertFalse(seen[art]);
+            seen[art] = true;
+            bytes32 h = keccak256(bytes(chests.rarityOf(id)));
+            if (h == keccak256("Legendary")) l++;
+            else if (h == keccak256("Rare")) r++;
+        }
+        assertEq(l, 25);
+        assertEq(r, 100);
     }
 
     function test_totalNeverPassesSupply() public {

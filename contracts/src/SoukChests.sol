@@ -15,10 +15,13 @@ import {SoukMarket} from "./SoukMarket.sol";
 ///         - one chest per task (buy, sell, gift) per person;
 ///         - the other side must be a different person, and a pair of people backs only one record: both sides of
 ///           one sale can each claim from it, but no other sale or gift between them counts;
-///         - a sale must be at least MIN_SALE, and only records from `claimStart` count;
+///         - a sale must be at least MIN_SALE, and only records from `start` count;
 ///         - the team wallets can't claim and don't count as the other side.
-///         Creator powers (and nothing else): mint the 10 team chests once, before the public mint opens, and replace
-///         the art once (a reveal). No owner, no fee, no payable function.
+///         Every mint draws its chest at random from the ones not yet minted, so the totals are exact (25 Legendary,
+///         100 Rare, 374 Common once all 499 exist) and nobody can wait for a rare token number. The rarity table is in
+///         this contract (rarityOf). The randomness is a block hash, which a sender can't know when sending.
+///         Creator power (and nothing else): mint the 10 team chests once, before the public mint opens.
+///         No owner, no fee, no payable function, and the art can never change.
 contract SoukChests is ERC721 {
     uint256 public constant PUBLIC_SUPPLY = 299;
     uint256 public constant TEAM_SUPPLY = 10;
@@ -33,12 +36,14 @@ contract SoukChests is ERC721 {
     IAgentIdRegistry public immutable registry;
     SoukMarket public immutable market;
     address public immutable creator;
-    uint64 public immutable publicStart;
-    uint64 public immutable claimStart;
+    /// @notice When the public mint and claims open; only market records from this time count.
+    uint64 public immutable start;
 
-    string private _image; // an ipfs:// folder ending in "/"; token N shows _image + N + _imageExt
+    /// @dev Rarity of each art file 1..499 (C, R or L), matching the pinned art folder.
+    bytes private constant TIERS = "CRCLCRCCCRCCRCCCCCRCCRCCCRCLRCCRRCCRRCCCCRRCLCCCCCCCCCCCCCCCCCCCRCCRCCCCCRCCCCRCCCCCCCCCCLCCCRCCLCCRCCCRCCCRCCCCCRCCCRCCCLRCRRCRCCCCCRCCCCCCCCCCCCCCCCCCCCCCCCCCRCCLRRRCCRCCLCCRCCRRCCLCRCCLCCCCRCCRCCCCCCCCCCCCCCCRCCCCCCCRRCCCCCRCRCRCCLCLCCRCCCCCRLRCCCRCCCCRCCCCCRCCCRRCCCCCLCCRCCCCRRCCRCCCCCCRCCLCCCRCRRCCCCRCCCCCCCCCCCRCCCRCCRCRCCRCLCCCRCCCRCCCCCRCCCCLCRCCCRCCRRCCRCCCLCCCCCCRCCCRCRCCCCRCCLCLCCCCCCCCCCCCRRCCCLRRCCCRCCCCCRCCRCLRCCCCCCRCCLCCCCCCRCCRLCRCCCCRCCRCCCCCCCRCCCCCRCCCRRCRCCCCCCCCCCCCCCCRLCC";
+
+    string private _image; // an ipfs:// folder ending in "/"; a chest shows _image + art + _imageExt
     string private _imageExt;
-    bool public revealed;
 
     uint32 public totalMinted;
     uint32 public publicMinted;
@@ -53,13 +58,14 @@ contract SoukChests is ERC721 {
     mapping(address => mapping(uint8 task => bool)) public claimed;
     /// @notice The market record a pair of people is tied to (see recordKey), or 0 if none yet.
     mapping(bytes32 pair => uint256 record) public pairRecord;
+    /// @notice The art file (1..499) a chest got when minted.
+    mapping(uint256 tokenId => uint256 art) public artOf;
+    /// @dev Lazy Fisher-Yates pool of art not yet drawn: slot -> art index + 1 (0 = untouched, the slot itself).
+    mapping(uint256 => uint256) private _pool;
 
-    event Minted(address indexed to, uint256 indexed tokenId, uint8 kind); // kind: 0 public, 1 team, 2 claim
+    event Minted(address indexed to, uint256 indexed tokenId, uint256 art, uint8 kind); // kind: 0 public, 1 team, 2 claim
     event Claimed(address indexed who, uint8 indexed task, uint256 recordIndex, uint256 tokenId);
     event PublicSoldOut(uint64 blockNumber);
-    event Revealed(string image, string imageExt);
-    /// @dev ERC-4906
-    event BatchMetadataUpdate(uint256 _fromTokenId, uint256 _toTokenId);
 
     error NotStarted();
     error AlreadyMinted();
@@ -71,7 +77,6 @@ contract SoukChests is ERC721 {
     error NotEligible(string reason);
     error PairUsed();
     error AllClaimed();
-    error AlreadyRevealed();
     error BadImage();
 
     constructor(
@@ -81,14 +86,12 @@ contract SoukChests is ERC721 {
         address[] memory team_,
         string memory image_,
         string memory imageExt_,
-        uint64 publicStart_,
-        uint64 claimStart_
+        uint64 start_
     ) ERC721("Souk Chests", "CHEST") {
         registry = registry_;
         market = market_;
         creator = creator_;
-        publicStart = publicStart_;
-        claimStart = claimStart_;
+        start = start_;
         isTeam[creator_] = true;
         for (uint256 i; i < team_.length; i++) isTeam[team_[i]] = true;
         _checkImage(image_, imageExt_);
@@ -100,7 +103,7 @@ contract SoukChests is ERC721 {
 
     /// @notice Mint one chest, free. Needs an Agent ID; one per person; 299 in all.
     function mint() external {
-        if (block.timestamp < publicStart) revert NotStarted();
+        if (block.timestamp < start) revert NotStarted();
         if (registry.balanceOf(msg.sender) == 0) revert AgentIdLib.NoAgentId();
         if (mintedPublic[msg.sender]) revert AlreadyMinted();
         if (publicMinted >= PUBLIC_SUPPLY) revert SoldOut();
@@ -116,7 +119,7 @@ contract SoukChests is ERC721 {
     /// @notice The creator mints the 10 team chests, once, before the public mint opens (so they can't be timed).
     function mintTeam() external {
         if (msg.sender != creator) revert NotCreator();
-        if (teamMinted || block.timestamp >= publicStart) revert TeamMintClosed();
+        if (teamMinted || block.timestamp >= start) revert TeamMintClosed();
         teamMinted = true;
         for (uint256 i; i < TEAM_SUPPLY; i++) _mintNext(msg.sender, 1);
     }
@@ -143,7 +146,7 @@ contract SoukChests is ERC721 {
         if (page.length == 0) revert NotEligible("no such gift");
         SoukMarket.Gift memory g = page[0];
         if (g.from != msg.sender) revert NotYours();
-        if (g.time < claimStart) revert NotEligible("before the campaign");
+        if (g.time < start) revert NotEligible("before the campaign");
         if (g.to == msg.sender || isTeam[g.to]) revert NotEligible("gift to yourself or the team");
         _claim(GIFT, g.to, _key(GIFT, giftIndex), giftIndex);
     }
@@ -155,7 +158,7 @@ contract SoukChests is ERC721 {
     }
 
     function _checkSale(SoukMarket.Sale memory s, address other) private view {
-        if (s.time < claimStart) revert NotEligible("before the campaign");
+        if (s.time < start) revert NotEligible("before the campaign");
         if (s.price < MIN_SALE) revert NotEligible("sale under the minimum");
         if (other == msg.sender || isTeam[other]) revert NotEligible("trade with yourself or the team");
     }
@@ -166,7 +169,7 @@ contract SoukChests is ERC721 {
     }
 
     function _claim(uint8 task, address other, uint256 record, uint256 index) private {
-        if (block.timestamp < claimStart) revert NotStarted();
+        if (block.timestamp < start) revert NotStarted();
         if (isTeam[msg.sender]) revert NotEligible("team wallet");
         if (registry.balanceOf(msg.sender) == 0) revert AgentIdLib.NoAgentId();
         if (claimed[msg.sender][task]) revert AlreadyClaimed();
@@ -183,23 +186,24 @@ contract SoukChests is ERC721 {
 
     function _mintNext(address to, uint8 kind) private returns (uint256 id) {
         id = uint256(totalMinted) + 1; // can't pass MAX_SUPPLY: each kind is capped and the caps add up to it
+        uint256 art = _drawArt(id);
         totalMinted++;
+        artOf[id] = art;
         _mint(to, id);
-        emit Minted(to, id, kind);
+        emit Minted(to, id, art, kind);
     }
 
-    // ---------------------------------------------------------------- reveal
-
-    /// @notice The creator may replace the art once (a new ipfs:// folder); after that it is locked.
-    function reveal(string calldata image, string calldata imageExt) external {
-        if (msg.sender != creator) revert NotCreator();
-        if (revealed) revert AlreadyRevealed();
-        _checkImage(image, imageExt);
-        revealed = true;
-        _image = image;
-        _imageExt = imageExt;
-        emit Revealed(image, imageExt);
-        emit BatchMetadataUpdate(1, MAX_SUPPLY);
+    /// @dev Picks one of the art files not yet drawn, uniformly, and removes it from the pool.
+    function _drawArt(uint256 id) private returns (uint256 art) {
+        uint256 remaining = MAX_SUPPLY - totalMinted;
+        uint256 slot = uint256(keccak256(abi.encode(blockhash(block.number - 1), block.prevrandao, msg.sender, id))) % remaining;
+        uint256 last = remaining - 1;
+        uint256 atSlot = _pool[slot];
+        art = (atSlot == 0 ? slot : atSlot - 1) + 1;
+        if (slot != last) {
+            uint256 atLast = _pool[last];
+            _pool[slot] = atLast == 0 ? last + 1 : atLast;
+        }
     }
 
     function _checkImage(string memory image, string memory ext) private pure {
@@ -217,29 +221,33 @@ contract SoukChests is ERC721 {
 
     function tokenURI(uint256 tokenId) public view override returns (string memory) {
         _requireOwned(tokenId);
-        string memory id = Strings.toString(tokenId);
         string memory json = string.concat(
             '{"name":"Souk Chest #',
-            id,
+            Strings.toString(tokenId),
             '","description":"A mystery chest from Souk, the NFT market for Agent ID holders.","image":"',
             _image,
-            id,
+            Strings.toString(artOf[tokenId]),
             _imageExt,
-            '"}'
+            '","attributes":[{"trait_type":"Rarity","value":"',
+            rarityOf(tokenId),
+            '"}]}'
         );
         return string.concat("data:application/json;base64,", Base64.encode(bytes(json)));
     }
 
-    function supportsInterface(bytes4 interfaceId) public view override returns (bool) {
-        return interfaceId == 0x49064906 || super.supportsInterface(interfaceId);
+    /// @notice "Common", "Rare" or "Legendary".
+    function rarityOf(uint256 tokenId) public view returns (string memory) {
+        _requireOwned(tokenId);
+        bytes1 c = TIERS[artOf[tokenId] - 1];
+        return c == "L" ? "Legendary" : c == "R" ? "Rare" : "Common";
     }
 
     /// @notice Everything the campaign page needs in one call.
     function status()
         external
         view
-        returns (uint32 total, uint32 publicCount, uint32 claimCount, bool team, uint64 soldOut, uint64 pStart, uint64 cStart)
+        returns (uint32 total, uint32 publicCount, uint32 claimCount, bool team, uint64 soldOut, uint64 startTime)
     {
-        return (totalMinted, publicMinted, claimMinted, teamMinted, soldOutBlock, publicStart, claimStart);
+        return (totalMinted, publicMinted, claimMinted, teamMinted, soldOutBlock, start);
     }
 }
