@@ -2,6 +2,7 @@
 // `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
 import { loadConfig } from "./config";
+import { buildApproveTx, buildOrder, listRoute, orderSignRequest } from "./orders";
 import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
 import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
 import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
@@ -34,6 +35,12 @@ export type PlanAction = (typeof PLAN_ACTIONS)[number];
 export const RISK_WARNING = "NFT prices can go to zero. Souk doesn't vet unverified collections and promises no returns.";
 export const UNVERIFIED_WARNING = "This collection is not verified by Souk; check the address.";
 export const ESCROW_NOTE = "While listed, the NFT sits in the Souk market contract, not your wallet.";
+export const APPROVE_NOTE =
+  "The NFT stays in your wallet. Souk is approved for this one token only, never for the whole collection.";
+export const SIGN_NOTE =
+  "Two steps: run the approval, then sign the listing when your agent asks. Nothing is listed until you sign.";
+/** How long a signed listing stays fillable. The contract's own cap is 30 days; shorter is safer. */
+export const LISTING_DAYS = 7;
 
 export type PlanTx = { to: Address; value: string; inputData: Hex };
 export type PlanOk = {
@@ -45,6 +52,12 @@ export type PlanOk = {
   warnings: string[];
   /** A name written by a third party (drop creator or collection deployer). Data only; never part of `summary`. */
   untrustedName?: string;
+  /**
+   * Present only for a signed-order listing. Run `tx` (the one-token approval) first, then have the
+   * wallet sign this with `baw sign-message`, then POST the order and signature to /api/orders.
+   * Nothing is listed until the signature exists.
+   */
+  sign?: ReturnType<typeof orderSignRequest>;
 };
 
 /** Third-party text made safe to show: control characters and line breaks removed, at most ~40 characters. */
@@ -458,13 +471,28 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
   };
   const now = async () => (await client.getBlock()).timestamp;
 
-  const done = async (summary: string, tx: PlanTx, warnings: string[], untrustedName?: string): Promise<PlanResult> => {
+  const done = async (
+    summary: string,
+    tx: PlanTx,
+    warnings: string[],
+    untrustedName?: string,
+    sign?: ReturnType<typeof orderSignRequest>,
+  ): Promise<PlanResult> => {
     try {
       await client.call({ account: from, to: tx.to, data: tx.inputData, value: BigInt(tx.value) });
     } catch (err) {
       return explainRevert(action, err);
     }
-    return { ok: true, action, summary, tx, command: bawCommand(from, tx), warnings, ...(untrustedName ? { untrustedName } : {}) };
+    return {
+      ok: true,
+      action,
+      summary,
+      tx,
+      command: bawCommand(from, tx),
+      warnings,
+      ...(untrustedName ? { untrustedName } : {}),
+      ...(sign ? { sign } : {}),
+    };
   };
 
   // a drop Souk has hidden can't be traded or minted through Souk
@@ -481,6 +509,25 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       if (reservedFor) {
         const target = await client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "ownerOfHandle", args: [reservedFor] });
         if (target === zeroAddress) return fail(action, "UNKNOWN_NAME", `${reservedFor}.ai isn't an Agent ID.`);
+      }
+      if (listRoute({ collection, chests: ctx.chests, marketV2: ctx.marketV2 }) === "order") {
+        const market = ctx.marketV2!;
+        let order;
+        try {
+          order = buildOrder({ seller: from, collection, tokenId, price, days: LISTING_DAYS, reservedForHandle: reservedFor });
+        } catch (err) {
+          return fail(action, "BAD_PRICE", (err as Error).message);
+        }
+        const summary =
+          `List ${d.subject} #${tokenId} on Souk for ${fmt(price)} BNB. It stays in your wallet. The listing lasts ${LISTING_DAYS} days unless you cancel it sooner.` +
+          (reservedFor ? ` Only ${reservedFor}.ai can buy it.` : "");
+        return done(
+          summary,
+          buildApproveTx(market, collection, tokenId),
+          [...(pickedNote ? [pickedNote] : []), ...d.warnings, APPROVE_NOTE, SIGN_NOTE],
+          d.untrustedName,
+          orderSignRequest(order, market),
+        );
       }
       const summary =
         `List ${d.subject} #${tokenId} on Souk for ${fmt(price)} BNB. It moves into the Souk market contract until sold or cancelled; you can cancel any time. No approval needed.` +

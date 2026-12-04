@@ -31,6 +31,8 @@ export type SoukConfig = {
   launchpadV2?: Address;
   launchpadBlock?: bigint;
   genesis?: Address;
+  /** SoukMarketV2 (signed orders). Unset means every listing stays on the escrow market. */
+  marketV2?: Address;
   registry: Address;
   verified: { address: Address; name: string; okx?: string }[];
   hiddenDrops: Set<string>;
@@ -72,6 +74,7 @@ export function loadConfig(env: Env = process.env): SoukConfig {
     chainId: 56,
     rpcUrl: env.SOUK_RPC_URL?.trim() || "https://bsc-rpc.publicnode.com",
     market: address(env, "SOUK_MARKET", true),
+    marketV2: address(env, "SOUK_MARKET_V2", false),
     launchpad: address(env, "SOUK_LAUNCHPAD", true),
     launchpadV1: address(env, "SOUK_LAUNCHPAD_V1", false),
     launchpadV2: address(env, "SOUK_LAUNCHPAD_V2", false),

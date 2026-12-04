@@ -6,6 +6,7 @@ import {
   ORDER_TYPES,
   buildApproveTx,
   buildOrder,
+  listRoute,
   checkOrder,
   encodedOrderType,
   orderDomain,
@@ -140,5 +141,30 @@ describe("what the seller actually does", () => {
       reservedForHandle: "airr",
     });
     expect(built.reservedFor).toBe(keccak256(toBytes("airr")));
+  });
+});
+
+describe("which market a listing goes to", () => {
+  const V2 = "0x00000000000000000000000000000000000000a1" as const;
+  const CHESTS = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
+  const OTHER = "0x5add3ef02f9d0810a8936806e48eaad958ec0b77" as const;
+
+  // Nothing changes until SOUK_MARKET_V2 is set, so deploying the contract alone is not a switch-on.
+  it("stays on escrow when no v2 market is configured", () => {
+    expect(listRoute({ collection: OTHER, chests: CHESTS })).toBe("escrow");
+  });
+
+  // SoukChests is immutably wired to the escrow market and reads its sale log to award chests.
+  // Route chest listings anywhere else and the Buy/Sell claims stop working.
+  it("keeps Souk Chests on escrow so chest claims keep working", () => {
+    expect(listRoute({ collection: CHESTS, chests: CHESTS, marketV2: V2 })).toBe("escrow");
+    expect(listRoute({ collection: CHESTS.toUpperCase() as typeof CHESTS, chests: CHESTS, marketV2: V2 })).toBe(
+      "escrow",
+    );
+  });
+
+  it("sends every other collection to signed orders", () => {
+    expect(listRoute({ collection: OTHER, chests: CHESTS, marketV2: V2 })).toBe("order");
+    expect(listRoute({ collection: OTHER, marketV2: V2 })).toBe("order");
   });
 });

@@ -2,26 +2,13 @@
 // SoukMarketV2 decides whether an order fills. Everything read back out of it — from IPFS, or from
 // an agent's POST — is untrusted input and is parsed strictly before it is used or shown.
 import { isAddress, isHex, verifyTypedData, type Address, type Hex } from "viem";
-import { orderTypedData, type SignedOrderFields } from "./orders";
+import { jsonOrderFields, orderTypedData, type SignedOrderFields } from "./orders";
 
 export type StoredOrder = { order: SignedOrderFields; signature: Hex };
 
 /** JSON-safe form: bigints as decimal strings, since JSON has no integers that big. */
 export function serializeStoredOrder(s: StoredOrder) {
-  const o = s.order;
-  return {
-    order: {
-      seller: o.seller,
-      collection: o.collection,
-      tokenId: o.tokenId.toString(),
-      price: o.price.toString(),
-      reservedFor: o.reservedFor,
-      signedAt: o.signedAt.toString(),
-      expiry: o.expiry.toString(),
-      nonce: o.nonce.toString(),
-    },
-    signature: s.signature,
-  };
+  return { order: jsonOrderFields(s.order), signature: s.signature };
 }
 
 function bigintField(src: Record<string, unknown>, name: string): bigint {

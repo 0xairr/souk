@@ -8,6 +8,8 @@ import { launchpads, readDropInfo, rememberVersion, type Version } from "./drops
 export type ReaderCtx = {
   client: PublicClient;
   market: Address;
+  /** SoukMarketV2 (signed orders). Unset means every listing stays on the escrow market. */
+  marketV2?: Address;
   launchpad: Address;
   /** retired launchpads; their drops are still read and counted */
   launchpadV1?: Address;

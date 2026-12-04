@@ -13,6 +13,7 @@ export function readerCtx(): ReaderCtx {
   cached = {
     client: createPublicClient({ chain: bsc, transport: http(c.rpcUrl, { timeout: 20_000 }) }),
     market: c.market,
+    marketV2: c.marketV2,
     launchpad: c.launchpad,
     launchpadV1: c.launchpadV1,
     launchpadV2: c.launchpadV2,

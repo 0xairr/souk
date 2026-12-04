@@ -114,3 +114,39 @@ export function buildOrder(args: BuildOrderArgs): SignedOrderFields {
   if (bad) throw new Error(bad);
   return order;
 }
+
+/**
+ * Where a `list` goes. Souk Chests always stays on the escrow market: the deployed SoukChests
+ * contract is immutably wired to it and reads its sale log to award the Buy and Sell chests, so a
+ * chest sold anywhere else would earn nobody anything. Without SOUK_MARKET_V2 set, nothing moves —
+ * deploying the contract is not the same as switching it on.
+ */
+export function listRoute(o: { collection: Address; chests?: Address; marketV2?: Address }): "escrow" | "order" {
+  if (!o.marketV2) return "escrow";
+  if (o.chests && o.collection.toLowerCase() === o.chests.toLowerCase()) return "escrow";
+  return "order";
+}
+
+/** The order with its bigints as decimal strings, so it survives JSON. */
+export function jsonOrderFields(o: SignedOrderFields) {
+  return {
+    seller: o.seller,
+    collection: o.collection,
+    tokenId: o.tokenId.toString(),
+    price: o.price.toString(),
+    reservedFor: o.reservedFor,
+    signedAt: o.signedAt.toString(),
+    expiry: o.expiry.toString(),
+    nonce: o.nonce.toString(),
+  };
+}
+
+/** EIP-712 typed data in a JSON-safe shape, ready for `baw sign-message`. */
+export function orderSignRequest(order: SignedOrderFields, market: Address) {
+  return {
+    domain: orderDomain(market),
+    types: ORDER_TYPES,
+    primaryType: "Order" as const,
+    message: jsonOrderFields(order),
+  };
+}
