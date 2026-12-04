@@ -12,13 +12,16 @@ describe("memo cache", () => {
     expect(recomputed).toBe(true); // k0 had been evicted
   });
 
-  it("serves a cached value inside the TTL and recomputes after it", async () => {
+  it("serves a cached value inside the TTL; after it, serves the old value while recomputing", async () => {
     const { memo } = createMemo(30_000, 10);
     let calls = 0;
     const f = async () => ++calls;
     expect(await memo("a", f, 0)).toBe(1);
     expect(await memo("a", f, 29_999)).toBe(1);
-    expect(await memo("a", f, 30_000)).toBe(2);
+    expect(await memo("a", f, 30_000)).toBe(1); // stale served at once
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toBe(2); // the background refresh ran
+    expect(await memo("a", f, Date.now())).toBe(2);
   });
 });
 

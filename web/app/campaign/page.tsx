@@ -28,6 +28,7 @@ const when = (s: bigint) => {
   const d = new Date(Number(s) * 1000);
   return `${d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${d.toISOString().slice(11, 16)} UTC`;
 };
+const ownerText = (handle: string | null, address: string) => (handle ? `${handle}.ai` : `${address.slice(0, 6)}…${address.slice(-4)}`);
 const emptyTiers = (): Record<Tier, number> => ({ Common: 0, Rare: 0, Legendary: 0 });
 
 export default async function CampaignPage({ searchParams }: { searchParams: Promise<{ name?: string }> }) {
@@ -208,7 +209,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
                   title={`Chest #${t.id}`}
                   status={tierOfArt(t.art) ?? undefined}
                   on={tierOfArt(t.art) === "Legendary"}
-                  meta={<AiName handle={c!.handles.get(t.owner) ?? null} address={t.owner} />}
+                  meta={ownerText(c!.handles.get(t.owner) ?? null, t.owner)}
                 />
               ))}
             </div>

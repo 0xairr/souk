@@ -74,6 +74,20 @@ const CLAIMED = parseAbiItem("event Claimed(address indexed who, uint8 indexed t
 const CHEST_MINTED = parseAbiItem("event Minted(address indexed to, uint256 indexed tokenId, uint256 art, uint8 kind)");
 const claimLogs = new Map<string, { to: bigint; out: { who: Address; task: number; record: bigint }[]; minters: { to: Address; kind: number }[] }>();
 const LOG_CHUNK = 5_000n; // public BSC RPCs cap eth_getLogs at 10k blocks
+const LOG_PARALLEL = 8;
+
+/** Runs `fetch` over [from, latest] in LOG_CHUNK block ranges, up to LOG_PARALLEL at a time; results in block order. */
+async function scanChunks<T>(from: bigint, latest: bigint, fetch: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
+  const ranges: [bigint, bigint][] = [];
+  for (let f = from; f <= latest; f += LOG_CHUNK) ranges.push([f, f + LOG_CHUNK - 1n > latest ? latest : f + LOG_CHUNK - 1n]);
+  const out: T[][] = new Array(ranges.length);
+  for (let i = 0; i < ranges.length; i += LOG_PARALLEL) {
+    const batch = ranges.slice(i, i + LOG_PARALLEL);
+    const res = await Promise.all(batch.map(([f, to]) => fetch(f, to)));
+    res.forEach((r, j) => (out[i + j] = r));
+  }
+  return out.flat();
+}
 const LOG_FALLBACK = 200_000n; // ~2 days of blocks, if the launchpad's deploy block isn't configured
 /** Minted-event scan per drop, kept across requests on a warm instance so only new blocks are read. */
 const mintLogs = new Map<string, { to: bigint; out: Address[] }>();
@@ -245,14 +259,15 @@ export function souk(ctx: ReaderCtx) {
     ]);
     const latest = await client.getBlockNumber();
     const log = claimLogs.get(lc(chests)) ?? { to: (fromBlock ?? latest - LOG_FALLBACK) - 1n, out: [], minters: [] };
-    for (let from = log.to + 1n; from <= latest; from += LOG_CHUNK) {
-      const to = from + LOG_CHUNK - 1n > latest ? latest : from + LOG_CHUNK - 1n;
-      const logs = await client.getLogs({ address: chests, events: [CLAIMED, CHEST_MINTED], fromBlock: from, toBlock: to });
+    const scannedTo = log.to;
+    const logs = await scanChunks(log.to + 1n, latest, (f, to) => client.getLogs({ address: chests, events: [CLAIMED, CHEST_MINTED], fromBlock: f, toBlock: to }));
+    if (log.to === scannedTo && latest > log.to) {
+      // only one scan may extend the cache; a concurrent one that finished first already did
       for (const l of logs) {
         if (l.eventName === "Claimed") log.out.push({ who: lc(l.args.who!), task: Number(l.args.task), record: l.args.recordIndex! });
         else log.minters.push({ to: lc(l.args.to!), kind: Number(l.args.kind) });
       }
-      log.to = to;
+      log.to = latest;
     }
     claimLogs.set(lc(chests), log);
     return {
@@ -341,11 +356,11 @@ export function souk(ctx: ReaderCtx) {
   async function v3Minters(drop: Address): Promise<Address[]> {
     const latest = await client.getBlockNumber();
     const c = mintLogs.get(lc(drop)) ?? { to: (ctx.launchpadBlock ?? latest - LOG_FALLBACK) - 1n, out: [] as Address[] };
-    for (let from = c.to + 1n; from <= latest; from += LOG_CHUNK) {
-      const to = from + LOG_CHUNK - 1n > latest ? latest : from + LOG_CHUNK - 1n;
-      const logs = await client.getLogs({ address: drop, event: MINTED, fromBlock: from, toBlock: to });
+    const scannedTo = c.to;
+    const logs = await scanChunks(c.to + 1n, latest, (f, to) => client.getLogs({ address: drop, event: MINTED, fromBlock: f, toBlock: to }));
+    if (c.to === scannedTo && latest > c.to) {
       for (const l of logs) for (let i = 0n; i < (l.args.qty ?? 0n); i++) c.out.push(lc(l.args.minter!));
-      c.to = to;
+      c.to = latest;
     }
     mintLogs.set(lc(drop), c);
     return c.out;

@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 // the background (a page is at most ~10 s behind the chain). Wallet-specific routes (/api/plan, /api/holdings,
 // uploads, cron) are never cached.
 const EDGE = [{ key: "Vercel-CDN-Cache-Control", value: "max-age=10, stale-while-revalidate=50" }];
-const PUBLIC = ["/", "/market", "/drops", "/drops/:path*", "/c/:path*", "/shop/:path*", "/agents", "/judges", "/sell", "/create", "/campaign", "/skill.md", "/llms.txt", "/api/listings", "/api/drops", "/api/collections", "/api/offers"];
+const PUBLIC = ["/", "/market", "/drops", "/drops/:path*", "/c/:path*", "/shop/:path*", "/agents", "/judges", "/sell", "/create", "/campaign", "/stats", "/skill.md", "/llms.txt", "/api/listings", "/api/drops", "/api/collections", "/api/offers", "/api/campaign"];
 
 const nextConfig: NextConfig = {
   async headers() {
