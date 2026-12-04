@@ -13,14 +13,33 @@ export function serializeStoredOrder(s: StoredOrder) {
 
 function bigintField(src: Record<string, unknown>, name: string): bigint {
   const raw = src[name];
-  if (typeof raw !== "string" || !/^\d+$/.test(raw)) throw new Error(`${name} must be a whole number`);
+  // 78 digits is the longest a uint256 can be. Checking length first matters: BigInt() on a
+  // multi-megabyte digit string blocks the event loop for most of a second, before any auth.
+  if (typeof raw !== "string" || raw.length > 78 || !/^\d+$/.test(raw)) {
+    throw new Error(`${name} must be a whole number of at most 78 digits`);
+  }
   return BigInt(raw);
 }
 
+/** Lowercased, because every lookup is: a checksummed pin would be invisible to the buy plan. */
 function addressField(src: Record<string, unknown>, name: string): Address {
   const raw = src[name];
   if (typeof raw !== "string" || !isAddress(raw)) throw new Error(`${name} must be an address`);
-  return raw;
+  return raw.toLowerCase() as Address;
+}
+
+const SECP256K1_HALF_N = 0x7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a0n;
+
+/**
+ * The single form OpenZeppelin's ECDSA.recover accepts: v of 27 or 28 and s in the lower half of
+ * the curve order. viem verifies the other three forms too, so without this anyone could take a
+ * published signature, flip it into a twin the contract rejects, and post it as a duplicate listing
+ * that reverts for every buyer. Checked at parse time so poisoned pins already stored are dropped too.
+ */
+function isCanonicalSignature(sig: Hex): boolean {
+  const v = parseInt(sig.slice(130, 132), 16);
+  const s = BigInt(`0x${sig.slice(66, 130)}`);
+  return (v === 27 || v === 28) && s <= SECP256K1_HALF_N;
 }
 
 /** Parse untrusted JSON into an order, or throw naming the first bad field. */
@@ -34,6 +53,9 @@ export function parseStoredOrder(input: unknown): StoredOrder {
   }
   if (typeof signature !== "string" || !isHex(signature) || signature.length !== 132) {
     throw new Error("signature must be 65 bytes of hex");
+  }
+  if (!isCanonicalSignature(signature)) {
+    throw new Error("signature must be canonical (v of 27 or 28, low s), the only form the contract accepts");
   }
   const o = order as Record<string, unknown>;
   const reservedFor = o.reservedFor;

@@ -97,6 +97,21 @@ describe("checkOrder refuses what the contract would refuse", () => {
     expect(checkOrder(order({ nonce: now * 1000n }), now)).toBeNull();
   });
 
+  // A price of 2^256 used to reach verifyTypedData, throw there, and come back to the agent as
+  // "That signature isn't from the order's seller". The fault was the number, so say so.
+  it("refuses values outside their Solidity types", () => {
+    expect(checkOrder(order({ price: 2n ** 256n }))).toMatch(/price/i);
+    expect(checkOrder(order({ tokenId: 2n ** 256n }))).toMatch(/tokenId/i);
+    expect(checkOrder(order({ signedAt: 2n ** 64n, expiry: 2n ** 64n + 1n }))).toMatch(/signedAt|range/i);
+  });
+
+  // The cancel retires up to the clock plus this margin, so nothing accepted can outlive a cancel.
+  it("refuses a nonce more than a minute ahead of the clock", () => {
+    const now = 1_765_000_000n;
+    expect(checkOrder(order({ nonce: now * 1000n + 60_000n }), now)).toBeNull();
+    expect(checkOrder(order({ nonce: now * 1000n + 60_001n }), now)).toMatch(/nonce/i);
+  });
+
   it("refuses a seller and collection that are not addresses", () => {
     expect(checkOrder(order({ seller: "alice" }))).toMatch(/seller/i);
     expect(checkOrder(order({ collection: "0x123" }))).toMatch(/collection/i);

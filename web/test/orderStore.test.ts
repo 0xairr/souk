@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashTypedData, recoverAddress, type Hex } from "viem";
+import { getAddress, hashTypedData, recoverAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { buildOrder, orderTypedData } from "../lib/orders";
 import { selectUnused } from "../lib/uploads";
@@ -208,11 +208,64 @@ describe("choosing which order a buyer should fill", () => {
       stored: { order: staleOrder, signature: await formerOwner.signTypedData(orderTypedData(staleOrder, MARKET)) },
     };
     const current = { id: "now", stored: await signed(fresh({ nonce: 100n })) };
-    expect(pickLiveOrder([stale, current], seller.address, 0n, NOW + 60n)?.order.seller).toBe(seller.address);
+    expect(pickLiveOrder([stale, current], seller.address, 0n, NOW + 60n)?.order.seller).toBe(
+      seller.address.toLowerCase(),
+    );
     expect(pickLiveOrder([stale], seller.address, 0n, NOW + 60n)).toBeNull();
   });
 
   it("has nothing to pick from an empty index", () => {
     expect(pickLiveOrder([], seller.address, 0n, NOW)).toBeNull();
+  });
+});
+
+describe("signatures must be in the one form the contract accepts", () => {
+  const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+  const split = (sig: string) => ({ r: sig.slice(2, 66), s: BigInt(`0x${sig.slice(66, 130)}`), v: parseInt(sig.slice(130), 16) });
+  const join = (r: string, s: bigint, v: number) =>
+    `0x${r}${s.toString(16).padStart(64, "0")}${v.toString(16).padStart(2, "0")}` as Hex;
+
+  // An independent audit proved this. viem's verifyTypedData accepts a high-s or v=0/1 signature,
+  // the contract's ECDSA.recover rejects it. GET /api/orders publishes every signature, so anyone
+  // could post mutated clones of a listing they do not own: same fields, new IPFS file, a duplicate
+  // row on the feed that reverts for whoever tries to buy it, and never pruned.
+  it("refuses the high-s twin of a valid signature", async () => {
+    const good = await signed();
+    const { r, s, v } = split(good.signature);
+    const twin = { ...good, signature: join(r, N - s, v === 27 ? 28 : 27) };
+    await expect(verifyOrderSignature(twin.order, twin.signature, MARKET)).resolves.toBe(true); // the hole
+    expect(() => parseStoredOrder(serializeStoredOrder(twin))).toThrow(/signature/i);
+  });
+
+  it("refuses v of 0 or 1", async () => {
+    const good = await signed();
+    const { r, s, v } = split(good.signature);
+    expect(() => parseStoredOrder(serializeStoredOrder({ ...good, signature: join(r, s, v - 27) }))).toThrow(/signature/i);
+  });
+
+  it("still accepts the canonical signature", async () => {
+    const good = await signed();
+    expect(parseStoredOrder(serializeStoredOrder(good)).signature).toBe(good.signature);
+  });
+});
+
+describe("parsing normalises and bounds what it is given", () => {
+  // A checksummed seller signs and verifies fine, but every lookup is lowercase, so the pin was
+  // visible on the feed and invisible to the buy plan: a listing Souk itself said wasn't listed.
+  it("lowercases seller and collection", async () => {
+    const good = await signed();
+    const raw = serializeStoredOrder(good) as { order: Record<string, string> };
+    raw.order.seller = getAddress(seller.address); // EIP-55 checksummed
+    raw.order.collection = getAddress(COLLECTION);
+    const back = parseStoredOrder(raw);
+    expect(back.order.seller).toBe(seller.address.toLowerCase());
+    expect(back.order.collection).toBe(COLLECTION);
+  });
+
+  // BigInt on a 4,000,000-digit string blocked the event loop for ~0.9s, before any authentication.
+  it("refuses a number longer than a uint256 can be, without parsing it", async () => {
+    const raw = serializeStoredOrder(await signed()) as { order: Record<string, string> };
+    raw.order.price = "9".repeat(79);
+    expect(() => parseStoredOrder(raw)).toThrow(/price/i);
   });
 });

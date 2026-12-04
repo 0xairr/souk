@@ -6,8 +6,19 @@ import { encodeFunctionData, erc721Abi, isAddress, keccak256, toBytes, zeroHash,
 /** Mirrors SoukMarketV2.MAX_ORDER_DURATION. A listing may stay fillable for at most 30 days. */
 export const MAX_ORDER_DURATION = 30n * 24n * 60n * 60n;
 
-/** Mirrors SoukMarketV2.MAX_NONCE_SKEW: how far ahead of the clock a nonce may be built. */
+/** Mirrors SoukMarketV2.MAX_NONCE_SKEW: how far ahead of the clock the contract accepts a nonce. */
 export const MAX_NONCE_SKEW = 24n * 60n * 60n;
+
+/**
+ * How far ahead of the clock Souk itself accepts a nonce: a minute, for clock drift between servers.
+ * Much tighter than the contract's day on purpose. `cancel` retires up to the clock plus this, so
+ * every order Souk accepted is covered by it; with the contract's day, an order nonced ahead would
+ * survive a cancel that told the seller it had ended the listing.
+ */
+export const MAX_NONCE_AHEAD_MS = 60_000n;
+
+const UINT256 = 2n ** 256n;
+const UINT64 = 2n ** 64n;
 
 /** The EIP-712 struct, field for field and in the order the contract hashes them. */
 export const ORDER_TYPES = {
@@ -60,6 +71,13 @@ export function orderTypedData(order: SignedOrderFields, market: Address) {
 export function checkOrder(order: SignedOrderFields, now?: bigint): string | null {
   if (!isAddress(order.seller)) return "seller must be a wallet address";
   if (!isAddress(order.collection)) return "collection must be a contract address";
+  // Out-of-range values used to surface as a bad-signature error from deep inside viem.
+  if (order.tokenId < 0n || order.tokenId >= UINT256) return "tokenId does not fit in a uint256";
+  if (order.price >= UINT256) return "price does not fit in a uint256";
+  if (order.nonce < 0n || order.nonce >= UINT256) return "nonce does not fit in a uint256";
+  if (order.signedAt < 0n || order.signedAt >= UINT64 || order.expiry < 0n || order.expiry >= UINT64) {
+    return "signedAt and expiry must be in range for a uint64";
+  }
   if (order.price <= 0n) return "price must be more than zero";
   if (order.expiry <= order.signedAt) return "expiry must be after the order was signed";
   if (order.expiry - order.signedAt > MAX_ORDER_DURATION) {
@@ -70,7 +88,7 @@ export function checkOrder(order: SignedOrderFields, now?: bigint): string | nul
     // gas of everyone who tries. Worse, it is how a seller schedules a listing far ahead and gets
     // filled later at a price signed long before.
     if (order.signedAt > now) return "a listing cannot be dated in the future";
-    if (order.nonce === 0n || order.nonce > (now + MAX_NONCE_SKEW) * 1000n) {
+    if (order.nonce === 0n || order.nonce > now * 1000n + MAX_NONCE_AHEAD_MS) {
       return "nonce must be the millisecond clock, and not ahead of it";
     }
   }
@@ -112,9 +130,11 @@ export type BuildOrderArgs = {
  */
 export function buildOrder(args: BuildOrderArgs): SignedOrderFields {
   const now = args.now ?? BigInt(Math.floor(Date.now() / 1000));
+  // Lowercase, the form the index parses to and every lookup uses. EIP-712 encodes an address as
+  // 20 bytes, so the case never changes the digest - it only changes whether lookups find the pin.
   const order: SignedOrderFields = {
-    seller: args.seller,
-    collection: args.collection,
+    seller: args.seller.toLowerCase() as Address,
+    collection: args.collection.toLowerCase() as Address,
     tokenId: args.tokenId,
     price: args.price,
     reservedFor: args.reservedForHandle ? keccak256(toBytes(args.reservedForHandle)) : zeroHash,
