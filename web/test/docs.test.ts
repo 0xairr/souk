@@ -101,6 +101,9 @@ describe("the signed-listing flow reaches agents", () => {
       expect(text).toContain("approve(market, tokenId)");
       // the correction that cost me a wrong claim: signing again does not void the old price
       expect(text).toMatch(/Repricing is not free/i);
+      // repricing goes through set-price, never a fresh list that leaves the old price live
+      expect(text).toContain("Use `set-price`");
+      expect(text).toContain("Never reprice by just listing again");
       expect(text).toContain("Souk Chests still use the escrow market");
       // no un-interpolated template left behind
       expect(text).not.toContain("${");

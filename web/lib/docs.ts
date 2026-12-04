@@ -4,8 +4,8 @@ import { ESCROW_NOTE, PLAN_ACTIONS, RISK_WARNING, type PlanAction } from "./plan
 export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> = {
   list: { params: "collection, tokenId (optional for Souk Chests: a Common chest the wallet holds is picked; Rare and Legendary only by number), price (BNB), reservedFor (optional .ai name)", does: "List an NFT you own. Souk Chests move into the market until sold or cancelled; every other collection stays in your wallet and needs a signature as well as the transaction (see Signed listings)" },
   buy: { params: "collection, tokenId, price (BNB the user agreed to; strongly recommended)", does: "Buy a listed NFT for its exact price; refused with PRICE_CHANGED if the price moved" },
-  cancel: { params: "collection, tokenId", does: "Cancel your listing; the NFT comes back" },
-  "set-price": { params: "collection, tokenId, price (BNB)", does: "Change the price of your listing" },
+  cancel: { params: "collection, tokenId", does: "Cancel your listing. An escrow listing sends the NFT back; a signed listing never left your wallet, so cancelling just ends it" },
+  "set-price": { params: "collection, tokenId, price (BNB)", does: "Change the price of your listing. For a signed listing this is a cancel transaction plus a new signature (see Signed listings)" },
   offer: { params: "collection, tokenId, amount (BNB), days (1-30)", does: "Offer BNB for one NFT; the BNB is held until accepted, cancelled or expired" },
   "collection-offer": { params: "collection, amount (BNB), days (1-30)", does: "Offer BNB for any one NFT of a collection" },
   accept: { params: "offerId, tokenId", does: "Accept an offer for an NFT you own or have listed" },
@@ -75,7 +75,7 @@ const ORDERS = (site: string) => `For every collection except Souk Chests, a lis
 1. Run \`tx\` as usual (it is \`approve(market, tokenId)\` on the collection: one token, never the whole collection).
 2. Sign the \`sign\` field with \`baw sign-message\`. It is EIP-712 typed data. A \`PENDING_CONFIRMATION\` here means the same thing as for a transaction: ask the user to approve it in the Binance App. Nothing is listed until the signature exists.
 3. \`POST ${site}/api/orders\` with \`{"order": <the sign field's message>, "signature": "0x…"}\`. A 400 tells you what was wrong.
-- Repricing is not free and signing a new order does not replace the old one. To change a price, first cancel (\`cancel\`, which calls \`cancelOrdersUpTo\` and retires every order for that token), then list again. Skip the cancel and the old cheaper order stays fillable.
+- Repricing is not free, and signing a new order does not replace the old one: the old cheaper order stays fillable until it is cancelled. Use \`set-price\`, which does both in one plan: \`tx\` is the cancel (\`cancelOrdersUpTo\`, retiring every earlier order for that token) and \`sign\` is the new price. Run the transaction before signing. Never reprice by just listing again.
 - A listing lasts 7 days. The contract refuses anything over 30.
 - \`GET ${site}/api/orders\` only returns listings that can actually be filled right now: Souk re-checks ownership, the approval and the order's nonce on-chain before showing it.
 - Souk Chests still use the escrow market, so the chest campaign's Buy and Sell claims keep working.`
