@@ -19,7 +19,10 @@ const TASK_TEXT: Record<Task, { title: string; how: string }> = {
 };
 const nowSeconds = () => BigInt(Math.floor(Date.now() / 1000));
 const art = (n: number) => `/api/img/${CHEST_ART_CID}/${n}.svg`;
-const when = (s: bigint) => new Date(Number(s) * 1000).toUTCString().replace(":00 GMT", " UTC").replace(/^\w+, /, "");
+const when = (s: bigint) => {
+  const d = new Date(Number(s) * 1000);
+  return `${d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}, ${d.toISOString().slice(11, 16)} UTC`;
+};
 
 export default async function CampaignPage({ searchParams }: { searchParams: Promise<{ name?: string }> }) {
   const q = (await searchParams).name?.trim().toLowerCase().replace(/\.ai$/, "") ?? "";
@@ -33,6 +36,9 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
   const top = c ? c.people.filter((p) => p.chests > 0).slice(0, 25) : [];
   const legendaryOut = c ? c.tokens.filter((t) => tierOfArt(t.art) === "Legendary").length : 0;
   const latest = c ? c.tokens.map((t, i) => ({ id: i + 1, ...t })).slice(-8).reverse() : [];
+  const teamTiers = c?.teamMinted
+    ? c.tokens.slice(0, 10).reduce((m, t) => ((m[tierOfArt(t.art) ?? "Common"] += 1), m), { Common: 0, Rare: 0, Legendary: 0 })
+    : null;
   const pct = (n: number, of: number) => `${Math.min(100, (n / of) * 100).toFixed(1)}%`;
 
   return (
@@ -243,8 +249,9 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
           </div>
           <ul className="plain">
             <li>
-              499 chests: {PUBLIC_CHESTS} free to mint, {CLAIM_CHESTS} claimed by trading, 10 for the team (minted before the public mint opens). Once all
-              exist there are exactly 25 Legendary, 100 Rare and 374 Common.
+              499 chests: {PUBLIC_CHESTS} free to mint, {CLAIM_CHESTS} claimed by trading, 10 for the team, minted before the public mint opened and drawn
+              the same random way{teamTiers ? ` (they drew ${teamTiers.Legendary} Legendary, ${teamTiers.Rare} Rare, ${teamTiers.Common} Common)` : ""}. Team
+              wallets can&apos;t use the free mint or claim. Once all 499 exist there are exactly 25 Legendary, 100 Rare and 374 Common.
             </li>
             <li>
               Each chest is drawn at random from the ones not yet minted, so nobody can wait for a rare one. Rarity is written in the contract, not on a server.
