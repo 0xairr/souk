@@ -6,6 +6,7 @@ const contracts = {
   soukMarketAbi: "SoukMarket",
   soukLaunchpadAbi: "SoukLaunchpad",
   soukDropAbi: "SoukDrop",
+  soukChestsAbi: "SoukChests",
   agentIdRegistryAbi: "IAgentIdRegistry",
 };
 

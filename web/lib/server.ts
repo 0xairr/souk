@@ -20,6 +20,7 @@ export function readerCtx(): ReaderCtx {
     registry: c.registry,
     verified: c.verified,
     hiddenDrops: c.hiddenDrops,
+    chests: c.chests,
   };
   return cached;
 }

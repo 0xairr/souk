@@ -4,3 +4,6 @@ export const CHEST_TIERS = "CRCLCRCCCRCCRCCCCCRCCRCCCRCLRCCRRCCRRCCCCRRCLCCCCCCC
 
 export type Tier = "Common" | "Rare" | "Legendary";
 export const tierOf = (id: number): Tier | null => ({ C: "Common", R: "Rare", L: "Legendary" } as const)[CHEST_TIERS[id - 1] as "C" | "R" | "L"] ?? null;
+
+/** The pinned chest art folder: art file N is <cid>/N.svg. */
+export const CHEST_ART_CID = "bafybeigtv65pslacdzy5acnpjg5o2liuefffim3vwf75xshr6wxvux4xd4";

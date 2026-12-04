@@ -16,6 +16,8 @@ export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> =
   "drop-withdraw": { params: "drop", does: "Send a drop's mint proceeds to its creator" },
   "mint-reserve": { params: "drop, qty", does: "Creator only: mint from the drop's team reserve (fixed at creation), free" },
   reveal: { params: "drop, image, imageExt, perTokenImage", does: "Creator only, for drops created revealable: replace the art once; it is locked afterwards" },
+  "chest-mint": { params: "(none)", does: "Mint your free Souk Chest: one per Agent ID, drawn at random (Common, Rare or Legendary)" },
+  "chest-claim": { params: "task (optional: buy, sell or gift)", does: "Claim a Souk Chest you earned by buying, selling or gifting on Souk; Souk finds the qualifying trade or gift for you" },
   gift: { params: "collection, tokenId, to (.ai name, e.g. alice)", does: "Give an NFT you own to a .ai name; Souk resolves the name on-chain, so nobody handles an address. It can't be undone" },
 };
 
@@ -35,10 +37,10 @@ const REPLY = `Successful plans return \`{ok: true, action, summary, tx: {to, va
 Refusals return \`{ok: false, action, code, error}\` with HTTP 200. Malformed parameters return HTTP 400 with code \`BAD_PARAMS\`.
 Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment, OwnListing, NotReservedForYou, UNKNOWN_NAME, UnknownName, SelfGift, BAD_PRICE, BAD_DAYS, OfferNotOpen, OfferExpired, OfferMismatch, OwnOffer, NotYourOffer, NothingOwed, INSUFFICIENT_FUNDS, HIDDEN, NOT_A_DROP, BadConfig, NotStarted, Ended, NotAllowlisted, OverPerPerson, SoldOut, REVERTED. Tell the user the \`error\` text. On PRICE_CHANGED, ask the user again before buying at the new price.`;
 
-const CAMPAIGN = (site: string) => `Souk Chests are free mystery chests on Souk (one per Agent ID). Buying, selling and gifting on Souk each earn one more chest, once per person, with a different person on the other side each time; reward chests are sent to the person's .ai name. Every chest held at the draw (when the public mint sells out) is raffle entries: Common 1, Rare 3, Legendary 10.
-- Progress for a name: \`GET ${site}/api/campaign?name=<handle without .ai>\` (tasks done, reward chests sent and coming, raffle entries).
-- Totals, the reward queue and the full entry list: \`GET ${site}/api/campaign\`. Rules and leaderboard: ${site}/campaign.
-- To mint a chest, use the mint action with the drop address from \`GET ${site}/api/campaign\` (field \`drop\`).`;
+const CAMPAIGN = (site: string) => `Souk Chests are free mystery chests for Agent ID holders: one free mint per Agent ID (299 in all), plus one chest each for buying, selling and gifting on Souk (190 in all), claimed straight from the contract. Each chest is drawn at random: Common, Rare or Legendary.
+- Mint: the \`chest-mint\` action. Claim earned chests: the \`chest-claim\` action (Souk finds the qualifying trade or gift; repeat it for each one).
+- A sale counts at ≥ 0.001 BNB; the other side must be someone you haven't earned a chest with before.
+- Progress for a name: \`GET ${site}/api/campaign?name=<handle without .ai>\`. Totals and holders: \`GET ${site}/api/campaign\`. Page: ${site}/campaign.`;
 
 const SAFETY = (site: string) => `1. Check Developer Mode: run \`baw wallet settings --json\`. \`devMode.enabled\` must be true and \`devMode.expiresAt\` in the future. If not, tell the user to turn on Developer Mode in the Binance App (Agentic Wallet, Settings, Developer Mode) and wait until they say it is on.
 2. Get the plan: \`GET ${site}/api/plan/<action>?from=<the user's wallet address>&...\`. The reply is JSON: \`{ok, summary, tx: {to, value, inputData}, command, warnings}\`. If \`ok\` is false, tell the user the \`error\` and stop.

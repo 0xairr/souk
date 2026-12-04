@@ -3,7 +3,7 @@
 import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
-import { soukDropAbi, soukMarketAbi } from "./abi";
+import { soukChestsAbi, soukDropAbi, soukMarketAbi } from "./abi";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
@@ -12,7 +12,7 @@ import { readerCtx } from "./server";
 import { loadConfig } from "./config";
 import { computeStats, type Stats } from "./stats";
 import { isSoukDrop } from "./drops";
-import { computeCampaign, type Campaign } from "./campaign";
+import { computeCampaign } from "./campaign";
 
 const { memo } = createMemo(30_000, 5_000);
 
@@ -83,6 +83,11 @@ export const collectionLabel = (c: Address) =>
     const ctx = readerCtx();
     const v = ctx.verified.find((x) => x.address === c);
     if (v) return { name: v.name, kind: "verified" };
+    if (ctx.chests && c === ctx.chests.toLowerCase()) {
+      const creator = await ctx.client.readContract({ address: ctx.chests, abi: soukChestsAbi, functionName: "creator" });
+      const [handle] = await reader().handlesOf([creator]);
+      return { name: "Souk Chests", kind: "drop", creatorHandle: handle ?? undefined };
+    }
     const isDrop = await isSoukDrop(ctx, c);
     if (isDrop && !ctx.hiddenDrops.has(c)) {
       const d = (await drops()).find((x) => x.address === c);
@@ -127,32 +132,34 @@ export const stats = (): Promise<Stats> =>
     const handleToAddress = new Map<string, string>();
     handles.forEach((h, i) => addrs[i] && handleToAddress.set(h, addrs[i]!));
     const ctx = readerCtx();
-    const trusted = new Set<string>([...ctx.verified.map((v) => v.address), ...ds.map((d) => d.address)]);
+    const trusted = new Set<string>([...ctx.verified.map((v) => v.address), ...ds.map((d) => d.address), ...(ctx.chests ? [ctx.chests.toLowerCase()] : [])]);
     return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own: loadConfig().ownWallets });
   });
 
-/** The Souk Chests campaign: tasks, reward queue and raffle entries, from chain data. Null until the drop exists. */
+/** The Souk Chests campaign from chain data: claims, what each person can claim now, and raffle entries. Null until set up. */
 export const campaign = () =>
-  memo("campaign", async (): Promise<(Campaign & { handles: Map<string, string | null>; minted: number; drop: Address }) | null> => {
+  memo("campaign", async () => {
     const c = loadConfig();
-    if (!c.campaignDrop) return null;
-    const drop = c.campaignDrop;
-    const info = (await drops()).find((d) => d.address === drop.toLowerCase());
-    if (!info) return null;
+    if (!c.chests) return null;
     const r = reader();
-    const [owners, ls, allSales, gifts] = await Promise.all([r.ownersOf(drop, info.totalMinted), listings(), allSalesEver(), r.getGifts()]);
-    const listedBy = new Map(ls.filter((l) => l.collection === drop.toLowerCase()).map((l) => [Number(l.tokenId), l.seller]));
+    const [chain, ls, allSales, gifts] = await Promise.all([r.getChests(c.chests, c.chestsBlock), listings(), allSalesEver(), r.getGifts()]);
+    const chests = c.chests.toLowerCase();
+    const listedBy = new Map(ls.filter((l) => l.collection === chests).map((l) => [Number(l.tokenId), l.seller as string]));
     const result = computeCampaign({
-      start: c.campaignStart,
-      chests: drop,
+      start: chain.start,
       market: c.market,
-      own: c.ownWallets,
-      sales: allSales,
+      team: c.ownWallets,
+      sales: [...allSales].reverse(), // oldest first = market index order
       gifts,
-      owners: owners.map((o) => o ?? "0x0000000000000000000000000000000000000000"),
+      claims: chain.claims,
+      tokens: chain.tokens,
       listedBy,
     });
     const addrs = result.people.map((p) => p.address as Address);
     const names = await r.handlesOf(addrs);
-    return { ...result, handles: new Map(addrs.map((a, i) => [a, names[i]])), minted: info.totalMinted, drop: drop.toLowerCase() as Address };
+    return { ...result, ...chain, chests: chests as Address, handles: new Map<string, string | null>(addrs.map((a, i) => [a, names[i]])) };
   });
+export type CampaignData = NonNullable<Awaited<ReturnType<typeof campaign>>>;
+
+/** Address that owns a .ai name now (null if nobody). */
+export const addressOfName = (name: string) => memo(`name:${name}`, async () => (await reader().ownerOfHandles([name]))[0]);

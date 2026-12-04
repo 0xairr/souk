@@ -1,32 +1,44 @@
-import { campaign } from "@/lib/data";
+import { tierOfArt } from "@/lib/campaign";
+import { addressOfName, campaign } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
 const toJson = (v: unknown) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x)));
 
 /**
- * GET /api/campaign            totals, the reward queue and the raffle entry list (the draw's input, in order)
- * GET /api/campaign?name=alice one person's tasks, reward chests and entries
+ * GET /api/campaign             counters, holders and the latest chests
+ * GET /api/campaign?name=alice  one person's tasks (claimed / claimable record), chests and rarities
  */
 export async function GET(req: Request) {
   const c = await campaign();
-  if (!c) return Response.json({ ok: false, error: "The Souk Chests campaign hasn't started yet." }, { status: 404 });
+  if (!c) return Response.json({ ok: false, error: "The Souk Chests campaign hasn't opened yet." }, { status: 404 });
   const name = new URL(req.url).searchParams.get("name")?.trim().toLowerCase().replace(/\.ai$/, "");
-  const withName = (p: (typeof c.people)[number]) => ({ name: c.handles.get(p.address) ?? null, ...p });
   if (name) {
-    const p = c.people.find((x) => c.handles.get(x.address) === name);
-    return Response.json(toJson({ ok: true, person: p ? withName(p) : null }));
+    if (!/^[a-z0-9]{1,64}$/.test(name)) return Response.json({ ok: false, error: "name must be a .ai name like alice" }, { status: 400 });
+    const address = await addressOfName(name);
+    const p = address ? c.people.find((x) => x.address === address) : undefined;
+    return Response.json(
+      toJson({
+        ok: true,
+        name,
+        address,
+        tasks: p?.tasks ?? null,
+        chests: p?.chests ?? 0,
+        rarities: p?.tiers ?? null,
+        next: p && Object.values(p.tasks).some((t) => t.claimable !== null) ? "Use the chest-claim action to claim." : null,
+      }),
+    );
   }
   return Response.json(
     toJson({
       ok: true,
-      drop: c.drop,
-      minted: c.minted,
-      rewardsDelivered: c.rewardsDelivered,
-      rewardsLeft: c.rewardsLeft,
-      totalEntries: c.totalEntries,
-      queue: c.queue.map((q) => ({ name: c.handles.get(q.address) ?? null, ...q })),
-      entries: c.people.filter((p) => p.entries > 0).map((p) => ({ name: c.handles.get(p.address) ?? null, address: p.address, entries: p.entries })),
+      contract: c.chests,
+      start: c.start,
+      minted: { total: c.total, public: c.publicCount, claimed: c.claimCount, team: c.teamMinted },
+      claimsLeft: c.claimsLeft,
+      soldOutBlock: c.soldOutBlock || null,
+      holders: c.people.filter((p) => p.chests > 0).map((p) => ({ name: c.handles.get(p.address) ?? null, address: p.address, chests: p.chests, rarities: p.tiers })),
+      latest: c.tokens.slice(-20).map((t, i, a) => ({ id: c.total - a.length + i + 1, art: t.art, rarity: tierOfArt(t.art), owner: t.owner })),
     }),
   );
 }

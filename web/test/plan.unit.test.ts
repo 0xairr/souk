@@ -53,8 +53,10 @@ describe("bawCommand", () => {
 describe("plan input checks (before any chain call)", () => {
   const q = (o: Record<string, string>) => new URLSearchParams(o);
 
-  it("knows all fifteen actions", () => {
-    expect(PLAN_ACTIONS).toHaveLength(15);
+  it("knows all seventeen actions", () => {
+    expect(PLAN_ACTIONS).toHaveLength(17);
+    expect(PLAN_ACTIONS).toContain("chest-mint");
+    expect(PLAN_ACTIONS).toContain("chest-claim");
     expect(PLAN_ACTIONS).toContain("mint-reserve");
     expect(PLAN_ACTIONS).toContain("reveal");
   });

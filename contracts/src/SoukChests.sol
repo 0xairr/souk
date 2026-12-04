@@ -49,7 +49,7 @@ contract SoukChests is ERC721 {
     uint32 public publicMinted;
     uint32 public claimMinted;
     bool public teamMinted;
-    /// @notice Block that minted the last public chest; 0 until sold out. The raffle uses the block 100 after it.
+    /// @notice Block that minted the last public chest; 0 until sold out.
     uint64 public soldOutBlock;
 
     mapping(address => bool) public isTeam;

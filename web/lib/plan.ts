@@ -1,9 +1,10 @@
 // The agent plan API: turns "list my Relay #714 for 0.02" into the exact transaction, a ready
 // `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
+import { loadConfig } from "./config";
 import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
 import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
-import { agentIdRegistryAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
 import { multicallAll, type ReaderCtx } from "./chain";
 import { nameRisk } from "./prompts";
 import { dropVersion, isSoukDrop, readDropInfo } from "./drops";
@@ -24,6 +25,8 @@ export const PLAN_ACTIONS = [
   "gift",
   "mint-reserve",
   "reveal",
+  "chest-mint",
+  "chest-claim",
 ] as const;
 export type PlanAction = (typeof PLAN_ACTIONS)[number];
 
@@ -100,6 +103,12 @@ const ERROR_TEXT: Record<string, string> = {
   NotCreator: "Only the drop's creator can do this.",
   NotAllowlistDrop: "This drop has no allowlist.",
   WithdrawFailed: "Sending the proceeds to the creator failed.",
+  AlreadyMinted: "This wallet already minted its free Souk Chest (one per Agent ID).",
+  AlreadyClaimed: "This wallet already claimed the chest for that task.",
+  NotYours: "That market record isn't yours to claim from.",
+  NotEligible: "That market record doesn't qualify for a chest.",
+  PairUsed: "You and the other person already earned a chest from a different trade or gift; a pair counts once.",
+  AllClaimed: "All 190 claimable chests are gone.",
   ERC721NonexistentToken: "That token doesn't exist.",
   ERC721IncorrectOwner: "This wallet doesn't own that NFT.",
   ERC721InsufficientApproval: "This wallet can't move that NFT.",
@@ -128,7 +137,7 @@ const LIB_ERRORS = [
 const ERRORS_ABI: Abi = (() => {
   const seen = new Set<string>();
   const out: Abi[number][] = [];
-  for (const item of [...soukMarketAbi, ...soukDropAbi, ...soukLaunchpadAbi, ...LIB_ERRORS] as Abi) {
+  for (const item of [...soukMarketAbi, ...soukDropAbi, ...soukLaunchpadAbi, ...soukChestsAbi, ...LIB_ERRORS] as Abi) {
     if (item.type === "error" && !seen.has(item.name)) {
       seen.add(item.name);
       out.push(item);
@@ -586,6 +595,46 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         `Create the drop "${untrustedText(cfg.name)}": up to ${cfg.maxSupply}, ${priceText}, ${cfg.perPerson} per person${allow}${early}.${cfg.reserve ? ` ${cfg.reserve} are reserved for you to mint free; the public can mint the other ${cfg.maxSupply - cfg.reserve}.` : ""} ${cfg.revealable ? "You can swap the art once later (a reveal); after that it is locked." : "The art can never change."} You are the creator; price, supply and limits can't change later.`,
         { to: ctx.launchpad, value: "0", inputData: encodeFunctionData({ abi: soukLaunchpadAbi, functionName: "createDrop", args: [cfg] }) },
         [RISK_WARNING],
+      );
+    }
+    case "chest-mint":
+    case "chest-claim": {
+      const chests = loadConfig().chests;
+      if (!chests) return fail(action, "NOT_OPEN", "The Souk Chests campaign hasn't opened yet.");
+      const c = { address: chests, abi: soukChestsAbi } as const;
+      const [, publicCount, claimCount, , , start] = await client.readContract({ ...c, functionName: "status" });
+      if (BigInt(Math.floor(Date.now() / 1000)) < start) {
+        return fail(action, "NotStarted", `Souk Chests open at ${new Date(Number(start) * 1000).toISOString().replace(".000", "")}.`);
+      }
+      if (action === "chest-mint") {
+        if (publicCount >= 299) return fail(action, "SoldOut", "All 299 public chests are minted. Trade on Souk to claim one instead.");
+        if (await client.readContract({ ...c, functionName: "mintedPublic", args: [from] })) return fail(action, "AlreadyMinted", ERROR_TEXT.AlreadyMinted);
+        return done(
+          `Mint 1 Souk Chest, free (one per Agent ID). Your chest is drawn at random from the ones left: Common, Rare or Legendary.`,
+          { to: chests, value: "0", inputData: encodeFunctionData({ ...c, functionName: "mint" }) },
+          [],
+        );
+      }
+      if (claimCount >= 190) return fail(action, "AllClaimed", ERROR_TEXT.AllClaimed);
+      const want = p.get("task")?.trim().toLowerCase() || "";
+      if (want && !["buy", "sell", "gift"].includes(want)) throw new PlanInputError("task must be buy, sell or gift");
+      const { campaign } = await import("./data");
+      const me = (await campaign())?.people.find((x) => x.address === from);
+      const task = (["buy", "sell", "gift"] as const).find((k) => (!want || k === want) && me?.tasks[k].claimable != null);
+      if (!task) {
+        return fail(
+          action,
+          "NOTHING_TO_CLAIM",
+          `Nothing to claim${want ? ` for ${want}` : ""} yet. Each of buy, sell and gift on Souk earns one chest: a sale of at least 0.001 BNB or a gift to a .ai name, with someone you haven't earned a chest with before. New trades show up within a minute.`,
+        );
+      }
+      const record = BigInt(me!.tasks[task].claimable!);
+      const fn = task === "buy" ? "claimBuy" : task === "sell" ? "claimSell" : "claimGift";
+      const what = task === "gift" ? `gifting on Souk (gift #${record})` : `${task === "buy" ? "buying" : "selling"} on Souk (sale #${record})`;
+      return done(
+        `Claim your free Souk Chest for ${what}. It is drawn at random from the ones left.`,
+        { to: chests, value: "0", inputData: encodeFunctionData({ ...c, functionName: fn, args: [record] }) },
+        [],
       );
     }
     case "mint": {
