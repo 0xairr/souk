@@ -2100,3 +2100,15 @@ footer.foot {
     max-width: 420px;
   }
 }
+
+.tbl.contracts td {
+  white-space: normal;
+  vertical-align: top;
+}
+.tbl.contracts td:nth-child(3) {
+  color: var(--fg2);
+  max-width: 340px;
+}
+.tbl.contracts td:last-child {
+  white-space: nowrap;
+}

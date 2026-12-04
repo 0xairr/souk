@@ -268,30 +268,48 @@ export default async function StatsPage() {
             <h2 id="contracts-h">Contracts</h2>
             <span className="micro">Verified on BscScan</span>
           </div>
-          <dl className="kv">
-            <dt>Market</dt>
-            <dd>{scan(c.market)}</dd>
-            <dt>Launchpad v3 (current)</dt>
-            <dd>{scan(c.launchpad)}</dd>
-            <dt>Drop contract v3</dt>
-            <dd>{scan(implementation.toLowerCase())}</dd>
-            {chests && (
-              <>
-                <dt>Souk Chests</dt>
-                <dd>{scan(chests.chests)}</dd>
-              </>
-            )}
-            <dt>Agent ID registry</dt>
-            <dd>{scan(c.registry)}</dd>
-          </dl>
-          <ul className="plain" style={{ marginTop: 22 }}>
-            <li>The market and launchpad have no owner: no admin, pause, fee or upgrade.</li>
-            <li>A drop&apos;s creator can only edit its list, end the mint early (never before or during GTD), collect proceeds, mint the team reserve fixed at creation, and, only if the drop was created revealable, swap its art once.</li>
-            <li>Souk Chests has no owner. Its creator could only mint the 10 team chests, once, before the free mint opened; its art and rarities can never change.</li>
-            <li>The website can hide a drop from this site and unpin art it uploaded. That never touches tokens.</li>
-            <li>Numbers include drops from earlier, retired contract versions.</li>
-            <li>Left out of the numbers: {own.length ? own.map((h) => (h.startsWith("0x") ? h : `${h}.ai`)).join(", ") : "none yet"}.</li>
-          </ul>
+          <div className="table-wrap">
+            <table className="tbl contracts">
+              <thead>
+                <tr>
+                  <th>Contract</th>
+                  <th>What it does</th>
+                  <th>Who can change it</th>
+                  <th>Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { name: "Market", does: "Listings, sales, offers and gifts", power: "Nobody", addr: c.market },
+                  { name: "Launchpad", does: "Creates drops", power: "Nobody", addr: c.launchpad },
+                  {
+                    name: "Drop contract",
+                    does: "The template every drop copies",
+                    power: "Each drop's creator: its list, ending early, proceeds, the team reserve, one optional reveal",
+                    addr: implementation.toLowerCase(),
+                  },
+                  ...(chests ? [{ name: "Souk Chests", does: "The chest campaign: free mint and earned claims", power: "Nobody (the one-time team mint is used)", addr: chests.chests }] : []),
+                  { name: "Agent ID registry", does: "The .ai names, run by Binance", power: "Not Souk's", addr: c.registry },
+                ].map((r) => (
+                  <tr key={r.name}>
+                    <td>
+                      <b>{r.name}</b>
+                    </td>
+                    <td>{r.does}</td>
+                    <td>{r.power}</td>
+                    <td>{scan(r.addr)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note" style={{ marginTop: 18 }}>
+            No admin, pause, fee or upgrade anywhere. The website can hide a drop from this site; that never touches tokens.
+          </p>
+          <p className="note">
+            Numbers include earlier, retired contract versions and leave out Souk&apos;s own wallets (
+            {own.length ? own.map((h) => (h.startsWith("0x") ? h : `${h}.ai`)).join(", ") : "none"}).
+          </p>
         </div>
       </section>
     </>
