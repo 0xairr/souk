@@ -1,0 +1,116 @@
+// Signed listing orders for SoukMarketV2. The seller keeps the NFT, approves this market for one
+// token, and signs an order. Nothing here is authoritative: the contract decides whether an order
+// fills. An order we serve may already be spent, cancelled or stale, and the fill reverts saying so.
+import { encodeFunctionData, erc721Abi, isAddress, keccak256, toBytes, zeroHash, type Address, type Hex, type TypedDataDomain } from "viem";
+
+/** Mirrors SoukMarketV2.MAX_ORDER_DURATION. A listing may stay fillable for at most 30 days. */
+export const MAX_ORDER_DURATION = 30n * 24n * 60n * 60n;
+
+/** The EIP-712 struct, field for field and in the order the contract hashes them. */
+export const ORDER_TYPES = {
+  Order: [
+    { name: "seller", type: "address" },
+    { name: "collection", type: "address" },
+    { name: "tokenId", type: "uint256" },
+    { name: "price", type: "uint256" },
+    { name: "reservedFor", type: "bytes32" },
+    { name: "signedAt", type: "uint64" },
+    { name: "expiry", type: "uint64" },
+    { name: "nonce", type: "uint256" },
+  ],
+} as const;
+
+export type SignedOrderFields = {
+  seller: Address;
+  collection: Address;
+  tokenId: bigint;
+  price: bigint;
+  reservedFor: Hex;
+  signedAt: bigint;
+  expiry: bigint;
+  nonce: bigint;
+};
+
+/** The EIP-712 encodeType string. Must equal the literal the contract keccak256s. */
+export function encodedOrderType(): string {
+  return `Order(${ORDER_TYPES.Order.map((f) => `${f.type} ${f.name}`).join(",")})`;
+}
+
+export function orderDomain(market: Address): TypedDataDomain {
+  return { name: "Souk", version: "2", chainId: 56, verifyingContract: market };
+}
+
+/** What the wallet signs. Hand this to `baw sign-message` as EIP-712 typed data. */
+export function orderTypedData(order: SignedOrderFields, market: Address) {
+  return {
+    domain: orderDomain(market),
+    types: ORDER_TYPES,
+    primaryType: "Order",
+    message: order,
+  } as const;
+}
+
+/**
+ * The contract's own rules, checked before the user signs, so a refusal costs them nothing.
+ * Returns the reason to show, or null when the order is well formed.
+ */
+export function checkOrder(order: SignedOrderFields): string | null {
+  if (!isAddress(order.seller)) return "seller must be a wallet address";
+  if (!isAddress(order.collection)) return "collection must be a contract address";
+  if (order.price <= 0n) return "price must be more than zero";
+  if (order.expiry <= order.signedAt) return "expiry must be after the order was signed";
+  if (order.expiry - order.signedAt > MAX_ORDER_DURATION) {
+    return "a listing can stay live for at most 30 days";
+  }
+  return null;
+}
+
+/** The seller's single transaction: approve this market for exactly one token. */
+export function buildApproveTx(
+  market: Address,
+  collection: Address,
+  tokenId: bigint,
+): { to: Address; value: string; inputData: Hex } {
+  return {
+    to: collection,
+    value: "0",
+    inputData: encodeFunctionData({ abi: erc721Abi, functionName: "approve", args: [market, tokenId] }),
+  };
+}
+
+export type BuildOrderArgs = {
+  seller: Address;
+  collection: Address;
+  tokenId: bigint;
+  price: bigint;
+  /** How long the listing stays fillable. At most 30 days, the contract's own cap. */
+  days: number;
+  reservedForHandle?: string;
+  now?: bigint;
+  nonce?: bigint;
+};
+
+/**
+ * Fill in the fields the seller signs. Throws the reason if the order would be refused on-chain,
+ * so the refusal happens before the wallet ever asks the person to sign.
+ *
+ * The nonce defaults to the clock in milliseconds: the contract only needs it to be a value this
+ * seller has not spent, and there is no on-chain counter to read, so a per-listing timestamp is
+ * both unique in practice and checkable with `nonceUsed(seller, nonce)` before it is handed out.
+ */
+export function buildOrder(args: BuildOrderArgs): SignedOrderFields {
+  const now = args.now ?? BigInt(Math.floor(Date.now() / 1000));
+  const order: SignedOrderFields = {
+    seller: args.seller,
+    collection: args.collection,
+    tokenId: args.tokenId,
+    price: args.price,
+    reservedFor: args.reservedForHandle ? keccak256(toBytes(args.reservedForHandle)) : zeroHash,
+    signedAt: now,
+    expiry: now + BigInt(Math.trunc(args.days)) * 86_400n,
+    nonce: args.nonce ?? BigInt(Date.now()),
+  };
+  const bad = checkOrder(order);
+  if (bad) throw new Error(bad);
+  return order;
+}

@@ -1,0 +1,144 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { hashTypedData, keccak256, toBytes } from "viem";
+import {
+  MAX_ORDER_DURATION,
+  ORDER_TYPES,
+  buildApproveTx,
+  buildOrder,
+  checkOrder,
+  encodedOrderType,
+  orderDomain,
+  orderTypedData,
+} from "../lib/orders";
+
+const MARKET = "0x00000000000000000000000000000000000000a1" as const;
+
+function order(over: Record<string, unknown> = {}) {
+  return {
+    seller: "0x9d3adf2fbda2e16f7ff22f47e69f05f0250a2010",
+    collection: "0xd12144df3b39697e78d822d10dfba6e8a6459bee",
+    tokenId: 1n,
+    price: 10n ** 15n,
+    reservedFor: `0x${"00".repeat(32)}`,
+    signedAt: 1_765_000_000n,
+    expiry: 1_765_000_000n + 86_400n,
+    nonce: 1n,
+    ...over,
+  } as Parameters<typeof checkOrder>[0];
+}
+
+describe("the signed order matches the contract", () => {
+  // If these two drift, every signature the site produces is unfillable and nothing says why.
+  it("uses the same EIP-712 type string the contract hashes", () => {
+    const sol = readFileSync(new URL("../../contracts/src/SoukMarketV2.sol", import.meta.url), "utf8");
+    const quoted = sol.match(/"(Order\([^"]*\))"/);
+    expect(quoted, "ORDER_TYPEHASH string not found in SoukMarketV2.sol").toBeTruthy();
+    expect(encodedOrderType()).toBe(quoted![1]);
+  });
+
+  it("names the domain the contract builds", () => {
+    expect(orderDomain(MARKET)).toEqual({
+      name: "Souk",
+      version: "2",
+      chainId: 56,
+      verifyingContract: MARKET,
+    });
+  });
+
+  it("produces a digest that changes when any signed field changes", () => {
+    const base = hashTypedData(orderTypedData(order(), MARKET));
+    for (const field of ORDER_TYPES.Order.map((f) => f.name)) {
+      const bumped = field === "reservedFor"
+        ? order({ reservedFor: `0x${"11".repeat(32)}` })
+        : field === "seller" || field === "collection"
+          ? order({ [field]: "0x000000000000000000000000000000000000dead" })
+          : order({ [field]: 999_999n });
+      expect(hashTypedData(orderTypedData(bumped, MARKET)), `${field} is not in the digest`).not.toBe(base);
+    }
+  });
+});
+
+describe("checkOrder refuses what the contract would refuse", () => {
+  it("accepts a well-formed order", () => {
+    expect(checkOrder(order())).toBeNull();
+  });
+
+  it("refuses a zero price, because the contract reverts ZeroPrice", () => {
+    expect(checkOrder(order({ price: 0n }))).toMatch(/price/i);
+  });
+
+  it("refuses an order that expires before it was signed", () => {
+    expect(checkOrder(order({ expiry: 1_765_000_000n }))).toMatch(/expir/i);
+  });
+
+  it(`refuses an order live longer than ${MAX_ORDER_DURATION} seconds`, () => {
+    const signedAt = 1_765_000_000n;
+    expect(checkOrder(order({ signedAt, expiry: signedAt + MAX_ORDER_DURATION + 1n }))).toMatch(/30 days/i);
+    expect(checkOrder(order({ signedAt, expiry: signedAt + MAX_ORDER_DURATION }))).toBeNull();
+  });
+
+  it("refuses a seller and collection that are not addresses", () => {
+    expect(checkOrder(order({ seller: "alice" }))).toMatch(/seller/i);
+    expect(checkOrder(order({ collection: "0x123" }))).toMatch(/collection/i);
+  });
+});
+
+describe("what the seller actually does", () => {
+  const SELLER = "0x9d3adf2fbda2e16f7ff22f47e69f05f0250a2010" as const;
+  const COLLECTION = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
+
+  // The one transaction in this flow. It must approve exactly one token, never the collection.
+  it("approves one token on the collection, not setApprovalForAll", () => {
+    const tx = buildApproveTx(MARKET, COLLECTION, 7n);
+    expect(tx.to).toBe(COLLECTION);
+    expect(tx.value).toBe("0");
+    // approve(address,uint256) selector, then the market and the token id.
+    expect(tx.inputData.slice(0, 10)).toBe("0x095ea7b3");
+    expect(tx.inputData.toLowerCase()).toContain(MARKET.slice(2).toLowerCase());
+    expect(BigInt(`0x${tx.inputData.slice(-64)}`)).toBe(7n);
+  });
+
+  it("builds an order that expires after the days asked for", () => {
+    const now = 1_765_000_000n;
+    const built = buildOrder({
+      seller: SELLER,
+      collection: COLLECTION,
+      tokenId: 3n,
+      price: 10n ** 15n,
+      days: 7,
+      now,
+    });
+    expect(built.signedAt).toBe(now);
+    expect(built.expiry).toBe(now + 7n * 86_400n);
+    expect(checkOrder(built)).toBeNull();
+  });
+
+  it("refuses more days than the contract allows, before anyone signs", () => {
+    expect(() =>
+      buildOrder({ seller: SELLER, collection: COLLECTION, tokenId: 3n, price: 1n, days: 31, now: 1n }),
+    ).toThrow(/30 days/i);
+  });
+
+  // Nonces are single-use in the contract; two listings must never collide.
+  it("gives each order its own nonce", () => {
+    const args = { seller: SELLER, collection: COLLECTION, tokenId: 3n, price: 1n, days: 1 };
+    const a = buildOrder({ ...args, now: 1_765_000_000n, nonce: 1n });
+    const b = buildOrder({ ...args, now: 1_765_000_000n, nonce: 2n });
+    expect(a.nonce).not.toBe(b.nonce);
+    expect(buildOrder({ ...args, now: 1_765_000_000n }).nonce).toBeGreaterThan(0n);
+  });
+
+  it("reserves a listing for one Agent ID by hashing the bare handle", () => {
+    const built = buildOrder({
+      seller: SELLER,
+      collection: COLLECTION,
+      tokenId: 3n,
+      price: 1n,
+      days: 1,
+      now: 1n,
+      reservedForHandle: "airr",
+    });
+    expect(built.reservedFor).toBe(keccak256(toBytes("airr")));
+  });
+});
