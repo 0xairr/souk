@@ -1,0 +1,114 @@
+// The off-chain order index. It holds signatures, nothing else, and it is never the authority:
+// SoukMarketV2 decides whether an order fills. Everything read back out of it — from IPFS, or from
+// an agent's POST — is untrusted input and is parsed strictly before it is used or shown.
+import { isAddress, isHex, verifyTypedData, type Address, type Hex } from "viem";
+import { orderTypedData, type SignedOrderFields } from "./orders";
+
+export type StoredOrder = { order: SignedOrderFields; signature: Hex };
+
+/** JSON-safe form: bigints as decimal strings, since JSON has no integers that big. */
+export function serializeStoredOrder(s: StoredOrder) {
+  const o = s.order;
+  return {
+    order: {
+      seller: o.seller,
+      collection: o.collection,
+      tokenId: o.tokenId.toString(),
+      price: o.price.toString(),
+      reservedFor: o.reservedFor,
+      signedAt: o.signedAt.toString(),
+      expiry: o.expiry.toString(),
+      nonce: o.nonce.toString(),
+    },
+    signature: s.signature,
+  };
+}
+
+function bigintField(src: Record<string, unknown>, name: string): bigint {
+  const raw = src[name];
+  if (typeof raw !== "string" || !/^\d+$/.test(raw)) throw new Error(`${name} must be a whole number`);
+  return BigInt(raw);
+}
+
+function addressField(src: Record<string, unknown>, name: string): Address {
+  const raw = src[name];
+  if (typeof raw !== "string" || !isAddress(raw)) throw new Error(`${name} must be an address`);
+  return raw;
+}
+
+/** Parse untrusted JSON into an order, or throw naming the first bad field. */
+export function parseStoredOrder(input: unknown): StoredOrder {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new Error("expected an order object");
+  }
+  const { order, signature } = input as Record<string, unknown>;
+  if (typeof order !== "object" || order === null || Array.isArray(order)) {
+    throw new Error("expected an order object");
+  }
+  if (typeof signature !== "string" || !isHex(signature) || signature.length !== 132) {
+    throw new Error("signature must be 65 bytes of hex");
+  }
+  const o = order as Record<string, unknown>;
+  const reservedFor = o.reservedFor;
+  if (typeof reservedFor !== "string" || !isHex(reservedFor) || reservedFor.length !== 66) {
+    throw new Error("reservedFor must be 32 bytes of hex");
+  }
+  return {
+    order: {
+      seller: addressField(o, "seller"),
+      collection: addressField(o, "collection"),
+      tokenId: bigintField(o, "tokenId"),
+      price: bigintField(o, "price"),
+      reservedFor,
+      signedAt: bigintField(o, "signedAt"),
+      expiry: bigintField(o, "expiry"),
+      nonce: bigintField(o, "nonce"),
+    },
+    signature,
+  };
+}
+
+/**
+ * True only when `order.seller` really signed this order, for this market.
+ * The index must check this before storing, or anyone could post listings in someone else's name.
+ */
+export function verifyOrderSignature(
+  order: SignedOrderFields,
+  signature: Hex,
+  market: Address,
+): Promise<boolean> {
+  return verifyTypedData({
+    ...orderTypedData(order, market),
+    address: order.seller,
+    signature,
+  }).catch(() => false);
+}
+
+/** What the chain says about one order's token, as the contract itself would read it. */
+export type OnChainState = {
+  /** The market the order names, so the approval can be compared against it. */
+  market: Address;
+  owner: Address;
+  /** Who the token is approved to, from `getApproved(tokenId)`. */
+  approved: Address;
+  approvedForAll: boolean;
+  spentUpTo: bigint;
+  now: bigint;
+};
+
+/**
+ * Why this order cannot be filled right now, or null when it can. This is the read-side mirror of
+ * `fillOrder`'s checks: the market feed shows only orders that pass, so a listing on Souk is one a
+ * buyer can actually take rather than a promise that reverts.
+ */
+export function fillability(order: SignedOrderFields, state: OnChainState): string | null {
+  if (state.owner.toLowerCase() !== order.seller.toLowerCase()) {
+    return "the seller no longer owns this token";
+  }
+  if (!state.approvedForAll && state.approved.toLowerCase() !== state.market.toLowerCase()) {
+    return "the seller has not approved Souk for this token";
+  }
+  if (order.nonce <= state.spentUpTo) return "replaced by a newer listing, or cancelled";
+  if (state.now >= order.expiry) return "expired";
+  return null;
+}
