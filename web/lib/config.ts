@@ -4,10 +4,16 @@ import { isAddress, type Address } from "viem";
 export const REGISTRY = "0x60b9262456de011f7d15a54cdd8c48baaa8b022f" as Address;
 
 /**
- * Collections Souk vouches for ("Verified"). Curated by the team. Empty until the team's list is in: only Souk drops show.
- * Each entry must be an ordinary transferable ERC-721, checked on-chain before it is added.
+ * Top BNB Chain collections shown on Souk ("Top collection"): ranked on OKX by real floor, each an ordinary
+ * transferable ERC-721 [verified 2026-12-04: name() matches OKX, supportsInterface(ERC-721) and a simulated
+ * holder transfer succeed]. `okx` is the collection's OKX slug, used for its outside floor and cover image.
  */
-export const VERIFIED: { address: Address; name: string }[] = [];
+export const VERIFIED: { address: Address; name: string; okx?: string }[] = [
+  { address: "0x5add3ef02f9d0810a8936806e48eaad958ec0b77", name: "MANEKINEKO NFT", okx: "manekineko-nft-1" },
+  { address: "0xe3b1d32e43ce8d658368e2cbff95d57ef39be8a6", name: "SPACE ID", okx: "space-idbnb" },
+  { address: "0xabd1780208a62b9cbf9d3b7a1617918d42493933", name: "Cellula BitLife", okx: "bitlife" },
+  { address: "0xb1024b89886b9a34aa4ff5f31c411d708b20a14c", name: "TapeOut Circuits", okx: "TapeOut_Circuits" },
+];
 
 export class ConfigError extends Error {
   constructor(message: string) {
@@ -26,7 +32,7 @@ export type SoukConfig = {
   launchpadBlock?: bigint;
   genesis?: Address;
   registry: Address;
-  verified: { address: Address; name: string }[];
+  verified: { address: Address; name: string; okx?: string }[];
   hiddenDrops: Set<string>;
   /** drops left off the home, market and drops pages but still counted in analytics */
   unlistedDrops: Set<string>;

@@ -1,6 +1,7 @@
 import type { Address } from "viem";
 import { bnb, collectionLabel, meta } from "@/lib/data";
 import { displayUri } from "@/lib/media";
+import { collectionOkx, fmtBnb } from "@/lib/okx";
 import { Piece } from "./Piece";
 
 export type CollectionSummary = {
@@ -27,16 +28,19 @@ export async function CollectionCard({ c }: { c: CollectionSummary }) {
         : label?.kind === "verified"
           ? ((await meta(c.address, 1n))?.image ?? null)
           : null;
-  const who = label?.kind === "verified" ? "Verified" : `by ${label?.creatorHandle}.ai`;
+  const ox = label?.kind === "verified" ? await collectionOkx(c.address) : null;
+  const who = label?.kind === "verified" ? (ox?.owners ? `${ox.owners.toLocaleString("en")} owners` : "Top collection") : `by ${label?.creatorHandle}.ai`;
+  // a top collection with nothing listed here shows its OKX floor: the price on the label, the source below it
+  const okxFloor = c.floor === null && ox?.floorBnb ? fmtBnb(ox.floorBnb) : null;
   return (
     <Piece
       href={`/c/${c.address}`}
-      src={cover}
+      src={cover ?? ox?.image ?? null}
       alt={name}
       title={name}
-      status={c.floor === null ? "Not listed" : `Floor ${bnb(c.floor)}`}
+      status={c.floor !== null ? `Floor ${bnb(c.floor)}` : (okxFloor ?? "Not listed")}
       on={c.floor !== null}
-      meta={`${who} · ${c.listed} listed · ${c.sold} sold`}
+      meta={okxFloor ? `Floor on OKX · ${who}` : `${who} · ${c.listed} listed · ${c.sold} sold`}
     />
   );
 }

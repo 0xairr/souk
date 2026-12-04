@@ -15,7 +15,7 @@ export type ReaderCtx = {
   /** block the current launchpad was deployed in: where v3 mint events start */
   launchpadBlock?: bigint;
   registry: Address;
-  verified: { address: Address; name: string }[];
+  verified: { address: Address; name: string; okx?: string }[];
   hiddenDrops: Set<string>;
 };
 

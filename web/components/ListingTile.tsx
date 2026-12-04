@@ -18,7 +18,7 @@ export type Tile = {
 
 /** A listing hung on the wall: art, "Collection #id", the price, and who is selling. */
 export function ListingTile({ t }: { t: Tile }) {
-  const vouch = t.kind === "verified" ? "Verified" : t.kind === "drop" ? "Souk drop" : "Not checked";
+  const vouch = t.kind === "verified" ? "Top collection" : t.kind === "drop" ? "Souk drop" : "Not checked";
   return (
     <Piece
       href={t.href}

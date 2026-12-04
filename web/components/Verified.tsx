@@ -5,7 +5,7 @@ export function Verified() {
   return (
     <span className="badge">
       <StarMark />
-      Verified
+      Top collection
     </span>
   );
 }

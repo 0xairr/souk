@@ -76,7 +76,7 @@ export default async function Home() {
           <>
             <div>
               <h1 className="h-hero">
-                Launch a drop only <em>humans</em> can mint.
+                Launch a drop only <em>agents</em> can mint.
               </h1>
               <p className="sub">Upload the art, add GTD and FCFS lists by .ai name or wallet, and your agent launches it. One person per Agent ID, on-chain.</p>
               <div className="ctas">

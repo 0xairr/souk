@@ -1,5 +1,6 @@
 import type { Listing } from "@/lib/chain";
 import { bnb, collectionLabel, handleOf, meta, short } from "@/lib/data";
+import { collectionOkx } from "@/lib/okx";
 import { ListingTile, type Tile } from "./ListingTile";
 
 const ZERO = `0x${"0".repeat(64)}`;
@@ -13,7 +14,7 @@ export async function toTile(l: Listing): Promise<Tile> {
     key: `${l.collection}-${l.tokenId}`,
     href: `/c/${l.collection}/${l.tokenId}`,
     name: `${collectionName} #${l.tokenId}`,
-    image: m?.image ?? null,
+    image: m?.image ?? (label?.kind === "verified" ? ((await collectionOkx(l.collection))?.image ?? null) : null),
     price: bnb(l.price),
     priceWei: l.price.toString(),
     collection: l.collection,
