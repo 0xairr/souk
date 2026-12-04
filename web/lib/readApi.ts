@@ -1,6 +1,6 @@
 // JSON views for agents: what's for sale, open offers, collections and drops. Read-only, cached 30 s, bigint as strings.
 import { isAddress } from "viem";
-import { checkOrder } from "./orders";
+import { checkOrder, listRoute } from "./orders";
 import { fillability, parseStoredOrder, pinataOrderIndex, supersededIds, verifyOrderSignature, type StoredOrder } from "./orderStore";
 import { collectionLabel, drops, listings, offers, openSignedOrders, orderChainState } from "./data";
 import { readerCtx } from "./server";
@@ -73,6 +73,11 @@ export async function submitOrder(
   if (bad) return { ok: false, error: bad, status: 400 };
   if (!(await collectionLabel(stored.order.collection))) {
     return { ok: false, error: "Souk doesn't list that collection", status: 400 };
+  }
+  // Souk Chests trade on the escrow market only: SoukChests reads that market's sale log to award
+  // the Buy and Sell chests, so a chest sold through a signed order would earn nobody anything.
+  if (listRoute({ collection: stored.order.collection, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") {
+    return { ok: false, error: "Souk Chests are listed on the escrow market; use the list action", status: 400 };
   }
   if (!(await verifyOrderSignature(stored.order, stored.signature, ctx.marketV2))) {
     return { ok: false, error: "That signature isn't from the order's seller", status: 400 };

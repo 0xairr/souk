@@ -5,6 +5,7 @@ import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
 import { soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { fillability, pinataOrderIndex, type StoredOrder } from "./orderStore";
+import { listRoute } from "./orders";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
@@ -54,6 +55,9 @@ export const openSignedOrders = () =>
       const o = stored.order;
       // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
       if (!(await collectionLabel(o.collection))) continue;
+      // Chests trade on escrow only (see submitOrder); a signed chest order would show here as listed
+      // and then fail to buy, because the plan routes chest purchases to the escrow market.
+      if (listRoute({ collection: o.collection, chests: ctx.chests, marketV2: market }) !== "order") continue;
       try {
         if (fillability(o, await orderChainState(o, market, now)) !== null) continue;
       } catch {
