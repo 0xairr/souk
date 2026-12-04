@@ -13,8 +13,7 @@ export const metadata = { title: "Souk Chests campaign" };
 const PUBLIC_CHESTS = 299;
 const PRIZE = "$20 in BNB";
 const DRAW = "the public mint sells out";
-const DRAW_RULE =
-  "the BNB Chain block 100 blocks after the one that mints the last public chest (or, if not sold out by then, the first block at or after 2026-12-08 12:00:00 UTC)";
+const DRAW_RULE = "the BNB Chain block 100 blocks after the one that mints the last public chest";
 
 export default async function CampaignPage({ searchParams }: { searchParams: Promise<{ name?: string }> }) {
   const q = (await searchParams).name?.trim().toLowerCase().replace(/\.ai$/, "") ?? "";
@@ -58,7 +57,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
           <div>
             <dt>Sell-out</dt>
             <dd>
-              Draw<small>or Dec 8, 12:00 UTC</small>
+              Draw<small>when all {PUBLIC_CHESTS} are minted</small>
             </dd>
           </div>
         </dl>
