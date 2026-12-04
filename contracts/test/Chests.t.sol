@@ -92,6 +92,13 @@ contract ChestsTest is SoukFixture {
         chests.mintTeam();
     }
 
+    function test_team_cantUseThePublicMint() public {
+        open();
+        vm.prank(team);
+        vm.expectRevert(abi.encodeWithSelector(SoukChests.NotEligible.selector, "team wallet"));
+        chests.mint();
+    }
+
     function test_team_closedOncePublicOpens() public {
         open();
         vm.prank(team);

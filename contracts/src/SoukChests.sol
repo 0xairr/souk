@@ -101,9 +101,10 @@ contract SoukChests is ERC721 {
 
     // ---------------------------------------------------------------- minting
 
-    /// @notice Mint one chest, free. Needs an Agent ID; one per person; 299 in all.
+    /// @notice Mint one chest, free. Needs an Agent ID; one per person; 299 in all; team wallets can't.
     function mint() external {
         if (block.timestamp < start) revert NotStarted();
+        if (isTeam[msg.sender]) revert NotEligible("team wallet");
         if (registry.balanceOf(msg.sender) == 0) revert AgentIdLib.NoAgentId();
         if (mintedPublic[msg.sender]) revert AlreadyMinted();
         if (publicMinted >= PUBLIC_SUPPLY) revert SoldOut();
