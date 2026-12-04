@@ -163,3 +163,13 @@ export type CampaignData = NonNullable<Awaited<ReturnType<typeof campaign>>>;
 
 /** Address that owns a .ai name now (null if nobody). */
 export const addressOfName = (name: string) => memo(`name:${name}`, async () => (await reader().ownerOfHandles([name]))[0]);
+
+/** Just the Souk Chests counters (one call), for the nav and home page. Null until set up. */
+export const chestStatus = () =>
+  memo("chest-status", async () => {
+    const c = loadConfig();
+    if (!c.chests) return null;
+    const [total, publicCount, claimCount, , , start] = await readerCtx().client.readContract({ address: c.chests, abi: soukChestsAbi, functionName: "status" });
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    return { total, publicCount, claimCount, start, live: now >= start && publicCount < 299, soon: now < start };
+  });

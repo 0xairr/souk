@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FALLBACK_SITE } from "@/lib/siteUrl";
-import { ClipIcon, CloseIcon, DropIcon, GridIcon, HomeIcon, PlusIcon } from "./Icons";
+import { ChestIcon, CloseIcon, DropIcon, GridIcon, HomeIcon, PlusIcon } from "./Icons";
 
 const NAV = [
   { href: "/market", label: "Market" },
@@ -24,12 +24,18 @@ function active(path: string, href: string) {
   return path.startsWith(href);
 }
 
-export function NavLinks() {
+export function NavLinks({ chestsLive = false }: { chestsLive?: boolean }) {
   const path = usePathname();
   return (
     <nav className="nav" aria-label="Main">
       {NAV.map((n) => (
-        <Link key={n.href} href={n.href} aria-current={active(path, n.href) ? "page" : undefined}>
+        <Link
+          key={n.href}
+          href={n.href}
+          aria-current={active(path, n.href) ? "page" : undefined}
+          className={n.href === "/campaign" && chestsLive ? "nav-live" : undefined}
+          title={n.href === "/campaign" && chestsLive ? "Free mint live" : undefined}
+        >
           {n.label}
         </Link>
       ))}
@@ -60,9 +66,9 @@ export function MobileTabs() {
         <DropIcon />
         Drops
       </Link>
-      <Link href="/stats" aria-current={cur("/stats")}>
-        <ClipIcon />
-        Stats
+      <Link href="/campaign" aria-current={cur("/campaign")}>
+        <ChestIcon />
+        Chests
       </Link>
     </nav>
   );

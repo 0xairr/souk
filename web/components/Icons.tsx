@@ -55,6 +55,13 @@ export const DropIcon = ({ className }: P) => (
     <path d="M12 3s7 7 7 12a7 7 0 0 1-14 0c0-5 7-12 7-12z" />
   </svg>
 );
+export const ChestIcon = ({ className }: P) => (
+  <svg className={className} viewBox="0 0 24 24" {...s} aria-hidden="true">
+    <path d="M5 11a7 7 0 0 1 14 0" />
+    <rect x="4" y="11" width="16" height="9" rx="1" />
+    <path d="M4 14h16M12 13v3" />
+  </svg>
+);
 export const ClipIcon = ({ className }: P) => (
   <svg className={className} viewBox="0 0 24 24" {...s} aria-hidden="true">
     <path d="M9 4h6l1 3H8z" />

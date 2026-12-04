@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 import { AgentSheet, MobileTabs, NavLinks } from "@/components/Chrome";
+import { chestStatus } from "@/lib/data";
 import { BrandMark } from "@/components/Icons";
 import { siteUrl } from "@/lib/prompts";
 import "./globals.css";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#2c0c0e" };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${serif.variable} ${mono.variable}`}>
       <body>
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <BrandMark />
               <span>Souk</span>
             </Link>
-            <NavLinks />
+            <NavLinks chestsLive={!!(await chestStatus().catch(() => null))?.live} />
             <button type="button" className="btn btn-a" data-agent-sheet>
               Add to agent
             </button>

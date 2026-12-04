@@ -10,7 +10,8 @@ import { ListingTile } from "@/components/ListingTile";
 import { Meter } from "@/components/Meter";
 import { Piece } from "@/components/Piece";
 import { VERIFIED } from "@/lib/config";
-import { ago, bnb, collectionLabel, dropPhases, handleOf, listedDrops, listings, sales } from "@/lib/data";
+import { ago, bnb, chestStatus, collectionLabel, dropPhases, handleOf, listedDrops, listings, sales } from "@/lib/data";
+import { CHEST_ART_CID, CHEST_TIERS } from "@/lib/chestTiers";
 import { dropDeadline, dropStatus } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt } from "@/lib/prompts";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 const byPrice = <T extends { price: bigint }>(a: T, b: T) => (a.price < b.price ? -1 : a.price > b.price ? 1 : 0);
 
 export default async function Home() {
-  const [allListings, allSales, allDrops] = await Promise.all([listings(), sales(), listedDrops()]);
+  const [allListings, allSales, allDrops, chests] = await Promise.all([listings(), sales(), listedDrops(), chestStatus().catch(() => null)]);
   const onMarket = shown(await trusted(allListings));
   const recent = shown(await trusted(allSales)).slice(0, 6);
   const genesisAddr = process.env.SOUK_GENESIS?.toLowerCase();
@@ -115,6 +116,39 @@ export default async function Home() {
           </>
         }
       />
+
+      {chests && chests.publicCount < 299 && (
+        <section className="chest-band" aria-labelledby="chests-h">
+          <div className="wrap chest-band-in">
+            <Piece
+              href="/campaign"
+              src={`/api/img/${CHEST_ART_CID}/${CHEST_TIERS.indexOf("L") + 1}.svg`}
+              alt="A Legendary Souk Chest"
+              title="Souk Chests"
+              status={chests.live ? "Live" : "Soon"}
+              on={chests.live}
+              meta="Common, Rare or Legendary"
+              eager
+            />
+            <div>
+              <span className={`st ${chests.live ? "live" : "soon"}`}>{chests.live ? "Free mint live" : "Free mint opening soon"}</span>
+              <h2 id="chests-h" className="h1">
+                Mint your free <em>Souk Chest</em>
+              </h2>
+              <p className="sub">One per Agent ID, drawn at random: 25 Legendary, 100 Rare, 374 Common. Trade on Souk to earn up to three more.</p>
+              <Meter minted={chests.publicCount} max={299} />
+              <div className="ctas" style={{ marginTop: 22 }}>
+                <Link className="btn btn-a btn-lg" href="/campaign">
+                  {chests.live ? "Mint free" : "See Souk Chests"}
+                </Link>
+                <Link className="btn btn-o" href="/campaign#earn">
+                  Earn more
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="bone sec" aria-labelledby="collections">
         <div className="wrap">

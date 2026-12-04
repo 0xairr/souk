@@ -2112,3 +2112,46 @@ footer.foot {
 .tbl.contracts td:last-child {
   white-space: nowrap;
 }
+
+/* home: the Souk Chests mint band, right under the hero */
+.chest-band {
+  background: var(--floor);
+  border-top: 1px solid var(--amber);
+  border-bottom: 1px solid var(--amber);
+  padding: clamp(40px, 6vw, 72px) 0;
+}
+.chest-band-in {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+}
+.chest-band h2 {
+  margin: 12px 0 10px;
+}
+.chest-band .sub {
+  max-width: 560px;
+}
+.btn-lg {
+  padding: 16px 30px;
+  font-size: 14px;
+}
+.nav a.nav-live::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  vertical-align: 2px;
+  border-radius: 50%;
+  background: #7fc48b;
+  animation: ping 1.6s infinite;
+}
+@media (max-width: 860px) {
+  .chest-band-in {
+    grid-template-columns: 1fr;
+  }
+  .chest-band-in > .piece {
+    max-width: 320px;
+  }
+}
