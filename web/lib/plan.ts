@@ -496,21 +496,25 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     };
   };
 
-  /** The signed order a buyer should fill for this token, or null when there is none. */
-  const liveOrder = async (c: Address, id: bigint) => {
+  /**
+   * The live signed order `seller` has for this token, or null. Every read is about that one seller:
+   * the watermark is per seller, so reading the caller's (a buyer's, which is always 0) or choosing
+   * among every seller's pins would let a former owner's stale order shadow the real listing.
+   */
+  const liveOrder = async (c: Address, id: bigint, seller: Address) => {
     if (listRoute({ collection: c, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") return null;
     const index = pinataOrderIndex();
     if (!index) return null;
     const [pins, spent] = await Promise.all([
-      index.list({ limit: 20, collection: c, tokenId: id }),
+      index.list({ limit: 20, collection: c, tokenId: id, seller }),
       client.readContract({
         address: ctx.marketV2!,
         abi: soukMarketV2Abi,
         functionName: "spentUpTo",
-        args: [from, c, id],
+        args: [seller, c, id],
       }),
     ]);
-    return pickLiveOrder(pins, spent, await now());
+    return pickLiveOrder(pins, seller, spent, await now());
   };
 
   // a drop Souk has hidden can't be traded or minted through Souk
@@ -571,7 +575,9 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       );
     }
     case "buy": {
-      const signedListing = await liveOrder(collection, tokenId);
+      // The only person who can sell a token through a signed order is whoever owns it right now.
+      const owner = await ownerOf(collection, tokenId);
+      const signedListing = owner ? await liveOrder(collection, tokenId, owner as Address) : null;
       if (signedListing) {
         const o = signedListing.order;
         if (expectedPrice !== undefined && o.price !== expectedPrice) {
@@ -606,7 +612,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "cancel": {
       const d = await describe(collection);
-      if (await liveOrder(collection, tokenId)) {
+      if (await liveOrder(collection, tokenId, from)) {
         // Retires every order signed for this token before now, in one transaction. The NFT never
         // left the wallet, so there is nothing to send back; what ends is the permission to take it.
         const upTo = BigInt(Date.now());
@@ -628,7 +634,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "set-price": {
       const d = await describe(collection);
-      if (await liveOrder(collection, tokenId)) {
+      if (await liveOrder(collection, tokenId, from)) {
         // Signing a new order does not replace the old one, so a reprice is cancel-then-relist.
         // The cancel is the transaction; the new price is the signature. The new nonce must sit
         // above the watermark the cancel sets, or the fresh order would be retired on arrival.

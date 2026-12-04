@@ -203,12 +203,16 @@ export function pinataOrderIndex(env: Record<string, string | undefined> = proce
  */
 export function pickLiveOrder(
   orders: IndexedOrder[],
+  seller: Address,
   spentUpTo: bigint,
   now: bigint,
 ): StoredOrder | null {
   let best: StoredOrder | null = null;
   for (const { stored } of orders) {
     const o = stored.order;
+    // `spentUpTo` is this seller's watermark, so it says nothing about anyone else's orders. A former
+    // owner's pin can carry a higher nonce than the current owner's real listing and would win.
+    if (o.seller.toLowerCase() !== seller.toLowerCase()) continue;
     if (o.nonce <= spentUpTo) continue;
     if (now < o.signedAt || now >= o.expiry) continue;
     if (!best || o.nonce > best.order.nonce) best = stored;

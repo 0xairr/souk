@@ -171,23 +171,48 @@ describe("choosing which order a buyer should fill", () => {
   it("picks the newest order that is actually fillable", async () => {
     const a = { id: "a", stored: await signed(fresh({ nonce: 100n, price: 5n })) };
     const b = { id: "b", stored: await signed(fresh({ nonce: 200n, price: 9n })) };
-    expect(pickLiveOrder([a, b], 0n, NOW + 60n)?.order.nonce).toBe(200n);
+    expect(pickLiveOrder([a, b], seller.address, 0n, NOW + 60n)?.order.nonce).toBe(200n);
   });
 
   it("skips orders the chain has retired", async () => {
     const retired = { id: "a", stored: await signed(fresh({ nonce: 100n })) };
     const live = { id: "b", stored: await signed(fresh({ nonce: 200n })) };
-    expect(pickLiveOrder([retired, live], 150n, NOW + 60n)?.order.nonce).toBe(200n);
-    expect(pickLiveOrder([retired], 150n, NOW + 60n)).toBeNull();
+    expect(pickLiveOrder([retired, live], seller.address, 150n, NOW + 60n)?.order.nonce).toBe(200n);
+    expect(pickLiveOrder([retired], seller.address, 150n, NOW + 60n)).toBeNull();
   });
 
   it("skips expired and not-yet-started orders", async () => {
     const o = { id: "a", stored: await signed(fresh({ nonce: 100n })) };
-    expect(pickLiveOrder([o], 0n, NOW + 8n * 86_400n)).toBeNull();
-    expect(pickLiveOrder([o], 0n, NOW - 60n)).toBeNull();
+    expect(pickLiveOrder([o], seller.address, 0n, NOW + 8n * 86_400n)).toBeNull();
+    expect(pickLiveOrder([o], seller.address, 0n, NOW - 60n)).toBeNull();
+  });
+
+  // A review caught the plan API reading the BUYER's watermark and choosing among every seller's pins.
+  // A previous owner's stale pin with a higher nonce then beat the current owner's real listing, the
+  // fill simulated as NotOwner, and nobody could buy the real listing at all.
+  it("only considers the seller it is asked about", async () => {
+    const formerOwner = privateKeyToAccount(
+      "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba" as Hex,
+    );
+    const staleOrder = buildOrder({
+      seller: formerOwner.address,
+      collection: COLLECTION,
+      tokenId: 1n,
+      price: 1n,
+      days: 7,
+      now: NOW,
+      nonce: 999n,
+    });
+    const stale = {
+      id: "old",
+      stored: { order: staleOrder, signature: await formerOwner.signTypedData(orderTypedData(staleOrder, MARKET)) },
+    };
+    const current = { id: "now", stored: await signed(fresh({ nonce: 100n })) };
+    expect(pickLiveOrder([stale, current], seller.address, 0n, NOW + 60n)?.order.seller).toBe(seller.address);
+    expect(pickLiveOrder([stale], seller.address, 0n, NOW + 60n)).toBeNull();
   });
 
   it("has nothing to pick from an empty index", () => {
-    expect(pickLiveOrder([], 0n, NOW)).toBeNull();
+    expect(pickLiveOrder([], seller.address, 0n, NOW)).toBeNull();
   });
 });
