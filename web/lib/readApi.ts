@@ -110,7 +110,8 @@ export async function submitOrder(
   } catch (err) {
     return { ok: false, error: (err as Error).message, status: 400 };
   }
-  const bad = checkOrder(stored.order);
+  const nowSec = BigInt(Math.floor(Date.now() / 1000));
+  const bad = checkOrder(stored.order, nowSec);
   if (bad) return { ok: false, error: bad, status: 400 };
   if (!(await collectionLabel(stored.order.collection))) {
     return { ok: false, error: "Souk doesn't list that collection", status: 400 };
@@ -121,7 +122,7 @@ export async function submitOrder(
   // Refuse anything that could not be filled this second. Without this, a signature costs nothing to
   // make for a token you do not own, and the index would grow without bound while every GET paid
   // four chain reads per junk entry. Owning and approving the token is the cost of taking a slot.
-  const now = BigInt(Math.floor(Date.now() / 1000));
+  const now = nowSec;
   let state;
   try {
     state = await orderChainState(stored.order, ctx.marketV2, now);

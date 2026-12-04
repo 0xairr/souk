@@ -79,6 +79,24 @@ describe("checkOrder refuses what the contract would refuse", () => {
     expect(checkOrder(order({ signedAt, expiry: signedAt + MAX_ORDER_DURATION }))).toBeNull();
   });
 
+  // An independent audit proved the product path published these as live: nothing compared signedAt
+  // to the clock, so a future-dated order passed validation, was advertised, and reverted NotStarted
+  // for every buyer who tried — then became fillable later at a price signed long before.
+  it("refuses an order dated in the future", () => {
+    const now = 1_765_000_000n;
+    expect(checkOrder(order({ signedAt: now + 7200n, expiry: now + 90_000n }), now)).toMatch(/future|not yet/i);
+    expect(checkOrder(order({ signedAt: now, expiry: now + 86_400n }), now)).toBeNull();
+  });
+
+  // The contract refuses nonce 0 and anything past its ceiling; accepting them here would hand the
+  // user a signature request for an order that can never fill.
+  it("refuses a nonce the contract would refuse", () => {
+    const now = 1_765_000_000n;
+    expect(checkOrder(order({ nonce: 0n }), now)).toMatch(/nonce/i);
+    expect(checkOrder(order({ nonce: (now + 2n * 86_400n) * 1000n }), now)).toMatch(/nonce/i);
+    expect(checkOrder(order({ nonce: now * 1000n }), now)).toBeNull();
+  });
+
   it("refuses a seller and collection that are not addresses", () => {
     expect(checkOrder(order({ seller: "alice" }))).toMatch(/seller/i);
     expect(checkOrder(order({ collection: "0x123" }))).toMatch(/collection/i);

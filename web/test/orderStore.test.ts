@@ -110,6 +110,10 @@ describe("fillability mirrors what the contract would do", () => {
     expect(fillability(fresh(), { ...live, spentUpTo: 100n })).toMatch(/replaced|cancel/i);
   });
 
+  it("spots an order that has not started yet, instead of calling it fillable", () => {
+    expect(fillability(fresh(), { ...live, now: NOW - 60n })).toMatch(/not .*yet|future/i);
+  });
+
   it("spots an expired order", () => {
     expect(fillability(fresh(), { ...live, now: NOW + 8n * 86_400n })).toMatch(/expired/i);
   });

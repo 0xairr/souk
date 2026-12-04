@@ -17,16 +17,27 @@ struct Order {
     bytes32 reservedFor; // 0 = anyone; else keccak256(bytes(handle)) of the only allowed buyer
     uint64 signedAt; // when the seller signed; bounds how long the order can stay fillable
     uint64 expiry;
-    uint256 nonce; // per-seller, single use
+    uint256 nonce; // per seller, collection and token; single use; the ms clock at build time
 }
 
 /// @title Souk market v2: signed listing orders for Agent ID holders on BNB Chain.
 /// @notice The seller signs an order and calls `approve(market, tokenId)` for that one token only.
 ///         This contract never asks for `setApprovalForAll` and never holds an NFT.
 contract SoukMarketV2 is ReentrancyGuard {
-    /// @notice The longest an order may stay fillable. A seller who forgets a listing is exposed for
-    ///         at most this long, however long ago they signed it.
+    /// @notice The longest a single order may stay fillable, measured from its own `signedAt`.
+    ///         This bounds one window's LENGTH, not the time since the seller actually signed:
+    ///         `signedAt` is a value the seller declares and the chain cannot check it against any
+    ///         real signing time, so a seller can date a window far ahead, or sign a row of abutting
+    ///         windows in one sitting and stay listed for far longer than 30 days. An independent
+    ///         audit proved both. Souk's own API refuses a future-dated `signedAt`, which is what
+    ///         closes it in practice; an order built by hand is bounded only by this length.
     uint64 public constant MAX_ORDER_DURATION = 30 days;
+
+    /// @notice An order nonce is the millisecond clock reading when it was built, so nonces rise and
+    ///         never collide for one seller. The protocol refuses a nonce further than this ahead of
+    ///         the chain's clock: without a ceiling, `type(uint256).max` would retire a token's
+    ///         watermark forever and no order for it could ever fill again.
+    uint256 public constant MAX_NONCE_SKEW = 1 days;
 
     bytes32 private constant DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
@@ -34,7 +45,8 @@ contract SoukMarketV2 is ReentrancyGuard {
         "Order(address seller,address collection,uint256 tokenId,uint256 price,bytes32 reservedFor,uint64 signedAt,uint64 expiry,uint256 nonce)"
     );
 
-    /// @notice One completed sale, same shape as the escrow market's record.
+    /// @notice One completed sale. Close to the escrow market's record but not identical: that one
+    ///         carries a trailing `viaOffer` flag, so the two cannot share a decoder.
     struct Sale {
         address collection;
         uint256 tokenId;
@@ -72,6 +84,7 @@ contract SoukMarketV2 is ReentrancyGuard {
     error NotDelivered();
     error BadExpiry();
     error NotStarted();
+    error BadNonce();
 
     constructor(IAgentIdRegistry registry_) {
         registry = registry_;
@@ -83,9 +96,16 @@ contract SoukMarketV2 is ReentrancyGuard {
     ///      Relisting at a new price does NOT void the old order by itself. This is what does, and
     ///      it is why repricing costs one transaction rather than being a free signature.
     function cancelOrdersUpTo(address collection, uint256 tokenId, uint256 upTo) external {
+        if (upTo == 0 || upTo > nonceCeiling()) revert BadNonce();
         if (upTo <= spentUpTo[msg.sender][collection][tokenId]) revert NonceUsed();
         spentUpTo[msg.sender][collection][tokenId] = upTo;
         emit OrdersCancelled(msg.sender, collection, tokenId, upTo);
+    }
+
+    /// @notice The highest nonce the protocol will accept right now: the millisecond clock plus a day
+    ///         of tolerance for a signer whose clock runs fast.
+    function nonceCeiling() public view returns (uint256) {
+        return (block.timestamp + MAX_NONCE_SKEW) * 1000;
     }
 
     function domainSeparator() public view returns (bytes32) {
@@ -112,6 +132,7 @@ contract SoukMarketV2 is ReentrancyGuard {
         if (o.expiry <= o.signedAt || o.expiry - o.signedAt > MAX_ORDER_DURATION) revert BadExpiry();
         if (block.timestamp < o.signedAt) revert NotStarted();
         if (block.timestamp >= o.expiry) revert Expired();
+        if (o.nonce == 0 || o.nonce > nonceCeiling()) revert BadNonce();
         if (o.nonce <= spentUpTo[o.seller][o.collection][o.tokenId]) revert NonceUsed();
         if (o.price == 0) revert ZeroPrice();
         if (msg.value != o.price) revert WrongPayment();
@@ -140,9 +161,13 @@ contract SoukMarketV2 is ReentrancyGuard {
 
         collection.transferFrom(o.seller, msg.sender, o.tokenId);
 
-        // A collection is untrusted code: it can accept `transferFrom` and move nothing. This catches that,
-        // so the seller is not paid for an undelivered token. A collection that also lies about `ownerOf`
-        // cannot be caught here by anyone — that is why Souk vouches for collections off-chain.
+        // A collection is untrusted code: it can accept `transferFrom` and move nothing. This catches
+        // that, so the seller is not paid for an undelivered token. It proves delivery for the length of
+        // this call and no longer. A collection that lies about `ownerOf`, or that holds an admin or
+        // operator transfer power, can hand the token straight back afterwards — an independent audit
+        // demonstrated both, one of them atomically. No marketplace can close that on-chain; it is why
+        // Souk vouches for collections off-chain and why `fillOrder` on an unvouched collection is the
+        // caller's risk.
         if (collection.ownerOf(o.tokenId) != msg.sender) revert NotDelivered();
 
         // The escrow market credits `owed` instead of reverting here, because by that point it already

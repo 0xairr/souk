@@ -96,6 +96,7 @@ export function fillability(order: SignedOrderFields, state: OnChainState): stri
     return "the seller has not approved Souk for this token";
   }
   if (order.nonce <= state.spentUpTo) return "replaced by a newer listing, or cancelled";
+  if (state.now < order.signedAt) return "not fillable yet";
   if (state.now >= order.expiry) return "expired";
   return null;
 }

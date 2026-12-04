@@ -346,6 +346,68 @@ contract MarketV2OrdersTest is Test {
         assertEq(nft.ownerOf(2), bob);
     }
 
+    // ------------------------------------------------- nonces are milliseconds
+
+    /// @dev An independent audit proved this: `cancelOrdersUpTo(c, id, type(uint256).max)` is the
+    ///      obvious way to express "cancel everything for this token", and an agent told that would
+    ///      reach for it. It used to set the watermark to 2^256-1, after which no order could ever
+    ///      fill for that token again and the cancel itself reverted forever. Self-inflicted, but
+    ///      permanent and irrecoverable, so the protocol now refuses a nonce no real order can have.
+    function test_cancellingToAnImpossibleNonceIsRefused() public {
+        vm.prank(alice);
+        vm.expectRevert(SoukMarketV2.BadNonce.selector);
+        market.cancelOrdersUpTo(address(nft), 1, type(uint256).max);
+
+        // The token is untouched: an ordinary listing still works afterwards.
+        Order memory o = order(1, 1 ether);
+        bytes memory sig = sign(aliceKey, o);
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        market.fillOrder{value: 1 ether}(o, sig);
+        assertEq(nft.ownerOf(1), bob);
+    }
+
+    /// @dev Same reasoning on the signing side: a max-nonce order would brick the token on fill.
+    function test_orderWithAnImpossibleNonceIsRefused() public {
+        Order memory o = order(1, 1 ether);
+        o.nonce = type(uint256).max;
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.BadNonce.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    /// @dev Nonce 0 can never fill (the watermark starts at 0 and the test is `<=`). The contract
+    ///      should say so distinctly rather than share the cancelled-order error.
+    function test_nonceZeroIsRefusedWithItsOwnReason() public {
+        Order memory o = order(1, 1 ether);
+        o.nonce = 0;
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.BadNonce.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    /// @dev A nonce a day ahead of the clock is still plausible (clock skew); far beyond is not.
+    function test_aNonceJustAheadOfTheClockStillWorks() public {
+        Order memory o = order(1, 1 ether);
+        o.nonce = (block.timestamp + 1 hours) * 1000;
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        market.fillOrder{value: 1 ether}(o, sig);
+        assertEq(market.spentUpTo(alice, address(nft), 1), o.nonce);
+    }
+
     // --------------------------------------------- how long an order may stay alive
 
     /// @dev The 2022 OpenSea losses: an order signed long ago, forgotten, still fillable at the old

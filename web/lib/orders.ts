@@ -6,6 +6,9 @@ import { encodeFunctionData, erc721Abi, isAddress, keccak256, toBytes, zeroHash,
 /** Mirrors SoukMarketV2.MAX_ORDER_DURATION. A listing may stay fillable for at most 30 days. */
 export const MAX_ORDER_DURATION = 30n * 24n * 60n * 60n;
 
+/** Mirrors SoukMarketV2.MAX_NONCE_SKEW: how far ahead of the clock a nonce may be built. */
+export const MAX_NONCE_SKEW = 24n * 60n * 60n;
+
 /** The EIP-712 struct, field for field and in the order the contract hashes them. */
 export const ORDER_TYPES = {
   Order: [
@@ -54,13 +57,22 @@ export function orderTypedData(order: SignedOrderFields, market: Address) {
  * The contract's own rules, checked before the user signs, so a refusal costs them nothing.
  * Returns the reason to show, or null when the order is well formed.
  */
-export function checkOrder(order: SignedOrderFields): string | null {
+export function checkOrder(order: SignedOrderFields, now?: bigint): string | null {
   if (!isAddress(order.seller)) return "seller must be a wallet address";
   if (!isAddress(order.collection)) return "collection must be a contract address";
   if (order.price <= 0n) return "price must be more than zero";
   if (order.expiry <= order.signedAt) return "expiry must be after the order was signed";
   if (order.expiry - order.signedAt > MAX_ORDER_DURATION) {
     return "a listing can stay live for at most 30 days";
+  }
+  if (now !== undefined) {
+    // A future-dated order is refused on-chain until its start, so publishing one only wastes the
+    // gas of everyone who tries. Worse, it is how a seller schedules a listing far ahead and gets
+    // filled later at a price signed long before.
+    if (order.signedAt > now) return "a listing cannot be dated in the future";
+    if (order.nonce === 0n || order.nonce > (now + MAX_NONCE_SKEW) * 1000n) {
+      return "nonce must be the millisecond clock, and not ahead of it";
+    }
   }
   return null;
 }
