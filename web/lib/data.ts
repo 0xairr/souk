@@ -133,7 +133,7 @@ export const stats = (): Promise<Stats> =>
     handles.forEach((h, i) => addrs[i] && handleToAddress.set(h, addrs[i]!));
     const ctx = readerCtx();
     const trusted = new Set<string>([...ctx.verified.map((v) => v.address), ...ds.map((d) => d.address), ...(ctx.chests ? [ctx.chests.toLowerCase()] : [])]);
-    return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own: loadConfig().ownWallets });
+    return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own: loadConfig().ownWallets, chestMinters: (await campaign())?.minters.filter((m) => m.kind !== 1).map((m) => m.to) });
   });
 
 /** The Souk Chests campaign from chain data: claims, what each person can claim now, and raffle entries. Null until set up. */

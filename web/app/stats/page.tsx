@@ -1,10 +1,11 @@
+import { CLAIM_CHESTS, PUBLIC_CHESTS, tierOfArt } from "@/lib/campaign";
 import Link from "next/link";
 import { AiName } from "@/components/AiName";
 import { Meter } from "@/components/Meter";
 import { soukLaunchpadAbi, soukMarketAbi } from "@/lib/abi";
 import { collectionSummaries, trusted } from "@/lib/collections";
 import { loadConfig } from "@/lib/config";
-import { ago, bnb, collectionLabel, drops, handleOf, sales, stats } from "@/lib/data";
+import { ago, bnb, campaign, collectionLabel, drops, handleOf, sales, stats } from "@/lib/data";
 import { readerCtx } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -20,15 +21,19 @@ const scan = (a: string) => (
 export default async function StatsPage() {
   const c = loadConfig();
   const ctx = readerCtx();
-  const [st, allDrops, summaries, recentAll, implementation, gifts] = await Promise.all([
+  const [st, allDrops, summaries, recentAll, implementation, gifts, chests] = await Promise.all([
     stats(),
     drops(),
     collectionSummaries(),
     sales(),
     ctx.client.readContract({ address: c.launchpad, abi: soukLaunchpadAbi, functionName: "implementation" }),
     ctx.client.readContract({ address: c.market, abi: soukMarketAbi, functionName: "giftCount" }),
+    campaign(),
   ]);
-  const minted = allDrops.reduce((n, d) => n + d.totalMinted, 0);
+  const minted = allDrops.reduce((n, d) => n + d.totalMinted, 0) + (chests?.total ?? 0);
+  const chestHolders = chests ? chests.people.filter((p) => p.chests > 0).length : 0;
+  const chestPeople = chests ? new Set(chests.minters.filter((m) => m.kind !== 1).map((m) => m.to)).size : 0;
+  const legendary = chests ? chests.tokens.filter((t) => tierOfArt(t.art) === "Legendary").length : 0;
   const recent = (await trusted(recentAll)).slice(0, 8);
   // the tables show the current launchpad's public drops; every number above still counts all drops
   const unlisted = c.unlistedDrops;
@@ -87,6 +92,48 @@ export default async function StatsPage() {
           </div>
         </dl>
       </section>
+
+      {chests && (
+        <section className="bone sec" aria-labelledby="chests-h">
+          <div className="wrap">
+            <div className="sec-h">
+              <h2 id="chests-h">Souk Chests</h2>
+              <Link className="micro" href="/campaign">
+                Campaign page
+              </Link>
+            </div>
+            <dl className="stats stats--4">
+              <div>
+                <dt className="num">{chests.publicCount}</dt>
+                <dd>
+                  Free mints<small>of {PUBLIC_CHESTS}</small>
+                </dd>
+              </div>
+              <div>
+                <dt className="num">{chests.claimCount}</dt>
+                <dd>
+                  Earned by trading<small>of {CLAIM_CHESTS}</small>
+                </dd>
+              </div>
+              <div>
+                <dt className="num">{chestPeople}</dt>
+                <dd>
+                  Agent IDs<small>minted or claimed</small>
+                </dd>
+              </div>
+              <div>
+                <dt className="num">{chestHolders}</dt>
+                <dd>
+                  Holders<small>{legendary} Legendary found</small>
+                </dd>
+              </div>
+            </dl>
+            <p className="note" style={{ marginTop: 14 }}>
+              {chests.total} of 499 minted in all, including the team&apos;s 10. Team wallets are left out of the people counts.
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="sec" aria-labelledby="drops">
         <div className="wrap">
@@ -228,12 +275,19 @@ export default async function StatsPage() {
             <dd>{scan(c.launchpad)}</dd>
             <dt>Drop contract v3</dt>
             <dd>{scan(implementation.toLowerCase())}</dd>
+            {chests && (
+              <>
+                <dt>Souk Chests</dt>
+                <dd>{scan(chests.chests)}</dd>
+              </>
+            )}
             <dt>Agent ID registry</dt>
             <dd>{scan(c.registry)}</dd>
           </dl>
           <ul className="plain" style={{ marginTop: 22 }}>
             <li>The market and launchpad have no owner: no admin, pause, fee or upgrade.</li>
             <li>A drop&apos;s creator can only edit its list, end the mint early (never before or during GTD), collect proceeds, mint the team reserve fixed at creation, and, only if the drop was created revealable, swap its art once.</li>
+            <li>Souk Chests has no owner. Its creator could only mint the 10 team chests, once, before the free mint opened; its art and rarities can never change.</li>
             <li>The website can hide a drop from this site and unpin art it uploaded. That never touches tokens.</li>
             <li>Numbers include drops from earlier, retired contract versions.</li>
             <li>Left out of the numbers: {own.length ? own.map((h) => (h.startsWith("0x") ? h : `${h}.ai`)).join(", ") : "none yet"}.</li>

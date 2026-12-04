@@ -71,7 +71,8 @@ const PAGE = 200n;
 const MINTED = parseAbiItem("event Minted(address indexed minter, uint256 firstId, uint256 qty)");
 const CLAIMED = parseAbiItem("event Claimed(address indexed who, uint8 indexed task, uint256 recordIndex, uint256 tokenId)");
 /** Claimed-event scan per chests contract, kept on a warm instance so only new blocks are read. */
-const claimLogs = new Map<string, { to: bigint; out: { who: Address; task: number; record: bigint }[] }>();
+const CHEST_MINTED = parseAbiItem("event Minted(address indexed to, uint256 indexed tokenId, uint256 art, uint8 kind)");
+const claimLogs = new Map<string, { to: bigint; out: { who: Address; task: number; record: bigint }[]; minters: { to: Address; kind: number }[] }>();
 const LOG_CHUNK = 5_000n; // public BSC RPCs cap eth_getLogs at 10k blocks
 const LOG_FALLBACK = 200_000n; // ~2 days of blocks, if the launchpad's deploy block isn't configured
 /** Minted-event scan per drop, kept across requests on a warm instance so only new blocks are read. */
@@ -243,11 +244,14 @@ export function souk(ctx: ReaderCtx) {
       chunkedMulticall<bigint>(Array.from({ length: n }, (_, i) => ({ ...c, functionName: "artOf", args: [BigInt(i + 1)] }))),
     ]);
     const latest = await client.getBlockNumber();
-    const log = claimLogs.get(lc(chests)) ?? { to: (fromBlock ?? latest - LOG_FALLBACK) - 1n, out: [] };
+    const log = claimLogs.get(lc(chests)) ?? { to: (fromBlock ?? latest - LOG_FALLBACK) - 1n, out: [], minters: [] };
     for (let from = log.to + 1n; from <= latest; from += LOG_CHUNK) {
       const to = from + LOG_CHUNK - 1n > latest ? latest : from + LOG_CHUNK - 1n;
-      const logs = await client.getLogs({ address: chests, event: CLAIMED, fromBlock: from, toBlock: to });
-      for (const l of logs) log.out.push({ who: lc(l.args.who!), task: Number(l.args.task), record: l.args.recordIndex! });
+      const logs = await client.getLogs({ address: chests, events: [CLAIMED, CHEST_MINTED], fromBlock: from, toBlock: to });
+      for (const l of logs) {
+        if (l.eventName === "Claimed") log.out.push({ who: lc(l.args.who!), task: Number(l.args.task), record: l.args.recordIndex! });
+        else log.minters.push({ to: lc(l.args.to!), kind: Number(l.args.kind) });
+      }
       log.to = to;
     }
     claimLogs.set(lc(chests), log);
@@ -260,6 +264,8 @@ export function souk(ctx: ReaderCtx) {
       start,
       tokens: owners.map((o, i) => ({ owner: o ? lc(o) : zeroAddress, art: Number(arts[i] ?? 0n) })),
       claims: [...log.out],
+      /** every mint in order: who got it and how (0 free mint, 1 team, 2 claim) */
+      minters: [...log.minters],
     };
   }
 

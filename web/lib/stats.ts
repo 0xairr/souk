@@ -11,12 +11,14 @@ export type StatsInput = {
   handleToAddress: Map<string, string>;
   trusted: Set<string>;
   own: Set<string>;
+  /** wallets that minted or claimed a Souk Chest */
+  chestMinters?: string[];
 };
 
 export type Stats = {
   agentIdsActive: number; // distinct people who traded, listed, offered or minted
   traders: number; // distinct people on either side of a counted sale
-  minters: number; // distinct people who minted a Souk drop
+  minters: number; // distinct people who minted a Souk drop or a Souk Chest
   trades: number; // sales between two people who aren't our own wallets
   volumeWei: bigint; // total price of those trades
   liveListings: number;
@@ -27,7 +29,7 @@ export const STAT_NOTES = {
   agentIdsActive: "Agent ID holders who bought, sold, listed, made an offer or minted. Each person counts once; Souk's own wallets are left out.",
   trades: "Sales in verified collections and Souk drops, not counting any with Souk's own wallets. Every sale counts, whatever its price.",
   volume: "The total price of those sales.",
-  minters: "Agent ID holders who minted from a Souk drop.",
+  minters: "Agent ID holders who minted from a Souk drop or minted or claimed a Souk Chest.",
 } as const;
 
 export function computeStats(i: StatsInput): Stats {
@@ -57,20 +59,26 @@ export function computeStats(i: StatsInput): Stats {
   for (const l of liveListings) if (person(l.seller)) active.add(lc(l.seller));
   for (const o of i.offers) if (i.trusted.has(lc(o.collection)) && person(o.maker)) active.add(lc(o.maker));
 
-  const minterHandles = new Set<string>();
+  const minterKeys = new Set<string>();
   for (const handles of i.dropMinters.values()) {
     for (const h of handles) {
       const addr = i.handleToAddress.get(h);
       if (addr && !person(addr)) continue;
-      minterHandles.add(h);
-      active.add(addr ? lc(addr) : `handle:${h}`);
+      const key = addr ? lc(addr) : `handle:${h}`;
+      minterKeys.add(key);
+      active.add(key);
     }
+  }
+  for (const a of i.chestMinters ?? []) {
+    if (!person(a)) continue;
+    minterKeys.add(lc(a));
+    active.add(lc(a));
   }
 
   return {
     agentIdsActive: active.size,
     traders: traders.size,
-    minters: minterHandles.size,
+    minters: minterKeys.size,
     trades,
     volumeWei,
     liveListings: liveListings.length,
