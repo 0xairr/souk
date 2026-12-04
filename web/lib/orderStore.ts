@@ -97,6 +97,8 @@ export function verifyOrderSignature(
 export type OnChainState = {
   /** The market the order names, so the approval can be compared against it. */
   market: Address;
+  /** What AgentIdLib.handle checks: a registry balance and a non-empty handle. */
+  sellerHasAgentId: boolean;
   owner: Address;
   /** Who the token is approved to, from `getApproved(tokenId)`. */
   approved: Address;
@@ -111,6 +113,7 @@ export type OnChainState = {
  * buyer can actually take rather than a promise that reverts.
  */
 export function fillability(order: SignedOrderFields, state: OnChainState): string | null {
+  if (!state.sellerHasAgentId) return "the seller no longer holds an Agent ID";
   if (state.owner.toLowerCase() !== order.seller.toLowerCase()) {
     return "the seller no longer owns this token";
   }
@@ -146,30 +149,57 @@ export type OrderIndexLike = {
   remove(ids: string[]): Promise<void>;
 };
 
+/** The seller, token and chain facts a pin is judged against. */
+export type PinQuery = {
+  seller: Address;
+  collection: Address;
+  tokenId: bigint;
+  spentUpTo: bigint;
+  now: bigint;
+};
+
+const sameToken = (o: SignedOrderFields, q: Pick<PinQuery, "seller" | "collection" | "tokenId">) =>
+  o.seller.toLowerCase() === q.seller.toLowerCase() &&
+  o.collection.toLowerCase() === q.collection.toLowerCase() &&
+  o.tokenId === q.tokenId;
+
 /**
- * Pins the chain has already retired for this token, and that this new order replaces.
- *
- * The test is `nonce <= spentUpTo`, not `nonce < incoming.nonce`. Signing a new order does NOT
- * invalidate an older one — only a cancel or a fill raises `spentUpTo`. Pruning on nonce order
- * alone would delete a pin for an order that is still perfectly fillable, so the feed would stop
- * showing a 1 BNB listing that anyone holding its signature could still take. Hiding a live
- * obligation is worse than keeping a stale-looking row: the row is the truth.
+ * Outstanding: the chain could still fill it, now or once its start arrives. The exact complement of
+ * prunable, so every pin is one or the other and none is ever both.
  */
-export function supersededIds(
+const outstanding = (o: SignedOrderFields, spentUpTo: bigint, now: bigint) => o.nonce > spentUpTo && now < o.expiry;
+
+/**
+ * This seller's pins for this token that can never fill again: retired on-chain (nonce at or below
+ * the watermark, which only rises) or expired. Never a pin the chain could still fill - deleting one
+ * of those would hide a live obligation that anyone holding its signature could still take.
+ */
+export function prunableIds(existing: IndexedOrder[], q: PinQuery): string[] {
+  return existing
+    .filter((e) => sameToken(e.stored.order, q) && !outstanding(e.stored.order, q.spentUpTo, q.now))
+    .map((e) => e.id);
+}
+
+/**
+ * Why `incoming` cannot be stored yet, or null. One outstanding signed listing per seller per token:
+ * it bounds the index by real approved tokens, makes a seller cancel before relisting (so an old,
+ * cheaper order can't be left live behind a new price), and turns away a duplicate or a re-signed copy.
+ */
+export function liveConflict(
   existing: IndexedOrder[],
   incoming: SignedOrderFields,
-  spentUpTo: bigint,
-): string[] {
-  return existing
-    .filter(
-      (e) =>
-        e.stored.order.seller.toLowerCase() === incoming.seller.toLowerCase() &&
-        e.stored.order.collection.toLowerCase() === incoming.collection.toLowerCase() &&
-        e.stored.order.tokenId === incoming.tokenId &&
-        e.stored.order.nonce < incoming.nonce &&
-        e.stored.order.nonce <= spentUpTo,
-    )
-    .map((e) => e.id);
+  q: Pick<PinQuery, "spentUpTo" | "now">,
+): string | null {
+  for (const { stored } of existing) {
+    const o = stored.order;
+    if (!sameToken(o, incoming) || !outstanding(o, q.spentUpTo, q.now)) continue;
+    if (o.nonce === incoming.nonce) return "This order is already listed";
+    return (
+      "You already have a live listing for this token. Cancel it first - set-price does that for you - " +
+      "and post the new one after the cancel confirms."
+    );
+  }
+  return null;
 }
 
 /** Pinata as the order index. Returns null when PINATA_JWT is unset, same as uploads. */

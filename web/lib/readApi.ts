@@ -1,7 +1,7 @@
 // JSON views for agents: what's for sale, open offers, collections and drops. Read-only, cached 30 s, bigint as strings.
 import { isAddress } from "viem";
 import { checkOrder, listRoute } from "./orders";
-import { fillability, parseStoredOrder, pinataOrderIndex, supersededIds, verifyOrderSignature, type StoredOrder } from "./orderStore";
+import { fillability, parseStoredOrder, pinataOrderIndex, liveConflict, prunableIds, verifyOrderSignature, type StoredOrder } from "./orderStore";
 import { collectionLabel, drops, listings, offers, openSignedOrders, orderChainState } from "./data";
 import { readerCtx } from "./server";
 
@@ -102,7 +102,10 @@ export async function submitOrder(
     tokenId: stored.order.tokenId,
     seller: stored.order.seller,
   });
+  const pins = { spentUpTo: state.spentUpTo, now };
+  const conflict = liveConflict(mine, stored.order, pins);
+  if (conflict) return { ok: false, error: conflict, status: 409 };
   await index.put(stored);
-  await index.remove(supersededIds(mine, stored.order, state.spentUpTo));
+  await index.remove(prunableIds(mine, { ...stored.order, ...pins }));
   return { ok: true };
 }

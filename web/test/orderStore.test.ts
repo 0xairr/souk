@@ -3,7 +3,7 @@ import { getAddress, hashTypedData, recoverAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { buildOrder, orderTypedData } from "../lib/orders";
 import { selectUnused } from "../lib/uploads";
-import { ORDER_TAG, fillability, pickLiveOrder, parseStoredOrder, serializeStoredOrder, supersededIds, verifyOrderSignature } from "../lib/orderStore";
+import { ORDER_TAG, fillability, liveConflict, pickLiveOrder, parseStoredOrder, prunableIds, serializeStoredOrder, verifyOrderSignature } from "../lib/orderStore";
 
 const MARKET = "0x00000000000000000000000000000000000000a1" as const;
 const COLLECTION = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
@@ -85,6 +85,7 @@ describe("the index only accepts orders their seller really signed", () => {
 describe("fillability mirrors what the contract would do", () => {
   const live = {
     market: MARKET,
+    sellerHasAgentId: true,
     owner: seller.address,
     approved: MARKET,
     approvedForAll: false,
@@ -108,6 +109,12 @@ describe("fillability mirrors what the contract would do", () => {
 
   it("spots an order already retired by a newer one", () => {
     expect(fillability(fresh(), { ...live, spentUpTo: 100n })).toMatch(/replaced|cancel/i);
+  });
+
+  // fillOrder reverts NoAgentId for a seller without one. The feed used to show those listings anyway,
+  // and every buy reverted - against the hackathon's rule that Agent ID is core, not decoration.
+  it("spots a seller who holds no Agent ID", () => {
+    expect(fillability(fresh(), { ...live, sellerHasAgentId: false })).toMatch(/Agent ID/i);
   });
 
   it("spots an order that has not started yet, instead of calling it fillable", () => {
@@ -134,36 +141,73 @@ describe("the index does not collide with the uploads cleanup cron", () => {
   });
 });
 
-describe("pruning only removes orders the chain has actually retired", () => {
+describe("pruning only removes orders that can never fill again", () => {
   const other = "0x5add3ef02f9d0810a8936806e48eaad958ec0b77" as const;
-
-  // The trap skill.md warns about: signing a new order does NOT void the old one, which stays
-  // fillable until a cancel bumps spentUpTo. Deleting the old pin would hide a live obligation —
-  // the feed would stop showing a 1 BNB listing anyone holding its signature could still fill.
-  it("keeps an older order the chain still considers live", async () => {
-    const live = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
-    expect(supersededIds([live], fresh({ nonce: 200n }), 0n)).toEqual([]);
+  const at = (nonce: bigint, over: Record<string, unknown> = {}) => fresh({ nonce, ...over });
+  const q = (spentUpTo: bigint, now = NOW + 60n) => ({
+    seller: seller.address,
+    collection: COLLECTION,
+    tokenId: 1n,
+    spentUpTo,
+    now,
   });
 
-  it("removes orders at or below the chain's watermark", async () => {
-    const retired100 = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
-    const retired150 = { id: "p2", stored: await signed(fresh({ nonce: 150n })) };
-    const stillLive = { id: "p3", stored: await signed(fresh({ nonce: 180n })) };
-    expect(supersededIds([retired100, retired150, stillLive], fresh({ nonce: 200n }), 150n).sort()).toEqual([
-      "p1",
-      "p2",
-    ]);
+  // Signing a new order does not void the old one; only a cancel or a fill raises spentUpTo. Deleting
+  // a live order's pin would hide an obligation anyone holding its signature could still fill.
+  it("keeps an order the chain still considers live", async () => {
+    const live = { id: "p1", stored: await signed(at(100n)) };
+    expect(prunableIds([live], q(0n))).toEqual([]);
   });
 
-  it("never removes a newer order, so a replayed one cannot evict it", async () => {
-    const newer = { id: "p9", stored: await signed(fresh({ nonce: 300n })) };
-    expect(supersededIds([newer], fresh({ nonce: 200n }), 400n)).toEqual([]);
+  it("removes orders at or below the watermark, whatever their nonce", async () => {
+    const a = { id: "p1", stored: await signed(at(100n)) };
+    const b = { id: "p2", stored: await signed(at(300n)) };
+    const live = { id: "p3", stored: await signed(at(500n)) };
+    expect(prunableIds([a, b, live], q(400n)).sort()).toEqual(["p1", "p2"]);
+  });
+
+  // An expired order can never fill again either, and nothing else would ever clear it.
+  it("removes orders that have expired", async () => {
+    const o = { id: "p1", stored: await signed(at(100n)) };
+    expect(prunableIds([o], q(0n, NOW + 8n * 86_400n))).toEqual(["p1"]);
   });
 
   it("never touches another token or another seller", async () => {
-    const otherToken = { id: "t2", stored: await signed(fresh({ tokenId: 2n, nonce: 100n })) };
-    const otherCollection = { id: "c2", stored: await signed(fresh({ collection: other, nonce: 100n })) };
-    expect(supersededIds([otherToken, otherCollection], fresh({ nonce: 200n }), 999n)).toEqual([]);
+    const otherToken = { id: "t2", stored: await signed(at(100n, { tokenId: 2n })) };
+    const otherCollection = { id: "c2", stored: await signed(at(100n, { collection: other })) };
+    expect(prunableIds([otherToken, otherCollection], q(999n))).toEqual([]);
+  });
+});
+
+describe("one live signed listing per seller per token", () => {
+  const q = (spentUpTo: bigint, now = NOW + 60n) => ({ spentUpTo, now });
+
+  // The audit's unbounded-growth finding: one approved token let a seller post unlimited live orders,
+  // none ever pruned, until real listings fell out of the feed's 500-pin window. It also defeats the
+  // malleability clones: a twin shares the original's fields, and the original is live.
+  it("refuses a second live order for the same token", async () => {
+    const existing = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
+    expect(liveConflict([existing], fresh({ nonce: 200n }), q(0n))).toMatch(/already .*live|cancel/i);
+  });
+
+  it("refuses posting the same order twice", async () => {
+    const existing = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
+    expect(liveConflict([existing], fresh({ nonce: 100n }), q(0n))).toMatch(/already listed/i);
+  });
+
+  it("allows a new order once the old one is cancelled on-chain", async () => {
+    const existing = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
+    expect(liveConflict([existing], fresh({ nonce: 200n }), q(150n))).toBeNull();
+  });
+
+  it("allows a new order once the old one has expired", async () => {
+    const existing = { id: "p1", stored: await signed(fresh({ nonce: 100n })) };
+    expect(liveConflict([existing], fresh({ nonce: 200n, now: NOW + 8n * 86_400n }), q(0n, NOW + 8n * 86_400n + 60n))).toBeNull();
+  });
+
+  it("is not blocked by a different token", async () => {
+    const existing = { id: "p1", stored: await signed(fresh({ nonce: 100n, tokenId: 2n })) };
+    expect(liveConflict([existing], fresh({ nonce: 200n }), q(0n))).toBeNull();
   });
 });
 

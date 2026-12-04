@@ -3,7 +3,7 @@
 import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
-import { soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
+import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { fillability, pinataOrderIndex, type StoredOrder } from "./orderStore";
 import { listRoute } from "./orders";
 import { souk, type Listing } from "./chain";
@@ -24,7 +24,7 @@ const reader = () => souk(readerCtx());
 export async function orderChainState(order: StoredOrder["order"], market: Address, now: bigint) {
   const ctx = readerCtx();
   const token = { address: order.collection, abi: erc721Abi } as const;
-  const [owner, approved, approvedForAll, spentUpTo] = await Promise.all([
+  const [owner, approved, approvedForAll, spentUpTo, agentIds, handle] = await Promise.all([
     ctx.client.readContract({ ...token, functionName: "ownerOf", args: [order.tokenId] }),
     ctx.client.readContract({ ...token, functionName: "getApproved", args: [order.tokenId] }),
     ctx.client.readContract({ ...token, functionName: "isApprovedForAll", args: [order.seller, market] }),
@@ -34,8 +34,12 @@ export async function orderChainState(order: StoredOrder["order"], market: Addre
       functionName: "spentUpTo",
       args: [order.seller, order.collection, order.tokenId],
     }),
+    ctx.client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "balanceOf", args: [order.seller] }),
+    ctx.client.readContract({ address: ctx.registry, abi: agentIdRegistryAbi, functionName: "handleOf", args: [order.seller] }),
   ]);
-  return { market, owner, approved, approvedForAll, spentUpTo, now };
+  // The same two facts AgentIdLib.handle checks inside fillOrder.
+  const sellerHasAgentId = agentIds > 0n && handle.length > 0;
+  return { market, sellerHasAgentId, owner, approved, approvedForAll, spentUpTo, now };
 }
 
 /**
