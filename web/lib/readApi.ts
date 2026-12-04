@@ -1,8 +1,9 @@
 // JSON views for agents: what's for sale, open offers, collections and drops. Read-only, cached 30 s, bigint as strings.
-import { erc721Abi } from "viem";
+import { erc721Abi, type Address } from "viem";
 import { soukMarketV2Abi } from "./abi";
 import { checkOrder } from "./orders";
 import { fillability, parseStoredOrder, pinataOrderIndex, verifyOrderSignature, type StoredOrder } from "./orderStore";
+import { createMemo } from "./memo";
 import { collectionLabel, drops, listings, offers } from "./data";
 import { readerCtx } from "./server";
 
@@ -43,41 +44,52 @@ export async function collectionsView() {
   ];
 }
 
+/** The most pins one request will read. Bounds the work a visitor can ask of the feed. */
+const MAX_INDEX_SCAN = 500;
+const ordersMemo = createMemo(30_000, 64);
+
+/** What the chain says about one order's token, read exactly as `fillOrder` reads it. */
+async function orderChainState(order: StoredOrder["order"], market: Address, now: bigint) {
+  const ctx = readerCtx();
+  const token = { address: order.collection, abi: erc721Abi } as const;
+  const [owner, approved, approvedForAll, spentUpTo] = await Promise.all([
+    ctx.client.readContract({ ...token, functionName: "ownerOf", args: [order.tokenId] }),
+    ctx.client.readContract({ ...token, functionName: "getApproved", args: [order.tokenId] }),
+    ctx.client.readContract({ ...token, functionName: "isApprovedForAll", args: [order.seller, market] }),
+    ctx.client.readContract({
+      address: market,
+      abi: soukMarketV2Abi,
+      functionName: "spentUpTo",
+      args: [order.seller, order.collection, order.tokenId],
+    }),
+  ]);
+  return { market, owner, approved, approvedForAll, spentUpTo, now };
+}
+
 /** Signed listings that pass every check `fillOrder` makes, so the feed never shows a dud. */
 export async function openOrders(collection?: string): Promise<StoredOrder[]> {
   const ctx = readerCtx();
   if (!ctx.marketV2) return [];
   const index = pinataOrderIndex();
-  if (!index) throw new Error("The order index isn't configured on this server");
+  if (!index) throw new Error("order index not configured");
   const market = ctx.marketV2;
-  const now = BigInt(Math.floor(Date.now() / 1000));
-  const out: StoredOrder[] = [];
-  for (const s of await index.all()) {
-    const o = s.order;
-    if (collection && o.collection !== collection.toLowerCase()) continue;
-    // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
-    if (!(await collectionLabel(o.collection))) continue;
-    const token = { address: o.collection, abi: erc721Abi } as const;
-    let state;
-    try {
-      const [owner, approved, approvedForAll, spentUpTo] = await Promise.all([
-        ctx.client.readContract({ ...token, functionName: "ownerOf", args: [o.tokenId] }),
-        ctx.client.readContract({ ...token, functionName: "getApproved", args: [o.tokenId] }),
-        ctx.client.readContract({ ...token, functionName: "isApprovedForAll", args: [o.seller, market] }),
-        ctx.client.readContract({
-          address: market,
-          abi: soukMarketV2Abi,
-          functionName: "spentUpTo",
-          args: [o.seller, o.collection, o.tokenId],
-        }),
-      ]);
-      state = { market, owner, approved, approvedForAll, spentUpTo, now };
-    } catch {
-      continue; // a token we cannot read is not something to offer for sale
+  return ordersMemo.memo(collection?.toLowerCase() ?? "all", async () => {
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const out: StoredOrder[] = [];
+    for (const s of (await index.all()).slice(0, MAX_INDEX_SCAN)) {
+      const o = s.order;
+      if (collection && o.collection !== collection.toLowerCase()) continue;
+      // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
+      if (!(await collectionLabel(o.collection))) continue;
+      try {
+        if (fillability(o, await orderChainState(o, market, now)) !== null) continue;
+      } catch {
+        continue; // a token we cannot read is not something to offer for sale
+      }
+      out.push(s);
     }
-    if (fillability(o, state) === null) out.push(s);
-  }
-  return out.sort((a, b) => (a.order.price < b.order.price ? -1 : a.order.price > b.order.price ? 1 : 0));
+    return out.sort((a, b) => (a.order.price < b.order.price ? -1 : a.order.price > b.order.price ? 1 : 0));
+  });
 }
 
 /** Store a listing its seller signed. Returns the reason and an HTTP status when it is refused. */
@@ -103,6 +115,17 @@ export async function submitOrder(
   if (!(await verifyOrderSignature(stored.order, stored.signature, ctx.marketV2))) {
     return { ok: false, error: "That signature isn't from the order's seller", status: 400 };
   }
+  // Refuse anything that could not be filled this second. Without this, a signature costs nothing to
+  // make for a token you do not own, and the index would grow without bound while every GET paid
+  // four chain reads per junk entry. Owning and approving the token is the cost of taking a slot.
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  let why: string | null;
+  try {
+    why = fillability(stored.order, await orderChainState(stored.order, ctx.marketV2, now));
+  } catch {
+    return { ok: false, error: "That token could not be read on-chain", status: 400 };
+  }
+  if (why) return { ok: false, error: why, status: 400 };
   await index.put(stored);
   return { ok: true };
 }

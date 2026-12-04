@@ -3,6 +3,7 @@ import { jsonOrderFields } from "@/lib/orders";
 import { openOrders, submitOrder } from "@/lib/readApi";
 
 const allow = createRateLimiter(20, 10 * 60_000);
+const read = { "cache-control": "public, max-age=15" };
 const headers = { "cache-control": "no-store" };
 
 /** GET [?collection=0x…] -> signed listings that can actually be filled right now. */
@@ -12,10 +13,11 @@ export async function GET(req: Request) {
     const open = await openOrders(collection);
     return Response.json(
       open.map((o) => ({ ...jsonOrderFields(o.order), signature: o.signature })),
-      { headers },
+      { headers: read },
     );
-  } catch (err) {
-    return Response.json({ error: (err as Error).message }, { status: 503, headers });
+  } catch {
+    // Same wording the other read views use: never hand a visitor an internal error string.
+    return Response.json({ error: "Listings could not be read right now; try again shortly" }, { status: 503, headers: read });
   }
 }
 

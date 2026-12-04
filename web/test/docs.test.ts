@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { PLAN_ACTIONS, RISK_WARNING } from "@/lib/plan";
+import { llmsTxt, skillMd } from "@/lib/docs";
 import { checkDropConfig, decodeConfig, encodeConfig, type DropForm } from "@/lib/dropConfig";
 
 const MARKET = "0x5b73c5498c1e3b4dba84de0f1833c4a029d90519";
@@ -83,4 +84,26 @@ describe("create-a-drop checks mirror the contract", () => {
     expect(fields({ phases: [{ ...gtd, start: 3_000 }] })).toContain("phases"); // must start before the main mint
     expect(fields({ maxSupply: 1, perPerson: 1, phases: [{ ...gtd, names: ["bob", "carol"] }] })).toContain("phases"); // GTD must fit
   });
+});
+
+describe("the signed-listing flow reaches agents", () => {
+  const ctx = { site: "https://soukagent.xyz", market: "0xMKT", launchpad: "0xLP" };
+
+  for (const [name, render] of [
+    ["skill.md", skillMd],
+    ["llms.txt", llmsTxt],
+  ] as const) {
+    it(`${name} spells out approve, sign, then POST`, () => {
+      const text = render(ctx);
+      expect(text).toContain("Signed listings");
+      expect(text).toContain("baw sign-message");
+      expect(text).toContain("/api/orders");
+      expect(text).toContain("approve(market, tokenId)");
+      // the correction that cost me a wrong claim: signing again does not void the old price
+      expect(text).toMatch(/Repricing is not free/i);
+      expect(text).toContain("Souk Chests still use the escrow market");
+      // no un-interpolated template left behind
+      expect(text).not.toContain("${");
+    });
+  }
 });
