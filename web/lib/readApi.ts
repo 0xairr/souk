@@ -122,12 +122,13 @@ export async function submitOrder(
   // make for a token you do not own, and the index would grow without bound while every GET paid
   // four chain reads per junk entry. Owning and approving the token is the cost of taking a slot.
   const now = BigInt(Math.floor(Date.now() / 1000));
-  let why: string | null;
+  let state;
   try {
-    why = fillability(stored.order, await orderChainState(stored.order, ctx.marketV2, now));
+    state = await orderChainState(stored.order, ctx.marketV2, now);
   } catch {
     return { ok: false, error: "That token could not be read on-chain", status: 400 };
   }
+  const why = fillability(stored.order, state);
   if (why) return { ok: false, error: why, status: 400 };
 
   // Replace this seller's earlier orders for this token rather than piling up beside them.
@@ -138,6 +139,6 @@ export async function submitOrder(
     seller: stored.order.seller,
   });
   await index.put(stored);
-  await index.remove(supersededIds(mine, stored.order));
+  await index.remove(supersededIds(mine, stored.order, state.spentUpTo));
   return { ok: true };
 }

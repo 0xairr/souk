@@ -124,19 +124,27 @@ export type OrderIndexLike = {
 };
 
 /**
- * Pins this new order makes pointless: the same seller's earlier orders for the same token.
- * Repricing signs a new order and retires the old one on-chain, so without this the old pin would
- * sit in the index for good — hidden by the feed but still costing storage and a read every scan.
- * Only strictly older nonces go, so a replayed older order can never evict a newer listing.
+ * Pins the chain has already retired for this token, and that this new order replaces.
+ *
+ * The test is `nonce <= spentUpTo`, not `nonce < incoming.nonce`. Signing a new order does NOT
+ * invalidate an older one — only a cancel or a fill raises `spentUpTo`. Pruning on nonce order
+ * alone would delete a pin for an order that is still perfectly fillable, so the feed would stop
+ * showing a 1 BNB listing that anyone holding its signature could still take. Hiding a live
+ * obligation is worse than keeping a stale-looking row: the row is the truth.
  */
-export function supersededIds(existing: IndexedOrder[], incoming: SignedOrderFields): string[] {
+export function supersededIds(
+  existing: IndexedOrder[],
+  incoming: SignedOrderFields,
+  spentUpTo: bigint,
+): string[] {
   return existing
     .filter(
       (e) =>
         e.stored.order.seller.toLowerCase() === incoming.seller.toLowerCase() &&
         e.stored.order.collection.toLowerCase() === incoming.collection.toLowerCase() &&
         e.stored.order.tokenId === incoming.tokenId &&
-        e.stored.order.nonce < incoming.nonce,
+        e.stored.order.nonce < incoming.nonce &&
+        e.stored.order.nonce <= spentUpTo,
     )
     .map((e) => e.id);
 }
