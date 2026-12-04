@@ -1,9 +1,7 @@
 // JSON views for agents: what's for sale, open offers, collections and drops. Read-only, cached 30 s, bigint as strings.
-import { erc721Abi, isAddress, type Address } from "viem";
-import { soukMarketV2Abi } from "./abi";
+import { isAddress } from "viem";
 import { checkOrder } from "./orders";
 import { fillability, parseStoredOrder, pinataOrderIndex, supersededIds, verifyOrderSignature, type StoredOrder } from "./orderStore";
-import { createMemo } from "./memo";
 import { collectionLabel, drops, listings, offers, openSignedOrders, orderChainState } from "./data";
 import { readerCtx } from "./server";
 
