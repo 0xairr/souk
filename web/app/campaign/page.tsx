@@ -12,8 +12,9 @@ export const metadata = { title: "Souk Chests campaign" };
 
 const PUBLIC_CHESTS = 299;
 const PRIZE = "$20 in BNB";
-const DRAW = "Dec 8, 12:00 UTC";
-const DRAW_RULE = "the first BNB Chain block at or after 2026-12-08 12:00:00 UTC";
+const DRAW = "the public mint sells out";
+const DRAW_RULE =
+  "the BNB Chain block 100 blocks after the one that mints the last public chest (or, if not sold out by then, the first block at or after 2026-12-08 12:00:00 UTC)";
 
 export default async function CampaignPage({ searchParams }: { searchParams: Promise<{ name?: string }> }) {
   const q = (await searchParams).name?.trim().toLowerCase().replace(/\.ai$/, "") ?? "";
@@ -55,9 +56,9 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
             </dd>
           </div>
           <div>
-            <dt>Dec 8</dt>
+            <dt>Sell-out</dt>
             <dd>
-              Draw<small>12:00 UTC</small>
+              Draw<small>or Dec 8, 12:00 UTC</small>
             </dd>
           </div>
         </dl>
@@ -82,7 +83,7 @@ export default async function CampaignPage({ searchParams }: { searchParams: Pro
             <li>
               <h3>Win</h3>
               <p>
-                Every chest you hold on {DRAW} is raffle entries: Common {ENTRIES.Common}, Rare {ENTRIES.Rare}, Legendary {ENTRIES.Legendary}. One winner gets {PRIZE}.
+                Every chest you hold when {DRAW} is raffle entries: Common {ENTRIES.Common}, Rare {ENTRIES.Rare}, Legendary {ENTRIES.Legendary}. One winner gets {PRIZE}.
               </p>
             </li>
           </ol>
