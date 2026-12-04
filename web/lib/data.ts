@@ -12,6 +12,7 @@ import { readerCtx } from "./server";
 import { loadConfig } from "./config";
 import { computeStats, type Stats } from "./stats";
 import { isSoukDrop } from "./drops";
+import { computeCampaign, type Campaign } from "./campaign";
 
 const { memo } = createMemo(30_000, 5_000);
 
@@ -128,4 +129,30 @@ export const stats = (): Promise<Stats> =>
     const ctx = readerCtx();
     const trusted = new Set<string>([...ctx.verified.map((v) => v.address), ...ds.map((d) => d.address)]);
     return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own: loadConfig().ownWallets });
+  });
+
+/** The Souk Chests campaign: tasks, reward queue and raffle entries, from chain data. Null until the drop exists. */
+export const campaign = () =>
+  memo("campaign", async (): Promise<(Campaign & { handles: Map<string, string | null>; minted: number; drop: Address }) | null> => {
+    const c = loadConfig();
+    if (!c.campaignDrop) return null;
+    const drop = c.campaignDrop;
+    const info = (await drops()).find((d) => d.address === drop.toLowerCase());
+    if (!info) return null;
+    const r = reader();
+    const [owners, ls, allSales, gifts] = await Promise.all([r.ownersOf(drop, info.totalMinted), listings(), allSalesEver(), r.getGifts()]);
+    const listedBy = new Map(ls.filter((l) => l.collection === drop.toLowerCase()).map((l) => [Number(l.tokenId), l.seller]));
+    const result = computeCampaign({
+      start: c.campaignStart,
+      chests: drop,
+      market: c.market,
+      own: c.ownWallets,
+      sales: allSales,
+      gifts,
+      owners: owners.map((o) => o ?? "0x0000000000000000000000000000000000000000"),
+      listedBy,
+    });
+    const addrs = result.people.map((p) => p.address as Address);
+    const names = await r.handlesOf(addrs);
+    return { ...result, handles: new Map(addrs.map((a, i) => [a, names[i]])), minted: info.totalMinted, drop: drop.toLowerCase() as Address };
   });

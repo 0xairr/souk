@@ -205,6 +205,29 @@ export function souk(ctx: ReaderCtx) {
     return out.slice(0, Number(want)).reverse();
   }
 
+  /** Every NFT gifted to a .ai name through the market, oldest first. */
+  async function getGifts(): Promise<{ collection: Address; tokenId: bigint; from: Address; to: Address; time: bigint }[]> {
+    const count = await client.readContract({ ...market, functionName: "giftCount" });
+    const out: { collection: Address; tokenId: bigint; from: Address; to: Address; time: bigint }[] = [];
+    for (let offset = 0n; offset < count; offset += PAGE) {
+      const [page] = await client.readContract({ ...market, functionName: "gifts", args: [offset, PAGE] });
+      for (const g of page) out.push({ collection: lc(g.collection), tokenId: g.tokenId, from: lc(g.from), to: lc(g.to), time: BigInt(g.time) });
+    }
+    return out;
+  }
+
+  /** Owner of tokens 1..n of an ERC-721 (null where unreadable), in one batched multicall. */
+  async function ownersOf(collection: Address, n: number): Promise<(Address | null)[]> {
+    const res = await chunkedMulticall<Address>(Array.from({ length: n }, (_, i) => ({ address: collection, abi: erc721Abi, functionName: "ownerOf", args: [BigInt(i + 1)] })));
+    return res.map((a) => (a ? lc(a) : null));
+  }
+
+  /** .ai name of each address (null if none), in one batched multicall. */
+  async function handlesOf(addrs: Address[]): Promise<(string | null)[]> {
+    const res = await chunkedMulticall<string>(addrs.map((a) => ({ ...registry, functionName: "handleOf", args: [a] })));
+    return res.map((h) => (h ? h : null));
+  }
+
   const versionOf = new Map<string, Version>();
 
   /** Drops from every launchpad, oldest launchpad first, each in creation order. */
@@ -336,6 +359,6 @@ export function souk(ctx: ReaderCtx) {
     return out;
   }
 
-  return { getListings, getOffers, getSales, getDrops, getAllDropImages, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
+  return { getGifts, ownersOf, handlesOf, getListings, getOffers, getSales, getDrops, getAllDropImages, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
 }
 

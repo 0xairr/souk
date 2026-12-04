@@ -37,6 +37,9 @@ export type SoukConfig = {
   /** drops left off the home, market and drops pages but still counted in analytics */
   unlistedDrops: Set<string>;
   ownWallets: Set<string>;
+  /** the Souk Chests drop and when its campaign started (unix seconds) */
+  campaignDrop?: Address;
+  campaignStart: bigint;
 };
 
 type Env = Record<string, string | undefined>;
@@ -79,5 +82,7 @@ export function loadConfig(env: Env = process.env): SoukConfig {
     hiddenDrops: addressSet(env, "SOUK_HIDDEN_DROPS"),
     unlistedDrops: addressSet(env, "SOUK_UNLISTED_DROPS"),
     ownWallets: addressSet(env, "SOUK_OWN_WALLETS"),
+    campaignDrop: address(env, "SOUK_CAMPAIGN_DROP", false),
+    campaignStart: /^\d{1,12}$/.test(env.SOUK_CAMPAIGN_START?.trim() ?? "") ? BigInt(env.SOUK_CAMPAIGN_START!.trim()) : 0n,
   };
 }

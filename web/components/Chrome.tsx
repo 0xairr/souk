@@ -10,6 +10,7 @@ import { ClipIcon, CloseIcon, DropIcon, GridIcon, HomeIcon, PlusIcon } from "./I
 const NAV = [
   { href: "/market", label: "Market" },
   { href: "/drops", label: "Drops" },
+  { href: "/campaign", label: "Chests" },
   { href: "/create", label: "Create" },
   { href: "/agents", label: "Agents" },
   { href: "/stats", label: "Analytics" },

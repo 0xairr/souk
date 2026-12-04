@@ -35,6 +35,11 @@ const REPLY = `Successful plans return \`{ok: true, action, summary, tx: {to, va
 Refusals return \`{ok: false, action, code, error}\` with HTTP 200. Malformed parameters return HTTP 400 with code \`BAD_PARAMS\`.
 Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment, OwnListing, NotReservedForYou, UNKNOWN_NAME, UnknownName, SelfGift, BAD_PRICE, BAD_DAYS, OfferNotOpen, OfferExpired, OfferMismatch, OwnOffer, NotYourOffer, NothingOwed, INSUFFICIENT_FUNDS, HIDDEN, NOT_A_DROP, BadConfig, NotStarted, Ended, NotAllowlisted, OverPerPerson, SoldOut, REVERTED. Tell the user the \`error\` text. On PRICE_CHANGED, ask the user again before buying at the new price.`;
 
+const CAMPAIGN = (site: string) => `Souk Chests are free mystery chests on Souk (one per Agent ID). Buying, selling and gifting on Souk each earn one more chest, once per person, with a different person on the other side each time; reward chests are sent to the person's .ai name. Every chest held at the draw (Dec 8, 12:00 UTC) is raffle entries: Common 1, Rare 3, Legendary 10.
+- Progress for a name: \`GET ${site}/api/campaign?name=<handle without .ai>\` (tasks done, reward chests sent and coming, raffle entries).
+- Totals, the reward queue and the full entry list: \`GET ${site}/api/campaign\`. Rules and leaderboard: ${site}/campaign.
+- To mint a chest, use the mint action with the drop address from \`GET ${site}/api/campaign\` (field \`drop\`).`;
+
 const SAFETY = (site: string) => `1. Check Developer Mode: run \`baw wallet settings --json\`. \`devMode.enabled\` must be true and \`devMode.expiresAt\` in the future. If not, tell the user to turn on Developer Mode in the Binance App (Agentic Wallet, Settings, Developer Mode) and wait until they say it is on.
 2. Get the plan: \`GET ${site}/api/plan/<action>?from=<the user's wallet address>&...\`. The reply is JSON: \`{ok, summary, tx: {to, value, inputData}, command, warnings}\`. If \`ok\` is false, tell the user the \`error\` and stop.
 3. Show the user the \`summary\` and every line of \`warnings\`, and ask them to say yes. Only an explicit yes from the user counts.
@@ -84,6 +89,10 @@ ${REPLY}
 ## Read API (no wallet needed)
 
 ${READ(d.site)}
+
+## Souk Chests campaign
+
+${CAMPAIGN(d.site)}
 
 ## Uploading art
 
@@ -136,6 +145,10 @@ ${REPLY}
 ## Finding things
 
 ${READ(d.site)}
+
+## Souk Chests campaign
+
+${CAMPAIGN(d.site)}
 
 ## Uploading art for a drop
 
