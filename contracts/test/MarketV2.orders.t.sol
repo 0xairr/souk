@@ -15,7 +15,7 @@ contract MarketV2OrdersTest is Test {
     bytes32 constant DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     bytes32 constant ORDER_TYPEHASH = keccak256(
-        "Order(address seller,address collection,uint256 tokenId,uint256 price,bytes32 reservedFor,uint64 expiry,uint256 nonce)"
+        "Order(address seller,address collection,uint256 tokenId,uint256 price,bytes32 reservedFor,uint64 signedAt,uint64 expiry,uint256 nonce)"
     );
 
     MockAgentIdRegistry reg;
@@ -42,7 +42,9 @@ contract MarketV2OrdersTest is Test {
         vm.deal(alice, 100 ether);
         vm.deal(bob, 100 ether);
         vm.deal(nobody, 100 ether);
-        for (uint256 id = 1; id <= 5; id++) nft.mint(alice, id);
+        for (uint256 id = 1; id <= 5; id++) {
+            nft.mint(alice, id);
+        }
         nft.mint(nobody, 9);
     }
 
@@ -52,19 +54,17 @@ contract MarketV2OrdersTest is Test {
         o.tokenId = tokenId;
         o.price = price;
         o.reservedFor = bytes32(0);
+        o.signedAt = uint64(block.timestamp);
         o.expiry = uint64(block.timestamp + 1 days);
         o.nonce = 1;
     }
 
     function digest(Order memory o) internal view returns (bytes32) {
-        bytes32 domain = keccak256(
-            abi.encode(
-                DOMAIN_TYPEHASH, keccak256("Souk"), keccak256("2"), block.chainid, address(market)
-            )
-        );
+        bytes32 domain =
+            keccak256(abi.encode(DOMAIN_TYPEHASH, keccak256("Souk"), keccak256("2"), block.chainid, address(market)));
         bytes32 structHash = keccak256(
             abi.encode(
-                ORDER_TYPEHASH, o.seller, o.collection, o.tokenId, o.price, o.reservedFor, o.expiry, o.nonce
+                ORDER_TYPEHASH, o.seller, o.collection, o.tokenId, o.price, o.reservedFor, o.signedAt, o.expiry, o.nonce
             )
         );
         return keccak256(abi.encodePacked("\x19\x01", domain, structHash));
@@ -225,7 +225,7 @@ contract MarketV2OrdersTest is Test {
         vm.expectRevert(SoukMarketV2.NotReservedForYou.selector);
         market.fillOrder{value: 1 ether}(o, sig);
 
-        (address carol, ) = makeAddrAndKey("carol");
+        (address carol,) = makeAddrAndKey("carol");
         reg.set(carol, "carol");
         vm.deal(carol, 10 ether);
         vm.prank(carol);
@@ -268,4 +268,163 @@ contract MarketV2OrdersTest is Test {
         vm.expectRevert(SoukMarketV2.WrongPayment.selector);
         market.fillOrder{value: 0.9 ether}(o, sig);
     }
+
+    // --------------------------------------------- how long an order may stay alive
+
+    /// @dev The 2022 OpenSea losses: an order signed long ago, forgotten, still fillable at the old
+    ///      price once the token appreciated. An order must not be able to outlive the seller's memory.
+    function test_orderLiveForLongerThanThirtyDaysIsRefused() public {
+        Order memory o = order(1, 1 ether);
+        o.expiry = uint64(block.timestamp + 31 days);
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.BadExpiry.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    function test_orderExpiringBeforeItWasSignedIsRefused() public {
+        Order memory o = order(1, 1 ether);
+        o.signedAt = uint64(block.timestamp);
+        o.expiry = o.signedAt;
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.BadExpiry.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    function test_orderDatedInTheFutureIsNotYetFillable() public {
+        Order memory o = order(1, 1 ether);
+        o.signedAt = uint64(block.timestamp + 1 hours);
+        o.expiry = uint64(block.timestamp + 2 hours);
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.NotStarted.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    /// @dev Exactly 30 days must still work, or the bound is off by one.
+    function test_orderLiveForExactlyThirtyDaysIsAllowed() public {
+        Order memory o = order(1, 1 ether);
+        o.expiry = uint64(block.timestamp + 30 days);
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        market.fillOrder{value: 1 ether}(o, sig);
+        assertEq(nft.ownerOf(1), bob);
+    }
+
+    // ------------------------------------------------- the collection is untrusted
+
+    /// @dev Anyone can list any address as a collection, so a seller can point an order at a contract
+    ///      they wrote. This one reports ownership and approval honestly and then simply does not
+    ///      transfer. Without a delivery check the buyer pays and receives nothing.
+    function test_collectionThatDoesNotDeliverCannotTakeTheBuyersMoney() public {
+        LyingERC721 fake = new LyingERC721();
+        fake.mint(alice, 1);
+        vm.prank(alice);
+        fake.approve(address(market), 1);
+
+        Order memory o = order(1, 1 ether);
+        o.collection = address(fake);
+        bytes memory sig = sign(aliceKey, o);
+
+        uint256 sellerBefore = alice.balance;
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.NotDelivered.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+
+        assertEq(alice.balance, sellerBefore, "the fake seller must not get paid");
+    }
+
+    /// @dev A seller can sign two orders for one token, or just move it. The second fill must say why.
+    function test_orderOnATokenTheSellerNoLongerOwnsFailsClearly() public {
+        Order memory o = order(1, 1 ether);
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(alice);
+        nft.transferFrom(alice, bob, 1);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.NotOwner.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    function test_orderWithTheApprovalRevokedFailsClearly() public {
+        Order memory o = order(1, 1 ether);
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(alice);
+        nft.approve(address(0), 1);
+
+        vm.prank(bob);
+        vm.expectRevert(SoukMarketV2.NotApproved.selector);
+        market.fillOrder{value: 1 ether}(o, sig);
+    }
+
+    /// @dev /stats and the honesty rule need real sale records, same shape as the escrow market's.
+    function test_saleIsRecordedAndCountedForBothSides() public {
+        Order memory o = order(1, 1 ether);
+        bytes memory sig = sign(aliceKey, o);
+
+        vm.prank(alice);
+        nft.approve(address(market), 1);
+        vm.prank(bob);
+        market.fillOrder{value: 1 ether}(o, sig);
+
+        assertEq(market.saleCount(), 1);
+        (SoukMarketV2.Sale[] memory page,) = market.sales(0, 1);
+        assertEq(page[0].collection, address(nft));
+        assertEq(page[0].tokenId, 1);
+        assertEq(page[0].seller, alice);
+        assertEq(page[0].buyer, bob);
+        assertEq(page[0].price, 1 ether);
+        assertEq(market.trades(alice), 1);
+        assertEq(market.trades(bob), 1);
+    }
+}
+
+/// @notice Reports ownership and approval truthfully, but its `transferFrom` is a no-op.
+contract LyingERC721 {
+    mapping(uint256 => address) private _owner;
+    mapping(uint256 => address) private _approved;
+
+    function mint(address to, uint256 id) external {
+        _owner[id] = to;
+    }
+
+    function ownerOf(uint256 id) external view returns (address) {
+        return _owner[id];
+    }
+
+    function approve(address to, uint256 id) external {
+        _approved[id] = to;
+    }
+
+    function getApproved(uint256 id) external view returns (address) {
+        return _approved[id];
+    }
+
+    function isApprovedForAll(address, address) external pure returns (bool) {
+        return false;
+    }
+
+    function transferFrom(address, address, uint256) external {}
 }

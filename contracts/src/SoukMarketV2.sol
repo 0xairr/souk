@@ -15,6 +15,7 @@ struct Order {
     uint256 tokenId;
     uint256 price; // wei
     bytes32 reservedFor; // 0 = anyone; else keccak256(bytes(handle)) of the only allowed buyer
+    uint64 signedAt; // when the seller signed; bounds how long the order can stay fillable
     uint64 expiry;
     uint256 nonce; // per-seller, single use
 }
@@ -23,16 +24,34 @@ struct Order {
 /// @notice The seller signs an order and calls `approve(market, tokenId)` for that one token only.
 ///         This contract never asks for `setApprovalForAll` and never holds an NFT.
 contract SoukMarketV2 is ReentrancyGuard {
+    /// @notice The longest an order may stay fillable. A seller who forgets a listing is exposed for
+    ///         at most this long, however long ago they signed it.
+    uint64 public constant MAX_ORDER_DURATION = 30 days;
+
     bytes32 private constant DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     bytes32 private constant ORDER_TYPEHASH = keccak256(
-        "Order(address seller,address collection,uint256 tokenId,uint256 price,bytes32 reservedFor,uint64 expiry,uint256 nonce)"
+        "Order(address seller,address collection,uint256 tokenId,uint256 price,bytes32 reservedFor,uint64 signedAt,uint64 expiry,uint256 nonce)"
     );
+
+    /// @notice One completed sale, same shape as the escrow market's record.
+    struct Sale {
+        address collection;
+        uint256 tokenId;
+        address seller;
+        address buyer;
+        uint256 price;
+        uint64 time;
+    }
 
     IAgentIdRegistry public immutable registry;
 
     /// @notice Spent order nonces, per seller. Set by a fill or by `cancelOrder`; never unset.
     mapping(address seller => mapping(uint256 nonce => bool)) public nonceUsed;
+    /// @notice Completed trades (as buyer or seller) per address.
+    mapping(address => uint256) public trades;
+
+    Sale[] private _sales;
 
     event Sold(
         address indexed collection, uint256 indexed tokenId, address indexed seller, address buyer, uint256 price
@@ -47,6 +66,11 @@ contract SoukMarketV2 is ReentrancyGuard {
     error ZeroPrice();
     error OwnListing();
     error NotReservedForYou();
+    error NotOwner();
+    error NotApproved();
+    error NotDelivered();
+    error BadExpiry();
+    error NotStarted();
 
     constructor(IAgentIdRegistry registry_) {
         registry = registry_;
@@ -65,14 +89,23 @@ contract SoukMarketV2 is ReentrancyGuard {
 
     function hashOrder(Order calldata o) public view returns (bytes32) {
         bytes32 structHash = keccak256(
-            abi.encode(ORDER_TYPEHASH, o.seller, o.collection, o.tokenId, o.price, o.reservedFor, o.expiry, o.nonce)
+            abi.encode(
+                ORDER_TYPEHASH, o.seller, o.collection, o.tokenId, o.price, o.reservedFor, o.signedAt, o.expiry, o.nonce
+            )
         );
         return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), structHash));
     }
 
     /// @notice Buy the NFT an order offers, at exactly its price.
+    /// @dev Static analysis flags the `transferFrom` below for taking an arbitrary `from`, which is
+    ///      normally how a contract drains anyone who approved it. It is safe here only because the
+    ///      signature check on the first line proves `o.seller` authorised this exact transfer:
+    ///      seller, collection and tokenId are all inside the signed struct hash, and the nonce makes
+    ///      the authorisation single use. Remove or weaken that check and this becomes a drainer.
     function fillOrder(Order calldata o, bytes calldata signature) external payable nonReentrant {
         if (ECDSA.recover(hashOrder(o), signature) != o.seller) revert BadSignature();
+        if (o.expiry <= o.signedAt || o.expiry - o.signedAt > MAX_ORDER_DURATION) revert BadExpiry();
+        if (block.timestamp < o.signedAt) revert NotStarted();
         if (block.timestamp >= o.expiry) revert Expired();
         if (nonceUsed[o.seller][o.nonce]) revert NonceUsed();
         if (o.price == 0) revert ZeroPrice();
@@ -84,13 +117,47 @@ contract SoukMarketV2 is ReentrancyGuard {
         AgentIdLib.handle(registry, o.seller);
         if (o.reservedFor != 0 && AgentIdLib.labelhash(buyerHandle) != o.reservedFor) revert NotReservedForYou();
 
+        // Say plainly why a stale order can't fill, instead of letting the collection revert unexplained.
+        IERC721 collection = IERC721(o.collection);
+        if (collection.ownerOf(o.tokenId) != o.seller) revert NotOwner();
+        if (collection.getApproved(o.tokenId) != address(this) && !collection.isApprovedForAll(o.seller, address(this)))
+        revert NotApproved();
+
         // Spend the nonce before any external call, so no reentrant fill can reuse this order.
         nonceUsed[o.seller][o.nonce] = true;
+        trades[o.seller]++;
+        trades[msg.sender]++;
+        _sales.push(Sale(o.collection, o.tokenId, o.seller, msg.sender, o.price, uint64(block.timestamp)));
         emit Sold(o.collection, o.tokenId, o.seller, msg.sender, o.price);
 
-        IERC721(o.collection).transferFrom(o.seller, msg.sender, o.tokenId);
+        collection.transferFrom(o.seller, msg.sender, o.tokenId);
+
+        // A collection is untrusted code: it can accept `transferFrom` and move nothing. This catches that,
+        // so the seller is not paid for an undelivered token. A collection that also lies about `ownerOf`
+        // cannot be caught here by anyone — that is why Souk vouches for collections off-chain.
+        if (collection.ownerOf(o.tokenId) != msg.sender) revert NotDelivered();
 
         (bool ok,) = o.seller.call{value: msg.value}("");
         if (!ok) revert PaymentFailed();
+    }
+
+    function saleCount() external view returns (uint256) {
+        return _sales.length;
+    }
+
+    /// @notice Completed trades, oldest first (index 0 = the first sale ever).
+    function sales(uint256 offset, uint256 limit) external view returns (Sale[] memory page, uint256 total) {
+        total = _sales.length;
+        uint256 n = _pageSize(total, offset, limit);
+        page = new Sale[](n);
+        for (uint256 i; i < n; i++) {
+            page[i] = _sales[offset + i];
+        }
+    }
+
+    function _pageSize(uint256 total, uint256 offset, uint256 limit) private pure returns (uint256) {
+        if (offset >= total) return 0;
+        uint256 left = total - offset;
+        return limit < left ? limit : left;
     }
 }
