@@ -99,6 +99,9 @@ describe("the signed-listing flow reaches agents", () => {
       expect(text).toContain("baw sign-message");
       // agents run the command verbatim and post baw's two fields as returned; both were real breaks
       expect(text).toContain("signCommand");
+      // the stall a real user hit: agents sent the approval and stopped, so nothing was ever listed
+      expect(text).toContain("Never stop after the transaction");
+      expect(text).toContain("steps[]");
       expect(text).toContain("signatureRecovery");
       expect(text).toContain("baw sign-message result --order-id");
       expect(text).toContain("/api/orders");

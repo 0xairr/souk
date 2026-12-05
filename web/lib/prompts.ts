@@ -49,7 +49,7 @@ export function planUrl(action: PlanAction, params: Record<string, string>, base
   return `${base}/api/plan/${action}?${qs}`;
 }
 
-/** e.g. "Buy Relay #714 on Souk. Get the transaction from <url> (put my wallet address in from), …" */
+/** e.g. "Buy Relay #714 on Souk. Get the plan from <url> …, and after I say yes do every step in its \"steps\" …" */
 export function agentPrompt(what: string, action: PlanAction, params: Record<string, string>, base?: string): string {
-  return `${what} on Souk. Get the transaction from ${planUrl(action, params, base)} with my Agentic Wallet address as "from", show me its summary and warnings, and send it with baw contract-call only after I say yes.`;
+  return `${what} on Souk. Get the plan from ${planUrl(action, params, base)} with my Agentic Wallet address as "from", show me its summary and warnings, and after I say yes do every step in its "steps" list, in order. It is not done until the last step succeeds.`;
 }

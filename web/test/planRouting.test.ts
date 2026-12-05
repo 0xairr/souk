@@ -15,11 +15,15 @@ beforeAll(() => {
   process.env.SOUK_MARKET = ESCROW;
   process.env.SOUK_LAUNCHPAD = "0x26f74fcf8d58685d88f660b7c839b11a86c054ee";
   process.env.SOUK_CHESTS = CHESTS;
+  process.env.NEXT_PUBLIC_SITE_URL = "https://soukagent.xyz";
   delete process.env.PINATA_JWT; // no order index at all: cancel and set-price must not need one
 });
 
-/** A chain where `escrowSeller` holds the escrow listing for every token (zero = not listed there). */
-function ctxWith(escrowSeller: Address): ReaderCtx {
+/**
+ * A chain where `escrowSeller` holds the escrow listing for every token (zero = not listed there), and
+ * where SoukMarketV2 is or isn't already approved for the token.
+ */
+function ctxWith(escrowSeller: Address, v2Approved = false): ReaderCtx {
   const client = {
     getBlock: async () => ({ timestamp: BigInt(Math.floor(Date.now() / 1000)) }),
     call: async () => ({ data: "0x" }),
@@ -27,6 +31,8 @@ function ctxWith(escrowSeller: Address): ReaderCtx {
       if (functionName === "getListing") return { seller: escrowSeller, reservedFor: zeroHash, price: 10n ** 15n };
       if (functionName === "spentUpTo") return 0n;
       if (functionName === "ownerOf") return SELLER;
+      if (functionName === "getApproved") return v2Approved ? V2 : zeroAddress;
+      if (functionName === "isApprovedForAll") return false;
       throw new Error(`unexpected read ${functionName}`);
     },
   };
@@ -52,8 +58,8 @@ describe("cancel and set-price decide from the chain, never the order index", ()
     const r = await plan(ctxWith(zeroAddress), "cancel", q({ collection: COLL, tokenId: "7" }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.tx.to.toLowerCase()).toBe(V2);
-    const call = decodeFunctionData({ abi: soukMarketV2Abi, data: r.tx.inputData });
+    expect(r.tx!.to.toLowerCase()).toBe(V2);
+    const call = decodeFunctionData({ abi: soukMarketV2Abi, data: r.tx!.inputData });
     expect(call.functionName).toBe("cancelOrdersUpTo");
     const [collection, tokenId, upTo] = call.args as [Address, bigint, bigint];
     expect(collection.toLowerCase()).toBe(COLL);
@@ -66,22 +72,22 @@ describe("cancel and set-price decide from the chain, never the order index", ()
     const r = await plan(ctxWith(SELLER), "cancel", q({ collection: COLL, tokenId: "7" }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.tx.to.toLowerCase()).toBe(ESCROW);
-    expect(decodeFunctionData({ abi: soukMarketAbi, data: r.tx.inputData }).functionName).toBe("cancel");
+    expect(r.tx!.to.toLowerCase()).toBe(ESCROW);
+    expect(decodeFunctionData({ abi: soukMarketAbi, data: r.tx!.inputData }).functionName).toBe("cancel");
   });
 
   it("keeps Souk Chests on the escrow market", async () => {
     const r = await plan(ctxWith(zeroAddress), "cancel", q({ collection: CHESTS, tokenId: "7" }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.tx.to.toLowerCase()).toBe(ESCROW);
+    expect(r.tx!.to.toLowerCase()).toBe(ESCROW);
   });
 
   it("reprices a signed listing as cancel plus a new order above the cancel point", async () => {
     const r = await plan(ctxWith(zeroAddress), "set-price", q({ collection: COLL, tokenId: "7", price: "0.5" }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const call = decodeFunctionData({ abi: soukMarketV2Abi, data: r.tx.inputData });
+    const call = decodeFunctionData({ abi: soukMarketV2Abi, data: r.tx!.inputData });
     expect(call.functionName).toBe("cancelOrdersUpTo");
     const upTo = (call.args as [Address, bigint, bigint])[2];
     expect(r.sign?.message.nonce).toBe((upTo + 1n).toString());
@@ -93,8 +99,62 @@ describe("cancel and set-price decide from the chain, never the order index", ()
     const r = await plan(ctxWith(SELLER), "set-price", q({ collection: COLL, tokenId: "7", price: "0.5" }));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.tx.to.toLowerCase()).toBe(ESCROW);
-    expect(decodeFunctionData({ abi: soukMarketAbi, data: r.tx.inputData }).functionName).toBe("setPrice");
+    expect(r.tx!.to.toLowerCase()).toBe(ESCROW);
+    expect(decodeFunctionData({ abi: soukMarketAbi, data: r.tx!.inputData }).functionName).toBe("setPrice");
     expect(r.sign).toBeUndefined();
+  });
+});
+
+describe("every plan says exactly what to do, in order, to the end", () => {
+  // The bug that prompted this: the copy-paste sentence told the agent to "send the transaction with
+  // baw contract-call". A signed listing is three steps, so agents sent the approval, said "done" and
+  // stopped - the approval landed, no listing was ever created, and the user thought they had listed.
+  it("spells out all three steps of a signed listing, ending on the POST that creates it", async () => {
+    const r = await plan(ctxWith(zeroAddress), "list", q({ collection: COLL, tokenId: "7", price: "0.01" }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.tx).toBeDefined(); // the one-token approval
+    expect(r.steps).toHaveLength(3);
+    expect(r.steps[0]).toMatch(/baw contract-call/);
+    expect(r.steps[1]).toMatch(/signCommand/);
+    expect(r.steps[2]).toContain("https://soukagent.xyz/api/orders");
+    expect(r.steps[2]).toMatch(/not listed until/i);
+  });
+
+  // An approval outlives a cancel, so relisting needs no transaction: no gas, and no step to stall on.
+  it("skips the approval when the market is already approved for the token", async () => {
+    const r = await plan(ctxWith(zeroAddress, true), "list", q({ collection: COLL, tokenId: "7", price: "0.01" }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.tx).toBeUndefined();
+    expect(r.command).toBeUndefined();
+    expect(r.steps.some((x) => /contract-call/.test(x))).toBe(false);
+    expect(r.steps.at(-1)).toContain("/api/orders");
+  });
+
+  it("gives a one-transaction action a single step", async () => {
+    const r = await plan(ctxWith(SELLER), "cancel", q({ collection: COLL, tokenId: "7" }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.steps).toHaveLength(1);
+    expect(r.steps[0]).toMatch(/baw contract-call/);
+  });
+
+  // set-price's POST races the cancel it depends on; a 409 there means "wait for the cancel", not "fail".
+  it("tells a repricing agent to retry the POST once the cancel confirms", async () => {
+    const r = await plan(ctxWith(zeroAddress), "set-price", q({ collection: COLL, tokenId: "7", price: "0.5" }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.steps).toHaveLength(3);
+    expect(r.steps[2]).toMatch(/409/);
+  });
+});
+
+describe("the sentence a person pastes to their agent", () => {
+  it("tells the agent to do every step the plan returns, not just send a transaction", async () => {
+    const { agentPrompt } = await import("@/lib/prompts");
+    const text = agentPrompt("List my NFT", "list", { collection: COLL });
+    expect(text).toMatch(/every step/i);
+    expect(text).toContain('"steps"');
   });
 });

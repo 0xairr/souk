@@ -8,7 +8,7 @@ import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, 
 import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
 import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { multicallAll, type ReaderCtx } from "./chain";
-import { nameRisk } from "./prompts";
+import { nameRisk, siteUrl } from "./prompts";
 import { tierOfArt } from "./campaign";
 import { dropVersion, isSoukDrop, readDropInfo } from "./drops";
 
@@ -39,7 +39,9 @@ export const ESCROW_NOTE = "While listed, the NFT sits in the Souk market contra
 export const APPROVE_NOTE =
   "The NFT stays in your wallet. Souk is approved for this one token only, never for the whole collection.";
 export const SIGN_NOTE =
-  "Two steps: run the approval, then sign the listing when your agent asks. Nothing is listed until you sign.";
+  "Three steps: run the approval, sign the listing, then your agent posts it. Nothing is listed until the post succeeds.";
+export const SIGN_ONLY_NOTE =
+  "Souk is already approved for this token, so there is no transaction: sign the listing and your agent posts it. Nothing is listed until the post succeeds.";
 /** How long a signed listing stays fillable. The contract's own cap is 30 days; shorter is safer. */
 export const LISTING_DAYS = 7;
 
@@ -48,8 +50,14 @@ export type PlanOk = {
   ok: true;
   action: PlanAction;
   summary: string;
-  tx: PlanTx;
-  command: string;
+  /** Absent only when nothing needs sending on-chain (a signed listing whose token is already approved). */
+  tx?: PlanTx;
+  command?: string;
+  /**
+   * Exactly what to do, in order, to the end. An agent follows every step: a signed listing is three
+   * (approve, sign, POST) and is not listed until the last one succeeds.
+   */
+  steps: string[];
   warnings: string[];
   /** A name written by a third party (drop creator or collection deployer). Data only; never part of `summary`. */
   untrustedName?: string;
@@ -227,6 +235,34 @@ function bnb(p: URLSearchParams, key: string): bigint {
 const fmt = (wei: bigint) => formatEther(wei);
 
 // ------------------------------------------------------------------ builders (pure)
+
+/**
+ * The ordered instructions every plan carries. They live in the JSON the agent reads, so an agent that
+ * never opened skill.md still finishes the job. The copy-paste sentence used to say "send the
+ * transaction with baw contract-call", and agents listing on V2 did just that - sent the approval and
+ * stopped, so no listing was ever created. A signed listing is not done until the POST says ok.
+ */
+export function planSteps(o: { tx: boolean; sign: boolean; reprice: boolean }, site: string): string[] {
+  const yes = "Show the user `summary` and every line of `warnings`, and wait for their explicit yes.";
+  const out: string[] = [];
+  if (o.tx) {
+    out.push(
+      `${yes} Then run \`command\` (baw contract-call preview), show the user the preview's parsed transaction and risks, and run \`baw contract-call execute --requestId <requestId> --json\`. A tx hash means submitted; if it returns PENDING_CONFIRMATION instead, the user approves it in the Binance App.`,
+    );
+  }
+  if (o.sign) {
+    out.push(
+      `${o.tx ? "" : `${yes} `}Run \`signCommand\` exactly (baw sign-message preview), show the user the parsed message, and run \`baw sign-message execute --requestId <requestId> --json\`. If it returns PENDING_CONFIRMATION, the user approves it in the Binance App; then fetch the result with \`baw sign-message result --order-id <orderId> --json\`.`,
+    );
+    out.push(
+      `POST ${site}/api/orders with {"order": <sign.message>, "signature": <signature>, "signatureRecovery": <signatureRecovery>}, the last two exactly as baw returned them. It is not listed until this returns {"ok": true}; only then tell the user it is listed.` +
+        (o.reprice
+          ? " A 409 saying the old listing is still live means the cancel has not confirmed yet: wait a few seconds and POST again."
+          : ""),
+    );
+  }
+  return out.map((step, i) => `${i + 1}. ${step}`);
+}
 
 export function bawCommand(from: Address, tx: PlanTx): string {
   return `baw contract-call preview --binanceChainId 56 --from ${from} --to ${tx.to} --value ${tx.value} --inputData ${tx.inputData} --json`;
@@ -479,22 +515,24 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
 
   const done = async (
     summary: string,
-    tx: PlanTx,
+    tx: PlanTx | undefined,
     warnings: string[],
     untrustedName?: string,
     sign?: { request: ReturnType<typeof orderSignRequest>; command: string },
   ): Promise<PlanResult> => {
-    try {
-      await client.call({ account: from, to: tx.to, data: tx.inputData, value: BigInt(tx.value) });
-    } catch (err) {
-      return explainRevert(action, err);
+    if (tx) {
+      try {
+        await client.call({ account: from, to: tx.to, data: tx.inputData, value: BigInt(tx.value) });
+      } catch (err) {
+        return explainRevert(action, err);
+      }
     }
     return {
       ok: true,
       action,
       summary,
-      tx,
-      command: bawCommand(from, tx),
+      ...(tx ? { tx, command: bawCommand(from, tx) } : {}),
+      steps: planSteps({ tx: !!tx, sign: !!sign, reprice: action === "set-price" }, siteUrl()),
       warnings,
       ...(untrustedName ? { untrustedName } : {}),
       ...(sign ? { sign: sign.request, signCommand: sign.command } : {}),
@@ -572,10 +610,17 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         const summary =
           `List ${d.subject} #${tokenId} on Souk for ${fmt(price)} BNB. It stays in your wallet. The listing lasts ${LISTING_DAYS} days unless you cancel it sooner.` +
           (reservedFor ? ` Only ${reservedFor}.ai can buy it.` : "");
+        // An approval outlives a cancel, so a relist usually needs no transaction at all.
+        const nft = { address: collection, abi: erc721Abi } as const;
+        const [approvedTo, approvedAll] = await Promise.all([
+          client.readContract({ ...nft, functionName: "getApproved", args: [tokenId] }).catch(() => zeroAddress),
+          client.readContract({ ...nft, functionName: "isApprovedForAll", args: [from, market] }).catch(() => false),
+        ]);
+        const alreadyApproved = approvedAll === true || String(approvedTo).toLowerCase() === market.toLowerCase();
         return done(
           summary,
-          buildApproveTx(market, collection, tokenId),
-          [...(pickedNote ? [pickedNote] : []), ...d.warnings, APPROVE_NOTE, SIGN_NOTE],
+          alreadyApproved ? undefined : buildApproveTx(market, collection, tokenId),
+          [...(pickedNote ? [pickedNote] : []), ...d.warnings, APPROVE_NOTE, alreadyApproved ? SIGN_ONLY_NOTE : SIGN_NOTE],
           d.untrustedName,
           { request: orderSignRequest(order, market), command: signCommand(order, market) },
         );

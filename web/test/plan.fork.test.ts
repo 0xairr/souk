@@ -16,7 +16,7 @@ const q = (o: Record<string, string>) => new URLSearchParams(o);
 async function send(from: Address, r: PlanResult) {
   if (!r.ok) throw new Error(`plan failed: ${r.code} ${r.error}`);
   const wallet = await impersonate(from);
-  const hash = await wallet.sendTransaction({ to: r.tx.to, data: r.tx.inputData, value: BigInt(r.tx.value) });
+  const hash = await wallet.sendTransaction({ to: r.tx!.to, data: r.tx!.inputData, value: BigInt(r.tx!.value) });
   const receipt = await client.waitForTransactionReceipt({ hash });
   expect(receipt.status).toBe("success");
 }
