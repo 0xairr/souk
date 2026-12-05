@@ -515,6 +515,19 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       args: [seller, c, id],
     });
 
+  /**
+   * Does cancel / set-price act on a signed (V2) listing? Decided from the chain alone, never the order
+   * index: a failed index lookup must not send a V2 cancel to the escrow market, which would answer
+   * "not listed" while the signed order stayed fillable. If the caller holds the escrow listing it is
+   * escrow; otherwise any V2-route collection is V2, because retiring a watermark is harmless even
+   * when no order exists.
+   */
+  const actsOnSignedOrder = async (c: Address, id: bigint) => {
+    if (listRoute({ collection: c, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") return false;
+    const l = await client.readContract({ ...market, functionName: "getListing", args: [c, id] });
+    return l.seller.toLowerCase() !== from.toLowerCase();
+  };
+
   const liveOrder = async (c: Address, id: bigint, seller: Address) => {
     if (listRoute({ collection: c, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") return null;
     const index = pinataOrderIndex();
@@ -526,8 +539,8 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       ]);
       return pickLiveOrder(pins, seller, spent, await now());
     } catch {
-      // The index or the V2 read failed. Answer as if there were no signed order, so buy, cancel and
-      // set-price fall through to the escrow market rather than failing for escrow listings too.
+      // The index or the V2 read failed. Only `buy` asks this, and answering "no signed order" just
+      // falls through to the escrow market: no funds move, and escrow listings keep working.
       return null;
     }
   };
@@ -628,7 +641,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "cancel": {
       const d = await describe(collection);
-      if (await liveOrder(collection, tokenId, from)) {
+      if (await actsOnSignedOrder(collection, tokenId)) {
         // Retires every order signed for this token before now, in one transaction. The NFT never
         // left the wallet, so there is nothing to send back; what ends is the permission to take it.
         const upTo = cancelPoint(BigInt(Date.now()), await spentFor(from, collection, tokenId));
@@ -650,7 +663,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "set-price": {
       const d = await describe(collection);
-      if (await liveOrder(collection, tokenId, from)) {
+      if (await actsOnSignedOrder(collection, tokenId)) {
         // Signing a new order does not replace the old one, so a reprice is cancel-then-relist.
         // The cancel is the transaction; the new price is the signature. The new nonce must sit
         // above the watermark the cancel sets, or the fresh order would be retired on arrival.
