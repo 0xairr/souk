@@ -6,7 +6,7 @@ import { bsc } from "viem/chains";
 import { inject } from "vitest";
 import { agentIdRegistryAbi, soukMarketAbi } from "@/lib/abi";
 import { souk } from "@/lib/chain";
-import { plan, type PlanResult } from "@/lib/plan";
+import { APP_APPROVAL_NOTE, plan, type PlanResult } from "@/lib/plan";
 import { AGENT_AI, OTHER_AI, RELAY, forkClient, forkCtx, impersonate } from "./anvil";
 
 const client = forkClient();
@@ -46,6 +46,8 @@ describe("plans execute as described", () => {
         "List Relay #714 on Souk for 0.02 BNB. It moves into the Souk market contract until sold or cancelled; you can cancel any time. No approval needed.",
       );
       expect(listing.command).toContain(`--from ${owner} --to ${RELAY} --value 0 --inputData 0x`);
+      // a tester's agent met the App's approval card unannounced; the plan now says it may come
+      expect(listing.warnings).toContain(APP_APPROVAL_NOTE);
     }
     await send(owner, listing);
     const buy = await plan(ctx, "buy", q({ from: buyer, collection: RELAY, tokenId: "714" }));

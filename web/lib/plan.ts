@@ -40,6 +40,9 @@ export const APPROVE_NOTE =
   "The NFT stays in your wallet. Souk is approved for this one token only, never for the whole collection.";
 export const SIGN_NOTE =
   "Three steps: run the approval, sign the listing, then your agent posts it. Nothing is listed until the post succeeds.";
+/** Seen live on listings, gifts and once on a plain mint: said up front so the App card is expected. */
+export const APP_APPROVAL_NOTE =
+  "Your wallet may also ask you to approve this in the Binance App. If a request appears there, approve it within 5 minutes.";
 export const SIGN_ONLY_NOTE =
   "Souk is already approved for this token, so there is no transaction: sign the listing and your agent posts it. Nothing is listed until the post succeeds.";
 /** How long a signed listing stays fillable. The contract's own cap is 30 days; shorter is safer. */
@@ -247,15 +250,15 @@ export function planSteps(o: { tx: boolean; sign: boolean; reprice: boolean }, s
   const out: string[] = [];
   if (o.tx) {
     out.push(
-      `${yes} Then run \`command\` (baw contract-call preview), show the user the preview's parsed transaction and risks, and run \`baw contract-call execute --requestId <requestId> --json\`. A tx hash means submitted; if it returns PENDING_CONFIRMATION instead, the user approves it in the Binance App.`,
+      `${yes} Then run \`command\` (baw contract-call preview), show the user the preview's parsed transaction and risks, and run \`baw contract-call execute --requestId {requestId} --json\`. A tx hash means submitted; if it returns PENDING_CONFIRMATION instead, the user approves it in the Binance App.`,
     );
   }
   if (o.sign) {
     out.push(
-      `${o.tx ? "" : `${yes} `}Run \`signCommand\` exactly (baw sign-message preview), show the user the parsed message, and run \`baw sign-message execute --requestId <requestId> --json\`. If it returns PENDING_CONFIRMATION, the user approves it in the Binance App; then fetch the result with \`baw sign-message result --order-id <orderId> --json\`.`,
+      `${o.tx ? "" : `${yes} `}Run \`signCommand\` exactly (baw sign-message preview), show the user the parsed message, and run \`baw sign-message execute --requestId {requestId} --json\`. If it returns PENDING_CONFIRMATION, the user approves it in the Binance App; then fetch the result with \`baw sign-message result --order-id {orderId} --json\`.`,
     );
     out.push(
-      `POST ${site}/api/orders with {"order": <sign.message>, "signature": <signature>, "signatureRecovery": <signatureRecovery>}, the last two exactly as baw returned them. It is not listed until this returns {"ok": true}; only then tell the user it is listed.` +
+      `POST ${site}/api/orders with {"order": {sign.message}, "signature": "{signature}", "signatureRecovery": "{signatureRecovery}"}, the last two exactly as baw returned them. It is not listed until this returns {"ok": true}; only then tell the user it is listed. Read views are cached, so a GET right after can still show the old state; the POST's reply is the confirmation.` +
         (o.reprice
           ? " A 409 saying the old listing is still live means the cancel has not confirmed yet: wait a few seconds and POST again."
           : ""),
@@ -533,7 +536,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       summary,
       ...(tx ? { tx, command: bawCommand(from, tx) } : {}),
       steps: planSteps({ tx: !!tx, sign: !!sign, reprice: action === "set-price" }, siteUrl()),
-      warnings,
+      warnings: tx || sign ? [...warnings, APP_APPROVAL_NOTE] : warnings,
       ...(untrustedName ? { untrustedName } : {}),
       ...(sign ? { sign: sign.request, signCommand: sign.command } : {}),
     };
