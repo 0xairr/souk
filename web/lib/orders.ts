@@ -182,3 +182,21 @@ export function orderSignRequest(order: SignedOrderFields, market: Address) {
     message: jsonOrderFields(order),
   };
 }
+
+/**
+ * Where a cancel retires to: past every nonce Souk would accept at this moment (the clock plus
+ * MAX_NONCE_AHEAD_MS), and always above the current watermark, which the contract requires.
+ * Anything less lets an order nonced slightly ahead outlive a cancel that reported success.
+ */
+export function cancelPoint(nowMs: bigint, spentUpTo: bigint): bigint {
+  const covered = nowMs + MAX_NONCE_AHEAD_MS;
+  return covered > spentUpTo ? covered : spentUpTo + 1n;
+}
+
+/**
+ * The nonce for a new listing: the clock, unless a recent cancel left the watermark ahead of it, in
+ * which case one above the watermark - otherwise the new order would be retired on arrival.
+ */
+export function nextNonce(nowMs: bigint, spentUpTo: bigint): bigint {
+  return nowMs > spentUpTo ? nowMs : spentUpTo + 1n;
+}

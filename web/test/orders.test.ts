@@ -6,7 +6,10 @@ import {
   ORDER_TYPES,
   buildApproveTx,
   buildOrder,
+  cancelPoint,
   listRoute,
+  MAX_NONCE_AHEAD_MS,
+  nextNonce,
   checkOrder,
   encodedOrderType,
   orderDomain,
@@ -199,5 +202,33 @@ describe("which market a listing goes to", () => {
   it("sends every other collection to signed orders", () => {
     expect(listRoute({ collection: OTHER, chests: CHESTS, marketV2: V2 })).toBe("order");
     expect(listRoute({ collection: OTHER, marketV2: V2 })).toBe("order");
+  });
+});
+
+describe("cancel and relist nonces cover everything Souk accepted", () => {
+  const NOW_MS = 1_765_000_000_000n;
+
+  // The audit's finding: Souk accepted nonces a minute ahead but the cancel only retired up to now,
+  // so an order nonced a few seconds ahead survived a cancel that told the seller it had ended it.
+  it("cancels up to the furthest nonce Souk would accept right now", () => {
+    expect(cancelPoint(NOW_MS, 0n)).toBe(NOW_MS + MAX_NONCE_AHEAD_MS);
+    // every nonce checkOrder accepts at this moment is at or below the cancel point
+    const now = NOW_MS / 1000n;
+    const furthestAccepted = now * 1000n + MAX_NONCE_AHEAD_MS;
+    expect(cancelPoint(NOW_MS, 0n) >= furthestAccepted).toBe(true);
+  });
+
+  // The contract reverts NonceUsed unless upTo rises, so a second cancel inside the margin must too.
+  it("always rises above the current watermark", () => {
+    const spent = NOW_MS + MAX_NONCE_AHEAD_MS + 5n;
+    expect(cancelPoint(NOW_MS, spent)).toBe(spent + 1n);
+  });
+
+  // Right after a cancel the watermark sits ahead of the clock; a plain clock nonce would be retired
+  // on arrival and the seller's fresh listing would be refused as cancelled.
+  it("issues a listing nonce above the watermark, never below the clock", () => {
+    expect(nextNonce(NOW_MS, 0n)).toBe(NOW_MS);
+    const afterCancel = cancelPoint(NOW_MS, 0n);
+    expect(nextNonce(NOW_MS + 1_000n, afterCancel)).toBe(afterCancel + 1n);
   });
 });

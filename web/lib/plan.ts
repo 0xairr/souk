@@ -2,7 +2,7 @@
 // `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
 import { loadConfig } from "./config";
-import { buildApproveTx, buildOrder, listRoute, orderSignRequest } from "./orders";
+import { buildApproveTx, buildOrder, cancelPoint, listRoute, nextNonce, orderSignRequest } from "./orders";
 import { pickLiveOrder, pinataOrderIndex } from "./orderStore";
 import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
 import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
@@ -501,18 +501,22 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
    * the watermark is per seller, so reading the caller's (a buyer's, which is always 0) or choosing
    * among every seller's pins would let a former owner's stale order shadow the real listing.
    */
+  /** The seller's on-chain nonce watermark for one token: orders at or below it can never fill. */
+  const spentFor = (seller: Address, c: Address, id: bigint) =>
+    client.readContract({
+      address: ctx.marketV2!,
+      abi: soukMarketV2Abi,
+      functionName: "spentUpTo",
+      args: [seller, c, id],
+    });
+
   const liveOrder = async (c: Address, id: bigint, seller: Address) => {
     if (listRoute({ collection: c, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") return null;
     const index = pinataOrderIndex();
     if (!index) return null;
     const [pins, spent] = await Promise.all([
       index.list({ limit: 20, collection: c, tokenId: id, seller }),
-      client.readContract({
-        address: ctx.marketV2!,
-        abi: soukMarketV2Abi,
-        functionName: "spentUpTo",
-        args: [seller, c, id],
-      }),
+      spentFor(seller, c, id),
     ]);
     return pickLiveOrder(pins, seller, spent, await now());
   };
@@ -536,7 +540,8 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         const market = ctx.marketV2!;
         let order;
         try {
-          order = buildOrder({ seller: from, collection, tokenId, price, days: LISTING_DAYS, reservedForHandle: reservedFor });
+          const nonce = nextNonce(BigInt(Date.now()), await spentFor(from, collection, tokenId));
+          order = buildOrder({ seller: from, collection, tokenId, price, days: LISTING_DAYS, reservedForHandle: reservedFor, nonce });
         } catch (err) {
           return fail(action, "BAD_PRICE", (err as Error).message);
         }
@@ -615,7 +620,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       if (await liveOrder(collection, tokenId, from)) {
         // Retires every order signed for this token before now, in one transaction. The NFT never
         // left the wallet, so there is nothing to send back; what ends is the permission to take it.
-        const upTo = BigInt(Date.now());
+        const upTo = cancelPoint(BigInt(Date.now()), await spentFor(from, collection, tokenId));
         return done(
           `Cancel your Souk listing of ${d.subject} #${tokenId}. It never left your wallet; this ends the listing.`,
           marketTx(
@@ -638,7 +643,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
         // Signing a new order does not replace the old one, so a reprice is cancel-then-relist.
         // The cancel is the transaction; the new price is the signature. The new nonce must sit
         // above the watermark the cancel sets, or the fresh order would be retired on arrival.
-        const upTo = BigInt(Date.now());
+        const upTo = cancelPoint(BigInt(Date.now()), await spentFor(from, collection, tokenId));
         const next = buildOrder({ seller: from, collection, tokenId, price, days: LISTING_DAYS, nonce: upTo + 1n });
         return done(
           `Change the price of ${d.subject} #${tokenId} on Souk to ${fmt(price)} BNB. The old price is cancelled first, then you sign the new one.`,
