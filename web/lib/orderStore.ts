@@ -42,21 +42,49 @@ function isCanonicalSignature(sig: Hex): boolean {
   return (v === 27 || v === 28) && s <= SECP256K1_HALF_N;
 }
 
+/**
+ * The one 65-byte form the contract accepts, from any form an agent is likely to hold.
+ *
+ * `baw sign-message` returns `signature` as r||s - 64 bytes, no 0x - and the recovery id separately
+ * as `signatureRecovery` "00"/"01". Glued together by hand that gives v = 0/1, which the contract's
+ * ECDSA.recover rejects outright; it needs v = 27 + recovery id. All three shapes (baw's split form,
+ * 65 bytes with v 0/1, 65 bytes with v 27/28) are the SAME signature, so they normalise to one form -
+ * unlike a high-s twin, which is a different signature and is still refused.
+ */
+function normaliseSignature(raw: unknown, recovery: unknown): Hex {
+  if (typeof raw !== "string") throw new Error("signature must be hex");
+  const body = raw.startsWith("0x") ? raw.slice(2) : raw;
+  if (!/^[0-9a-fA-F]+$/.test(body)) throw new Error("signature must be hex");
+  let v: number;
+  if (body.length === 128) {
+    const rec = typeof recovery === "number" ? recovery : typeof recovery === "string" ? parseInt(recovery, 16) : NaN;
+    if (rec !== 0 && rec !== 1) {
+      throw new Error("signatureRecovery must be 0 or 1, as baw sign-message returns it, when signature is r||s");
+    }
+    v = 27 + rec;
+  } else if (body.length === 130) {
+    v = parseInt(body.slice(128), 16);
+    if (v === 0 || v === 1) v += 27;
+  } else {
+    throw new Error("signature must be 64 bytes (r||s, with signatureRecovery) or 65 bytes of hex");
+  }
+  const sig = `0x${body.slice(0, 128).toLowerCase()}${v.toString(16).padStart(2, "0")}` as Hex;
+  if (!isCanonicalSignature(sig)) {
+    throw new Error("signature must be canonical (v of 27 or 28, low s), the only form the contract accepts");
+  }
+  return sig;
+}
+
 /** Parse untrusted JSON into an order, or throw naming the first bad field. */
 export function parseStoredOrder(input: unknown): StoredOrder {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new Error("expected an order object");
   }
-  const { order, signature } = input as Record<string, unknown>;
+  const { order, signature: rawSignature, signatureRecovery } = input as Record<string, unknown>;
   if (typeof order !== "object" || order === null || Array.isArray(order)) {
     throw new Error("expected an order object");
   }
-  if (typeof signature !== "string" || !isHex(signature) || signature.length !== 132) {
-    throw new Error("signature must be 65 bytes of hex");
-  }
-  if (!isCanonicalSignature(signature)) {
-    throw new Error("signature must be canonical (v of 27 or 28, low s), the only form the contract accepts");
-  }
+  const signature = normaliseSignature(rawSignature, signatureRecovery);
   const o = order as Record<string, unknown>;
   const reservedFor = o.reservedFor;
   if (typeof reservedFor !== "string" || !isHex(reservedFor) || reservedFor.length !== 66) {

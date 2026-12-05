@@ -281,10 +281,19 @@ describe("signatures must be in the one form the contract accepts", () => {
     expect(() => parseStoredOrder(serializeStoredOrder(twin))).toThrow(/signature/i);
   });
 
-  it("refuses v of 0 or 1", async () => {
+  // baw returns the recovery id as 0/1, and an agent gluing it on as v produces exactly this. It is
+  // the same signature, not a twin, so it normalises to the one form the contract accepts.
+  it("normalises v of 0 or 1 to 27 or 28", async () => {
     const good = await signed();
     const { r, s, v } = split(good.signature);
-    expect(() => parseStoredOrder(serializeStoredOrder({ ...good, signature: join(r, s, v - 27) }))).toThrow(/signature/i);
+    const back = parseStoredOrder(serializeStoredOrder({ ...good, signature: join(r, s, v - 27) }));
+    expect(back.signature).toBe(good.signature);
+  });
+
+  it("still refuses a recovery byte that is neither 0/1 nor 27/28", async () => {
+    const good = await signed();
+    const { r, s } = split(good.signature);
+    expect(() => parseStoredOrder(serializeStoredOrder({ ...good, signature: join(r, s, 5) }))).toThrow(/signature/i);
   });
 
   it("still accepts the canonical signature", async () => {
@@ -311,5 +320,46 @@ describe("parsing normalises and bounds what it is given", () => {
     const raw = serializeStoredOrder(await signed()) as { order: Record<string, string> };
     raw.order.price = "9".repeat(79);
     expect(() => parseStoredOrder(raw)).toThrow(/price/i);
+  });
+});
+
+describe("accepts what baw sign-message actually returns", () => {
+  // Captured from the real thing: baw signed this order for airr against the deployed SoukMarketV2,
+  // and baw returned r||s with no 0x and the recovery id as a separate "00". On mainnet the deployed
+  // contract's hashOrder recovered it to airr, and a real holder's simulated purchase passed every
+  // check up to the reservation lock - this order is reserved for a name no handle can have.
+  const MARKET_V2 = "0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9" as const;
+  const BAW_ORDER = {
+    seller: "0x9d3adf2fbda2e16f7ff22f47e69f05f0250a2010",
+    collection: "0x66e427b02bebc48517319a5481b59d754243f9a4",
+    tokenId: "1",
+    price: "1000000000000000",
+    reservedFor: "0xcb0c3c9e9a990cda0d2fb77c046025ba0a4e05bae56853d4cff19081dcd7efb2",
+    signedAt: "1796450934",
+    expiry: "1796537334",
+    nonce: "1796450934049",
+  };
+  const BAW_SIGNATURE =
+    "f252cc7505248675913d501ae592350d11aa149ebdb50c71b2daa7c642d707bb42c614eab781beaaaab245b814c89ca242cef3c847ac8b5ea10e36489a22cff8";
+
+  it("takes baw's signature and signatureRecovery exactly as returned", async () => {
+    const back = parseStoredOrder({ order: BAW_ORDER, signature: BAW_SIGNATURE, signatureRecovery: "00" });
+    expect(back.signature).toBe(`0x${BAW_SIGNATURE}1b`);
+    await expect(verifyOrderSignature(back.order, back.signature, MARKET_V2)).resolves.toBe(true);
+  });
+
+  it("takes it with a 0x prefix too", () => {
+    const back = parseStoredOrder({ order: BAW_ORDER, signature: `0x${BAW_SIGNATURE}`, signatureRecovery: "00" });
+    expect(back.signature).toBe(`0x${BAW_SIGNATURE}1b`);
+  });
+
+  it("refuses r||s with no recovery id, since it can't be completed", () => {
+    expect(() => parseStoredOrder({ order: BAW_ORDER, signature: BAW_SIGNATURE })).toThrow(/signatureRecovery/i);
+  });
+
+  it("refuses a recovery id other than 0 or 1", () => {
+    expect(() => parseStoredOrder({ order: BAW_ORDER, signature: BAW_SIGNATURE, signatureRecovery: "02" })).toThrow(
+      /signatureRecovery/i,
+    );
   });
 });
