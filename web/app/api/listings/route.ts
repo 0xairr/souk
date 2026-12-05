@@ -1,5 +1,6 @@
 import { json, listingsView } from "@/lib/readApi";
-/** GET [?collection=0x…] -> listings in trusted collections, cheapest first (price in wei). */
+/** GET [?collection=0x…[&tokenId=N]] -> listings in trusted collections, cheapest first (price in wei). */
 export function GET(req: Request) {
-  return json(() => listingsView(new URL(req.url).searchParams.get("collection") ?? undefined));
+  const params = new URL(req.url).searchParams;
+  return json(() => listingsView(params.get("collection") ?? undefined, params.get("tokenId") || undefined));
 }

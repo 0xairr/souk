@@ -27,7 +27,7 @@ button, a one-line risk note, and the full instruction folded under "What your a
 | Route | Purpose |
 |---|---|
 | `GET /api/plan/<action>?from=<wallet>&…` | Builds one transaction and a one-sentence summary after checking the chain. Actions: `list, gift, buy, cancel, set-price, offer, collection-offer, accept, cancel-offer, withdraw, create-drop, mint, drop-withdraw`. Returns `{ok, summary, tx:{to,value,inputData}, command, warnings}` or `{ok:false, code, error}`. |
-| `GET /api/listings`, `/api/offers`, `/api/collections`, `/api/drops` | Read-only JSON of the same data the pages use |
+| `GET /api/listings`, `/api/orders`, `/api/offers`, `/api/collections`, `/api/drops` | Read-only JSON of the same data the pages use. `listings` and `orders` take `?collection=…&tokenId=…` (both optional) |
 | `GET /api/holdings?wallet=…` | NFTs a wallet holds in collections Souk can label |
 | `POST /api/upload-url` | A 60-second signed Pinata upload URL for one image (type and size pinned) |
 | `GET /api/img/<cid>/<path>` | IPFS image through Souk's CDN; served sandboxed so SVG can't run script |
@@ -50,8 +50,10 @@ button, a one-line risk note, and the full instruction folded under "What your a
 
 ## Speed
 
-Public pages and read APIs carry `Vercel-CDN-Cache-Control: max-age=10, stale-while-revalidate=50`
-(`next.config.ts`), so they're served from the nearest Vercel edge and are at most about 10 s behind the chain.
+Public pages and read APIs carry `Vercel-CDN-Cache-Control: max-age=10` (`next.config.ts`), so they're served
+from the nearest Vercel edge for up to 10 s. Behind that, each server instance memoises chain reads for 30 s
+(`lib/data.ts`), and a saved signed listing clears that memo. `stale-while-revalidate=50` was removed on
+2026-12-06: it let the first visit after a quiet spell see a copy up to a minute old.
 Measured from Pakistan: about 0.25 s on a cache hit versus 0.5–0.75 s uncached [verified: curl
 `time_starttransfer`, 2026-12-03]. Wallet-specific routes (`/api/plan`, holdings, uploads, cron) are never cached.
 

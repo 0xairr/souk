@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
-// Public pages and read APIs are the same for everyone, so Vercel's edge may serve them for 10 s and refresh in
-// the background (a page is at most ~10 s behind the chain). Wallet-specific routes (/api/plan, /api/holdings,
-// uploads, cron) are never cached.
-const EDGE = [{ key: "Vercel-CDN-Cache-Control", value: "max-age=10, stale-while-revalidate=50" }];
+// Public pages and read APIs are the same for everyone, so Vercel's edge may serve them for 10 s. No
+// stale-while-revalidate: with it, the first visit after a quiet spell got a copy up to a minute old (a tester's
+// set-price showed the old price that long). Wallet-specific routes (/api/plan, /api/holdings, uploads, cron)
+// are never cached.
+const EDGE = [{ key: "Vercel-CDN-Cache-Control", value: "max-age=10" }];
 const PUBLIC = ["/", "/market", "/drops", "/drops/:path*", "/c/:path*", "/shop/:path*", "/agents", "/judges", "/sell", "/create", "/campaign", "/stats", "/skill.md", "/llms.txt", "/api/listings", "/api/drops", "/api/collections", "/api/offers", "/api/campaign"];
 
 const nextConfig: NextConfig = {

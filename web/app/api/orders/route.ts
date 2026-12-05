@@ -1,4 +1,5 @@
 import { createRateLimiter } from "@/lib/uploads";
+import { forgetListings } from "@/lib/data";
 import { jsonOrderFields } from "@/lib/orders";
 import { openOrders, submitOrder } from "@/lib/readApi";
 
@@ -6,12 +7,13 @@ const allow = createRateLimiter(20, 10 * 60_000);
 const read = { "cache-control": "public, max-age=15" };
 const headers = { "cache-control": "no-store" };
 
-/** GET [?collection=0x…] -> signed listings that can actually be filled right now. */
+/** GET [?collection=0x…[&tokenId=N]] -> signed listings that can actually be filled right now. */
 export async function GET(req: Request) {
   // An empty ?collection= means no filter, not "no collection matches".
-  const collection = new URL(req.url).searchParams.get("collection") || undefined;
+  const params = new URL(req.url).searchParams;
+  const collection = params.get("collection") || undefined;
   try {
-    const open = await openOrders(collection);
+    const open = await openOrders(collection, params.get("tokenId") || undefined);
     return Response.json(
       open.map((o) => ({ ...jsonOrderFields(o.order), signature: o.signature })),
       { headers: read },
@@ -47,5 +49,6 @@ export async function POST(req: Request) {
     return Response.json({ error: "The listing could not be saved right now; try again shortly" }, { status: 503, headers });
   }
   if (!result.ok) return Response.json({ error: result.error }, { status: result.status, headers });
+  forgetListings();
   return Response.json({ ok: true }, { headers });
 }

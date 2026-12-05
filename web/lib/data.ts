@@ -16,7 +16,7 @@ import { computeStats, type Stats } from "./stats";
 import { isSoukDrop } from "./drops";
 import { computeCampaign } from "./campaign";
 
-const { memo } = createMemo(30_000, 5_000);
+const { memo, forget } = createMemo(30_000, 5_000);
 
 const reader = () => souk(readerCtx());
 
@@ -109,6 +109,8 @@ const signedAsListings = async (): Promise<Listing[]> =>
 
 export const listings = () =>
   memo("listings", async () => [...(await reader().getListings()), ...(await signedAsListings())]);
+/** After POST /api/orders saves a listing: without this, reads kept the old price for up to a minute. */
+export const forgetListings = () => forget("orders:signed", "listings");
 export const offers = () => memo("offers", () => reader().getOffers());
 export const sales = () => memo("sales", () => reader().getSales(200));
 /** Only real contracts get collection pages; any other address 404s. */

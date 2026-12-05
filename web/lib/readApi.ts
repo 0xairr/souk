@@ -16,12 +16,18 @@ export async function json(build: () => Promise<unknown>) {
   }
 }
 
+/** `?tokenId=` as a bigint; anything that isn't a whole number matches no token (null). */
+const tokenFilter = (tokenId?: string) => (tokenId === undefined ? undefined : /^\d{1,78}$/.test(tokenId) ? BigInt(tokenId) : null);
+
 /** Listings in verified collections and visible Souk drops, cheapest first; prices in wei. */
-export async function listingsView(collection?: string) {
+export async function listingsView(collection?: string, tokenId?: string) {
+  const id = tokenFilter(tokenId);
+  if (id === null) return [];
   const all = await listings();
   const out = [];
   for (const l of all) {
     if (collection && l.collection !== collection.toLowerCase()) continue;
+    if (id !== undefined && l.tokenId !== id) continue;
     const label = await collectionLabel(l.collection);
     if (!label) continue;
     out.push({ ...l, reserved: l.reservedFor !== `0x${"0".repeat(64)}`, collectionKind: label.kind });
@@ -43,13 +49,15 @@ export async function collectionsView() {
 }
 
 /** Signed listings that can be filled right now, newest-cheapest first. */
-export async function openOrders(collection?: string): Promise<StoredOrder[]> {
+export async function openOrders(collection?: string, tokenId?: string): Promise<StoredOrder[]> {
   // Anything that is not an address is not a collection, so there is nothing to show.
   if (collection !== undefined && !isAddress(collection, { strict: false })) return [];
+  const id = tokenFilter(tokenId);
+  if (id === null) return [];
   const want = collection?.toLowerCase();
   const all = await openSignedOrders();
   return all
-    .filter((s) => !want || s.order.collection === want)
+    .filter((s) => (!want || s.order.collection === want) && (id === undefined || s.order.tokenId === id))
     .sort((a, b) => (a.order.price < b.order.price ? -1 : a.order.price > b.order.price ? 1 : 0));
 }
 

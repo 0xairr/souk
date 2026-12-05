@@ -42,5 +42,10 @@ export function createMemo(ttlMs: number, maxEntries: number) {
     return hit.value as Promise<T>;
   }
 
-  return { memo, size: () => store.size };
+  /** Drop entries after a write Souk itself made, so the next read waits for fresh data instead of serving the old. */
+  function forget(...keys: string[]) {
+    for (const k of keys) store.delete(k);
+  }
+
+  return { memo, forget, size: () => store.size };
 }

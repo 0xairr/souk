@@ -35,6 +35,15 @@ describe("memo", () => {
     expect(size()).toBe(0);
   });
 
+  it("forgets named keys so the next read recomputes, and leaves the rest cached", async () => {
+    const { memo, forget } = createMemo(1000, 10);
+    await memo("orders", async () => "old", 0);
+    await memo("offers", async () => "kept", 0);
+    forget("orders", "never-set");
+    expect(await memo("orders", async () => "new", 1)).toBe("new"); // waited for, not served stale
+    expect(await memo("offers", async () => "recomputed", 1)).toBe("kept");
+  });
+
   it("caps the number of entries", async () => {
     const { memo, size } = createMemo(1000, 2);
     for (const k of ["a", "b", "c"]) await memo(k, async () => k, 0);
