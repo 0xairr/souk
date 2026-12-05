@@ -77,9 +77,14 @@ export const openSignedOrders = () =>
     return out;
   });
 
-/** Signed orders in the shape the pages already render, so every listing view shows both markets. */
+/**
+ * Signed orders in the shape the pages already render, so every listing view shows both markets.
+ * Best effort on purpose: if the order index or its chain reads fail, the pages fall back to the
+ * escrow listings alone. V2 may add to the market; it must never take the escrow market down with it.
+ * (/api/orders calls openSignedOrders directly, so an agent still sees the failure as a 503.)
+ */
 const signedAsListings = async (): Promise<Listing[]> =>
-  (await openSignedOrders()).map((s) => ({
+  (await openSignedOrders().catch(() => [] as StoredOrder[])).map((s) => ({
     collection: s.order.collection,
     tokenId: s.order.tokenId,
     seller: s.order.seller,

@@ -519,11 +519,17 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     if (listRoute({ collection: c, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") return null;
     const index = pinataOrderIndex();
     if (!index) return null;
-    const [pins, spent] = await Promise.all([
-      index.list({ limit: 20, collection: c, tokenId: id, seller }),
-      spentFor(seller, c, id),
-    ]);
-    return pickLiveOrder(pins, seller, spent, await now());
+    try {
+      const [pins, spent] = await Promise.all([
+        index.list({ limit: 20, collection: c, tokenId: id, seller }),
+        spentFor(seller, c, id),
+      ]);
+      return pickLiveOrder(pins, seller, spent, await now());
+    } catch {
+      // The index or the V2 read failed. Answer as if there were no signed order, so buy, cancel and
+      // set-price fall through to the escrow market rather than failing for escrow listings too.
+      return null;
+    }
   };
 
   // a drop Souk has hidden can't be traded or minted through Souk
