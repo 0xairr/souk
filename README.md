@@ -24,12 +24,14 @@ Numbers in this file are marked **[verified: how]**, **[self-reported: source]**
                                     │  /api/plan/<action>           │  checks the chain, builds the tx,
                                     │  pages, read APIs, skill.md   │  explains it in one sentence
                                     └──────────────┬───────────────┘
-                                                   │ {summary, warnings, tx:{to,value,inputData}}
+                                                   │ {summary, warnings, steps[], tx?, sign?}
                                                    ▼
                      3. shows summary + warnings ─▶ person says yes
                      4. baw contract-call preview   (wallet simulates, flags risks)
                      5. baw contract-call execute   (sends; some NFT moves also ask for
                                                      a second approval in the Binance App)
+                     6. listing on V2 only:         baw sign-message, then POST /api/orders;
+                                                     the plan's steps[] says what, in order
                                                    ▼
         ┌────────────────── BNB Chain (chain id 56) ───────────────────┐
         │ SoukMarket      escrow: chests, offers, gifts; no fee         │

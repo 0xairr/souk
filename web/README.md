@@ -41,7 +41,7 @@ button, a one-line risk note, and the full instruction folded under "What your a
 | `SOUK_MARKET`, `SOUK_LAUNCHPAD` | yes | Contract addresses |
 | `SOUK_MARKET_V2` | no | SoukMarketV2 (signed listings). Unset: every listing stays on the escrow market. Souk Chests stay on escrow regardless |
 | `SOUK_GENESIS` | no | Souk Genesis drop address, once created |
-| `SOUK_RPC_URL` | no | BSC RPC (default public node) |
+| `SOUK_RPC_URL` | no | BSC RPC (default public node). Public BSC nodes keep only ~100k blocks of logs (~12-15 h); a keyed RPC (NodeReal, Ankr) is recommended. Minter counts already come from contract state |
 | `SOUK_OWN_WALLETS` | yes for honest stats | Comma-separated builder wallets, left out of every number |
 | `SOUK_HIDDEN_DROPS` | no | Drops hidden from the site (tokens untouched) |
 | `PINATA_JWT`, `PINATA_GATEWAY` | for uploads | Pinata key (admin) and dedicated gateway domain |
