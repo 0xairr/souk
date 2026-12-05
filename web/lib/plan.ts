@@ -2,7 +2,7 @@
 // `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
 import { loadConfig } from "./config";
-import { buildApproveTx, buildOrder, cancelPoint, listRoute, nextNonce, orderSignRequest } from "./orders";
+import { buildApproveTx, buildOrder, cancelPoint, listRoute, nextNonce, orderSignRequest, signCommand } from "./orders";
 import { pickLiveOrder, pinataOrderIndex } from "./orderStore";
 import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
 import { IS_WALLET, LIST_ENTRY } from "./dropConfig";
@@ -59,6 +59,11 @@ export type PlanOk = {
    * Nothing is listed until the signature exists.
    */
   sign?: ReturnType<typeof orderSignRequest>;
+  /**
+   * Present with `sign`: the exact `baw sign-message preview` command that signs it. Run it verbatim,
+   * like `command`; baw needs the typed data wrapped as an eth_signTypedData_v4 request, which this is.
+   */
+  signCommand?: string;
 };
 
 /** Third-party text made safe to show: control characters and line breaks removed, at most ~40 characters. */
@@ -477,7 +482,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     tx: PlanTx,
     warnings: string[],
     untrustedName?: string,
-    sign?: ReturnType<typeof orderSignRequest>,
+    sign?: { request: ReturnType<typeof orderSignRequest>; command: string },
   ): Promise<PlanResult> => {
     try {
       await client.call({ account: from, to: tx.to, data: tx.inputData, value: BigInt(tx.value) });
@@ -492,7 +497,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
       command: bawCommand(from, tx),
       warnings,
       ...(untrustedName ? { untrustedName } : {}),
-      ...(sign ? { sign } : {}),
+      ...(sign ? { sign: sign.request, signCommand: sign.command } : {}),
     };
   };
 
@@ -553,7 +558,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
           buildApproveTx(market, collection, tokenId),
           [...(pickedNote ? [pickedNote] : []), ...d.warnings, APPROVE_NOTE, SIGN_NOTE],
           d.untrustedName,
-          orderSignRequest(order, market),
+          { request: orderSignRequest(order, market), command: signCommand(order, market) },
         );
       }
       const summary =
@@ -654,7 +659,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
           ),
           [...d.warnings, APPROVE_NOTE, SIGN_NOTE],
           d.untrustedName,
-          orderSignRequest(next, ctx.marketV2!),
+          { request: orderSignRequest(next, ctx.marketV2!), command: signCommand(next, ctx.marketV2!) },
         );
       }
       return done(

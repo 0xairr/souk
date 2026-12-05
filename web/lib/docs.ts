@@ -71,10 +71,10 @@ const LAUNCH = (site: string) => `When the user says something like "launch cat.
 3. Encode it as base64url and call \`GET ${site}/api/plan/create-drop?config=<base64url>&from=<wallet>\`. If \`ok\` is false, fix what \`error\` names and try again.
 4. Follow the safety flow: show the summary, get the user's yes, preview, execute. The drop appears at ${site}/drops.`;
 
-const ORDERS = (site: string) => `For every collection except Souk Chests, a listing leaves the NFT in the seller's wallet. The plan comes back with a \`sign\` field as well as \`tx\`, and takes three steps instead of one:
+const ORDERS = (site: string) => `For every collection except Souk Chests, a listing leaves the NFT in the seller's wallet. The plan comes back with \`sign\` and \`signCommand\` as well as \`tx\`, and takes three steps instead of one:
 1. Run \`tx\` as usual (it is \`approve(market, tokenId)\` on the collection: one token, never the whole collection).
-2. Sign the \`sign\` field with \`baw sign-message\`. It is EIP-712 typed data. A \`PENDING_CONFIRMATION\` here means the same thing as for a transaction: ask the user to approve it in the Binance App. Nothing is listed until the signature exists.
-3. \`POST ${site}/api/orders\` with \`{"order": <the sign field's message>, "signature": "0x…"}\`. A 400 tells you what was wrong.
+2. Run \`signCommand\` exactly (it is \`baw sign-message preview ...\`; don't rebuild it from \`sign\`, baw needs the wrapping it already has). Show the user the parsed message and ask for their yes, then run \`baw sign-message execute --requestId <requestId> --json\`. If that returns \`status: "PENDING_CONFIRMATION"\`, the user approves it in the Binance App, then fetch it with \`baw sign-message result --order-id <orderId> --json\`. Nothing is listed until the signature exists.
+3. \`POST ${site}/api/orders\` with \`{"order": <the sign field's message>, "signature": "<signature>", "signatureRecovery": "<signatureRecovery>"}\`, the two values exactly as baw returned them. Don't add 0x or combine them yourself; Souk does that. A 400 or 409 says what was wrong.
 - Repricing is not free, and signing a new order does not replace the old one: the old cheaper order stays fillable until it is cancelled. Use \`set-price\`, which does both in one plan: \`tx\` is the cancel (\`cancelOrdersUpTo\`, retiring every earlier order for that token) and \`sign\` is the new price. Run the transaction before signing. Never reprice by just listing again.
 - A listing lasts 7 days. The contract refuses anything over 30.
 - \`GET ${site}/api/orders\` only returns listings that can actually be filled right now: Souk re-checks ownership, the approval and the order's nonce on-chain before showing it.

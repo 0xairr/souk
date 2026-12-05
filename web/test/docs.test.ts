@@ -97,6 +97,10 @@ describe("the signed-listing flow reaches agents", () => {
       const text = render(ctx);
       expect(text).toContain("Signed listings");
       expect(text).toContain("baw sign-message");
+      // agents run the command verbatim and post baw's two fields as returned; both were real breaks
+      expect(text).toContain("signCommand");
+      expect(text).toContain("signatureRecovery");
+      expect(text).toContain("baw sign-message result --order-id");
       expect(text).toContain("/api/orders");
       expect(text).toContain("approve(market, tokenId)");
       // the correction that cost me a wrong claim: signing again does not void the old price
