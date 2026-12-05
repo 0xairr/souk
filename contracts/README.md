@@ -20,6 +20,7 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 | Contract | Status | Address |
 |---|---|---|
 | SoukMarket | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukMarketV2 (signed listings) | **current**, beside SoukMarket | [`0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9`](https://bscscan.com/address/0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9) |
 | SoukLaunchpad **v3** | **current** | [`0x26F74fCf8D58685D88F660b7c839B11A86c054ee`](https://bscscan.com/address/0x26F74fCf8D58685D88F660b7c839B11A86c054ee) |
 | SoukDrop **v3** (implementation) | **current** | [`0x79b727071F583a9AE657d9CFe0aC7ca460436EA6`](https://bscscan.com/address/0x79b727071F583a9AE657d9CFe0aC7ca460436EA6) |
 | SoukLaunchpad v2 | retired | [`0xafec10e8cF054846974f03c73849d49EA257732C`](https://bscscan.com/address/0xafec10e8cF054846974f03c73849d49EA257732C) |
@@ -28,6 +29,10 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 | SoukDrop v1 (implementation) | retired | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
 | Agent ID registry (Binance) | external | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
 | Souk Genesis (drop) | — | not created |
+
+SoukMarketV2 was deployed 2026-12-05 (block 137519829, tx `0x502ca32b…1607`) the same way, salt
+`keccak256("souk.market.v2")`, and verified [verified: `forge verify-contract`, "Pass - Verified"; the on-chain
+runtime matches the local build byte for byte apart from the immutable registry slot].
 
 Drops created through the launchpad so far: Souk Test `0xf62cd09f4937ea6d283d41696c9314ee43ea0f93` and Souk
 Lanterns `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (live tests: `docs/testing/2026-12-03-live-tests.md`).

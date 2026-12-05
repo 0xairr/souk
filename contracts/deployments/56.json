@@ -20,5 +20,10 @@
   "launchpadV3Tx": "0x1beb9cf0585e183eac1c9b80ddbf52f5d15a917c83063c704fbf3c868fb9d7bb",
   "launchpadV3Block": 137212941,
   "launchpadV3Salt": "keccak256(\"souk.v3\")",
-  "current": "v3 (v1 and v2 retired; their drops stay valid and are still read)"
+  "current": "v3 (v1 and v2 retired; their drops stay valid and are still read)",
+  "marketV2": "0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9",
+  "marketV2Tx": "0x502ca32b9758fc148bc85054519837fe37fbafb4ec7b741db00a742d00b31607",
+  "marketV2Block": 137519829,
+  "marketV2Salt": "keccak256(\"souk.market.v2\")",
+  "marketV2Note": "Signed listing orders: the NFT stays in the seller's wallet, approved one token at a time. Runs beside SoukMarket, which keeps Souk Chests (SoukChests reads its sale log). Deployed 2026-12-05 from airr through the deterministic deployer; BscScan Pass - Verified."
 }
