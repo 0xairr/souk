@@ -1,4 +1,4 @@
-// A small TTL cache with a hard cap on entries. Keys can come from URLs (any address, any token id), so the cap
+// A small TTL cache with a hard cap on entries, evicting the least recently used. Keys can come from URLs (any address, any token id), so the cap
 // is what stops a visitor from growing server memory without bound: the oldest entries are evicted first.
 // Once a value has been computed, an expired entry is served as-is while a fresh one is computed in the background
 // (stale-while-revalidate), so no visitor waits on a recompute. Only the very first computation is waited on.
@@ -23,6 +23,11 @@ export function createMemo(ttlMs: number, maxEntries: number) {
   function memo<T>(key: string, fn: () => Promise<T>, now = Date.now()): Promise<T> {
     const hit = store.get(key);
     if (!hit) return compute(key, fn, now);
+    // Least-recently-used: a hit moves the entry to the back of the eviction queue. Without this the
+    // shared, expensive entries, inserted first, were the first evicted by a run of junk keys. It is
+    // the same object, so the identity checks in the refresh below still hold.
+    store.delete(key);
+    store.set(key, hit);
     if (now - hit.at < ttlMs) return hit.value as Promise<T>;
     if (!hit.settled) return hit.value as Promise<T>; // still computing
     if (!hit.refreshing) {

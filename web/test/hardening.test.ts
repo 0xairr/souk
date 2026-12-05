@@ -12,6 +12,22 @@ describe("memo cache", () => {
     expect(recomputed).toBe(true); // k0 had been evicted
   });
 
+  // From the audit: eviction was by insertion order, and a hit did not move an entry. The shared,
+  // expensive entries (listings, the signed-order feed) are inserted first, so they were the FIRST to
+  // be evicted - a stream of requests for junk addresses pushed them all out. A hit must keep it.
+  it("keeps an entry that is still being used, evicting the least recently used instead", async () => {
+    const { memo } = createMemo(30_000, 3);
+    let computed = 0;
+    const hot = () => memo("hot", async () => ++computed);
+    await hot();
+    await memo("junk1", async () => 0);
+    await hot(); // a hit
+    await memo("junk2", async () => 0);
+    await memo("junk3", async () => 0); // over the cap: something must go, and it must not be "hot"
+    await hot();
+    expect(computed).toBe(1);
+  });
+
   it("serves a cached value inside the TTL; after it, serves the old value while recomputing", async () => {
     const { memo } = createMemo(30_000, 10);
     let calls = 0;
