@@ -4,7 +4,7 @@ import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
 import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
-import { fillability, pinataOrderIndex, verifyOrderSignature, type StoredOrder } from "./orderStore";
+import { canNeverFill, fillability, pinataOrderIndex, verifyOrderSignature, type StoredOrder } from "./orderStore";
 import { checkOrder, listRoute } from "./orders";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
@@ -55,7 +55,8 @@ export const openSignedOrders = () =>
     if (!index) return [];
     const now = BigInt(Math.floor(Date.now() / 1000));
     const out: StoredOrder[] = [];
-    for (const { stored } of await index.list({ limit: 500 })) {
+    const dead: string[] = [];
+    for (const { id, stored } of await index.list({ limit: 500 })) {
       const o = stored.order;
       // The same anti-spoof gate the escrow feed uses: Souk only shows collections it vouches for.
       if (!(await collectionLabel(o.collection))) continue;
@@ -68,11 +69,25 @@ export const openSignedOrders = () =>
       if (checkOrder(o, now)) continue;
       if (!(await verifyOrderSignature(o, stored.signature, market))) continue;
       try {
-        if (fillability(o, await orderChainState(o, market, now)) !== null) continue;
+        const state = await orderChainState(o, market, now);
+        if (fillability(o, state) !== null) {
+          // Sold, cancelled and expired orders would otherwise stay stored for good - a sold token is
+          // relisted by its buyer, so the seller's prune never runs - and crowd live listings out of
+          // the 500-pin window. Only pins that can never fill again go.
+          if (canNeverFill(o, state.spentUpTo, now)) dead.push(id);
+          continue;
+        }
       } catch {
         continue; // a token we cannot read is not something to offer for sale
       }
       out.push(stored);
+    }
+    if (dead.length) {
+      // Best effort: another instance may have removed them already.
+      await index.remove(dead).then(
+        () => console.log(`orders: pruned ${dead.length} pin(s) that can never fill again`),
+        () => {},
+      );
     }
     return out;
   });

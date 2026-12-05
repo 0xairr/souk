@@ -198,6 +198,15 @@ const sameToken = (o: SignedOrderFields, q: Pick<PinQuery, "seller" | "collectio
 const outstanding = (o: SignedOrderFields, spentUpTo: bigint, now: bigint) => o.nonce > spentUpTo && now < o.expiry;
 
 /**
+ * True when the chain can never fill this order again: retired (nonce at or below the watermark,
+ * which only rises) or expired. Unlike a missing approval or a moved token, neither can be undone,
+ * so a pin in this state can be deleted without hiding anything a buyer could still take.
+ */
+export function canNeverFill(o: SignedOrderFields, spentUpTo: bigint, now: bigint): boolean {
+  return !outstanding(o, spentUpTo, now);
+}
+
+/**
  * This seller's pins for this token that can never fill again: retired on-chain (nonce at or below
  * the watermark, which only rises) or expired. Never a pin the chain could still fill - deleting one
  * of those would hide a live obligation that anyone holding its signature could still take.

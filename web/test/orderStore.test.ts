@@ -3,7 +3,7 @@ import { getAddress, hashTypedData, recoverAddress, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { buildOrder, orderTypedData } from "../lib/orders";
 import { selectUnused } from "../lib/uploads";
-import { ORDER_TAG, fillability, liveConflict, pickLiveOrder, parseStoredOrder, prunableIds, serializeStoredOrder, verifyOrderSignature } from "../lib/orderStore";
+import { ORDER_TAG, canNeverFill, fillability, liveConflict, pickLiveOrder, parseStoredOrder, prunableIds, serializeStoredOrder, verifyOrderSignature } from "../lib/orderStore";
 
 const MARKET = "0x00000000000000000000000000000000000000a1" as const;
 const COLLECTION = "0xd12144df3b39697e78d822d10dfba6e8a6459bee" as const;
@@ -361,5 +361,23 @@ describe("accepts what baw sign-message actually returns", () => {
     expect(() => parseStoredOrder({ order: BAW_ORDER, signature: BAW_SIGNATURE, signatureRecovery: "02" })).toThrow(
       /signatureRecovery/i,
     );
+  });
+});
+
+describe("which pins the feed may delete while reading", () => {
+  // Found in the live test: a cancelled order's pin stayed stored, and so would every sold one, since
+  // the buyer, not the seller, relists. Pins the chain can never fill again may go; nothing else may.
+  it("may delete a pin the chain has retired", () => {
+    expect(canNeverFill(fresh({ nonce: 100n }), 100n, NOW + 60n)).toBe(true);
+  });
+
+  it("may delete an expired pin", () => {
+    expect(canNeverFill(fresh({ nonce: 100n }), 0n, NOW + 8n * 86_400n)).toBe(true);
+  });
+
+  // An order whose approval lapsed, or whose seller sold the token, is unfillable today but can fill
+  // again if the approval comes back. Deleting it would hide a live obligation.
+  it("keeps a pin that is only unfillable for now", () => {
+    expect(canNeverFill(fresh({ nonce: 100n }), 0n, NOW + 60n)).toBe(false);
   });
 });
