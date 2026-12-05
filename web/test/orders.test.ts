@@ -14,6 +14,9 @@ import {
   encodedOrderType,
   orderDomain,
   orderTypedData,
+  signCommand,
+  signMessage,
+  orderSignRequest,
 } from "../lib/orders";
 
 const MARKET = "0x00000000000000000000000000000000000000a1" as const;
@@ -230,5 +233,50 @@ describe("cancel and relist nonces cover everything Souk accepted", () => {
     expect(nextNonce(NOW_MS, 0n)).toBe(NOW_MS);
     const afterCancel = cancelPoint(NOW_MS, 0n);
     expect(nextNonce(NOW_MS + 1_000n, afterCancel)).toBe(afterCancel + 1n);
+  });
+});
+
+describe("what the agent's wallet is asked to sign", () => {
+  const SELLER = "0x9d3adf2fbda2e16f7ff22f47e69f05f0250a2010" as const;
+  const o = () =>
+    buildOrder({ seller: SELLER, collection: "0x66e427b02bebc48517319a5481b59d754243f9a4", tokenId: 1n, price: 10n ** 15n, days: 7, now: 1_765_000_000n, nonce: 1_765_000_000_000n });
+
+  // eth_signTypedData_v4 expects EIP712Domain listed in types; listing it never changes the digest.
+  it("lists EIP712Domain in the types, matching the contract's domain", () => {
+    expect(orderSignRequest(o(), MARKET).types.EIP712Domain).toEqual([
+      { name: "name", type: "string" },
+      { name: "version", type: "string" },
+      { name: "chainId", type: "uint256" },
+      { name: "verifyingContract", type: "address" },
+    ]);
+  });
+
+  // baw's --message is a whole eth_signTypedData_v4 request, not bare typed data.
+  it("wraps it as the eth_signTypedData_v4 request baw expects, signed by the seller", () => {
+    const rpc = JSON.parse(signMessage(o(), MARKET));
+    expect(rpc.method).toBe("eth_signTypedData_v4");
+    expect(rpc.params[0]).toBe(SELLER);
+    expect(typeof rpc.params[1]).toBe("string");
+  });
+
+  // The decisive one: what the wallet will hash, parsed back the way a v4 signer parses it (decimal
+  // strings as integers), must be the digest the contract checks. If not, every signature is a dud.
+  it("carries typed data whose digest is the one the contract checks", () => {
+    const typed = JSON.parse(JSON.parse(signMessage(o(), MARKET)).params[1]);
+    const asInts = Object.fromEntries(
+      Object.entries(typed.message as Record<string, string>).map(([k, v]) => [k, /^\d+$/.test(v) ? BigInt(v) : v]),
+    );
+    const { EIP712Domain: _domainType, ...types } = typed.types;
+    expect(hashTypedData({ domain: typed.domain, types, primaryType: "Order", message: asInts })).toBe(
+      hashTypedData(orderTypedData(o(), MARKET)),
+    );
+  });
+
+  // A single quote inside the JSON would end the shell string early and run the rest as commands.
+  it("builds a command that can be run verbatim, with nothing that breaks its quoting", () => {
+    const cmd = signCommand(o(), MARKET);
+    expect(cmd.startsWith("baw sign-message preview --binanceChainId 56 --signType EIP712 --message '")).toBe(true);
+    expect(cmd.endsWith("' --json")).toBe(true);
+    expect(signMessage(o(), MARKET)).not.toContain("'");
   });
 });

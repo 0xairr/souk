@@ -173,14 +173,46 @@ export function jsonOrderFields(o: SignedOrderFields) {
   };
 }
 
-/** EIP-712 typed data in a JSON-safe shape, ready for `baw sign-message`. */
+/** The EIP-712 domain struct, in the field order SoukMarketV2.domainSeparator() hashes. */
+const EIP712_DOMAIN_TYPE = [
+  { name: "name", type: "string" },
+  { name: "version", type: "string" },
+  { name: "chainId", type: "uint256" },
+  { name: "verifyingContract", type: "address" },
+] as const;
+
+/**
+ * EIP-712 typed data in a JSON-safe shape. `EIP712Domain` is listed in `types` because
+ * eth_signTypedData_v4 signers expect it there; it describes the domain that is hashed anyway, so
+ * listing it never changes the digest.
+ */
 export function orderSignRequest(order: SignedOrderFields, market: Address) {
   return {
     domain: orderDomain(market),
-    types: ORDER_TYPES,
+    types: { EIP712Domain: EIP712_DOMAIN_TYPE, ...ORDER_TYPES },
     primaryType: "Order" as const,
     message: jsonOrderFields(order),
   };
+}
+
+/**
+ * The whole eth_signTypedData_v4 request `baw sign-message preview --message` takes: the signer's
+ * address and the typed data as a JSON string. Not bare typed data - baw refuses that shape.
+ */
+export function signMessage(order: SignedOrderFields, market: Address): string {
+  return JSON.stringify({
+    method: "eth_signTypedData_v4",
+    params: [order.seller, JSON.stringify(orderSignRequest(order, market))],
+  });
+}
+
+/**
+ * The exact command to sign this order, to run verbatim like a plan's `command`. Single-quoted for
+ * POSIX shells and PowerShell; the JSON holds only addresses, hex, decimal digits and fixed words,
+ * so it can never contain the quote that would end the string.
+ */
+export function signCommand(order: SignedOrderFields, market: Address): string {
+  return `baw sign-message preview --binanceChainId 56 --signType EIP712 --message '${signMessage(order, market)}' --json`;
 }
 
 /**
