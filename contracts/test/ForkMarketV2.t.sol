@@ -43,10 +43,16 @@ contract ForkMarketV2Test is Test {
         nft.mint(seller, 1);
     }
 
+    /// @dev Once SoukMarketV2 is live (it has been since block 137519829) the tests run against the
+    ///      deployed contract itself, which is a stronger check than a fresh deploy. Before that, they
+    ///      deploy it exactly as the wallet would. Returns 0 gas when it was already deployed.
     function _deploy() internal returns (uint256 gasUsed) {
         bytes memory init = kit.marketV2Init();
         address predicted = kit.predictWith(kit.SALT_MARKET_V2(), init);
-        assertEq(predicted.code.length, 0, "already deployed at the predicted address");
+        if (predicted.code.length > 0) {
+            market = SoukMarketV2(predicted);
+            return 0;
+        }
         address wallet = makeAddr("agentic-wallet");
         vm.deal(wallet, 1 ether);
         vm.prank(wallet, wallet);
@@ -72,34 +78,31 @@ contract ForkMarketV2Test is Test {
     }
 
     function _sign(Order memory o) internal view returns (bytes memory) {
-        bytes32 domain = keccak256(
-            abi.encode(DOMAIN_TYPEHASH, keccak256("Souk"), keccak256("2"), block.chainid, address(market))
-        );
+        bytes32 domain =
+            keccak256(abi.encode(DOMAIN_TYPEHASH, keccak256("Souk"), keccak256("2"), block.chainid, address(market)));
         bytes32 structHash = keccak256(
             abi.encode(
-                ORDER_TYPEHASH,
-                o.seller,
-                o.collection,
-                o.tokenId,
-                o.price,
-                o.reservedFor,
-                o.signedAt,
-                o.expiry,
-                o.nonce
+                ORDER_TYPEHASH, o.seller, o.collection, o.tokenId, o.price, o.reservedFor, o.signedAt, o.expiry, o.nonce
             )
         );
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(sellerKey, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(sellerKey, keccak256(abi.encodePacked("\x19\x01", domain, structHash)));
         return abi.encodePacked(r, s, v);
     }
 
-    function test_fork_deploysThroughTheDeterministicDeployerWithTheRealRegistry() public {
+    function test_fork_deployedThroughTheDeterministicDeployerWithTheRealRegistry() public {
         if (block.chainid != 56) {
             vm.skip(true);
             return;
         }
         uint256 gasUsed = _deploy();
-        emit log_named_uint("SoukMarketV2 deploy gas", gasUsed);
-        assertLt(gasUsed, 14_000_000, "over the Agentic Wallet's gas cap");
+        if (gasUsed == 0) {
+            emit log("already deployed on mainnet: checking the live contract");
+            assertEq(address(market), 0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9, "not at the recorded address");
+        } else {
+            emit log_named_uint("SoukMarketV2 deploy gas", gasUsed);
+            assertLt(gasUsed, 14_000_000, "over the Agentic Wallet's gas cap");
+        }
         assertEq(address(market.registry()), kit.REGISTRY());
         assertEq(market.MAX_ORDER_DURATION(), 30 days);
     }
