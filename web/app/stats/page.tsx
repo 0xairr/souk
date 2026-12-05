@@ -280,7 +280,15 @@ export default async function StatsPage() {
               </thead>
               <tbody>
                 {[
-                  { name: "Market", does: "Listings, sales, offers and gifts", power: "Nobody", addr: c.market },
+                  {
+                    name: c.marketV2 ? "Market (escrow)" : "Market",
+                    does: c.marketV2 ? "Souk Chests listings, offers and gifts" : "Listings, sales, offers and gifts",
+                    power: "Nobody",
+                    addr: c.market,
+                  },
+                  ...(c.marketV2
+                    ? [{ name: "Market (signed listings)", does: "Listings that stay in the seller's wallet until sold", power: "Nobody", addr: c.marketV2 }]
+                    : []),
                   { name: "Launchpad", does: "Creates drops", power: "Nobody", addr: c.launchpad },
                   {
                     name: "Drop contract",

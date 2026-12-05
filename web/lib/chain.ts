@@ -1,7 +1,7 @@
 // Read-only access to Souk's contracts. Every function reads chain state directly (paged views + multicall);
 // there is no database. Pages wrap these in a 30 s cache; the functions themselves stay uncached and testable.
 import { BaseError, HttpRequestError, parseAbiItem, RpcRequestError, TimeoutError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
-import { agentIdRegistryAbi, erc721Abi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi } from "./abi";
+import { agentIdRegistryAbi, erc721Abi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { soukDropV1Abi } from "./abiV1";
 import { launchpads, readDropInfo, rememberVersion, type Version } from "./drops";
 
@@ -227,6 +227,25 @@ export function souk(ctx: ReaderCtx) {
     return out.slice(0, Number(want)).reverse();
   }
 
+  /**
+   * Every sale on SoukMarketV2, newest first, in the escrow market's shape. Deliberately separate from
+   * getSales: the chest campaign reads getSales, and SoukChests only honours escrow-market sales, so
+   * merging these in would show people "earning" chests the contract will refuse.
+   */
+  async function getSalesV2(): Promise<Sale[]> {
+    if (!ctx.marketV2) return [];
+    const m2 = { address: ctx.marketV2, abi: soukMarketV2Abi } as const;
+    const count = await client.readContract({ ...m2, functionName: "saleCount" });
+    const out: Sale[] = [];
+    for (let offset = 0n; offset < count; offset += PAGE) {
+      const [page] = await client.readContract({ ...m2, functionName: "sales", args: [offset, PAGE] });
+      for (const s of page) {
+        out.push({ ...s, collection: lc(s.collection), seller: lc(s.seller), buyer: lc(s.buyer), time: BigInt(s.time), viaOffer: false });
+      }
+    }
+    return out.reverse();
+  }
+
   /** Every NFT gifted to a .ai name through the market, oldest first. */
   async function getGifts(): Promise<{ collection: Address; tokenId: bigint; from: Address; to: Address; time: bigint }[]> {
     const count = await client.readContract({ ...market, functionName: "giftCount" });
@@ -417,6 +436,6 @@ export function souk(ctx: ReaderCtx) {
     return out;
   }
 
-  return { getChests, getGifts, ownersOf, handlesOf, getListings, getOffers, getSales, getDrops, getAllDropImages, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
+  return { getChests, getGifts, getSalesV2, ownersOf, handlesOf, getListings, getOffers, getSales, getDrops, getAllDropImages, getDropMinters, handleOf, ownerOfHandles, shopListings, holdings, trustedCollections };
 }
 

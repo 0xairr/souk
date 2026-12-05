@@ -109,6 +109,8 @@ describe("the signed-listing flow reaches agents", () => {
       expect(text).toContain("Use `set-price`");
       expect(text).toContain("Never reprice by just listing again");
       expect(text).toContain("Souk Chests still use the escrow market");
+      // the chest contract reads only the escrow market's sale log; agents must not promise otherwise
+      expect(text).toContain("signed listings (every other collection) do not earn chests");
       // no un-interpolated template left behind
       expect(text).not.toContain("${");
     });

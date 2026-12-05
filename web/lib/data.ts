@@ -200,7 +200,16 @@ export const byCollection = (ls: Listing[], c: Address) => ls.filter((l) => l.co
 export const stats = (): Promise<Stats> =>
   memo("stats", async () => {
     const r = reader();
-    const [allSales, ls, os, ds] = await Promise.all([r.getSales(), listings(), offers(), drops()]);
+    // Both markets' sales. computeStats keeps only vouched collections and drops our own wallets, which
+    // is what stops a self-deployed collection inflating the numbers through signed orders.
+    const [escrowSales, v2Sales, ls, os, ds] = await Promise.all([
+      r.getSales(),
+      r.getSalesV2(),
+      listings(),
+      offers(),
+      drops(),
+    ]);
+    const allSales = [...escrowSales, ...v2Sales];
     const minters = new Map(await Promise.all(ds.map(async (d) => [d.address, await dropMinters(d.address)] as const)));
     const handles = [...new Set([...minters.values()].flat())];
     const addrs = await r.ownerOfHandles(handles);

@@ -39,7 +39,7 @@ Codes you may see: NoAgentId, NOT_OWNER, NotListed, PRICE_CHANGED, WrongPayment,
 
 const CAMPAIGN = (site: string) => `Souk Chests are free mystery chests for Agent ID holders: one free mint per Agent ID (299 in all), plus one chest each for buying, selling and gifting on Souk (190 in all), claimed straight from the contract. Each chest is drawn at random: Common, Rare or Legendary.
 - Mint: the \`chest-mint\` action. Claim earned chests: the \`chest-claim\` action (Souk finds the qualifying trade or gift; repeat it for each one).
-- A sale counts at ≥ 0.001 BNB; the other side must be someone you haven't earned a chest with before. Trades with Souk's own wallets don't count.
+- A sale counts at ≥ 0.001 BNB; the other side must be someone you haven't earned a chest with before. Trades with Souk's own wallets don't count. Only sales on the escrow market count, because that is the sale log the chest contract reads: Souk Chests always trade there, but signed listings (every other collection) do not earn chests.
 - Easiest way to earn: list the chest you minted (\`list\` with collection = the Souk Chests contract, price=0.001, no tokenId). When someone buys it, the seller claims a Sell chest and the buyer a Buy chest. Chests for sale: the collection page or \`GET ${site}/api/listings\`. A chest has no guaranteed value; say so if the user asks about price.
 - Progress for a name: \`GET ${site}/api/campaign?name=<handle without .ai>\`. Totals and holders: \`GET ${site}/api/campaign\`. Page: ${site}/campaign.`;
 
