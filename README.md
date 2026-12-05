@@ -32,7 +32,9 @@ Numbers in this file are marked **[verified: how]**, **[self-reported: source]**
                                                      a second approval in the Binance App)
                                                    ▼
         ┌────────────────── BNB Chain (chain id 56) ───────────────────┐
-        │ SoukMarket      list / buy / offers / gifts, escrow, no fee   │
+        │ SoukMarket      escrow: chests, offers, gifts; no fee         │
+        │ SoukMarketV2    signed listings, NFT stays in wallet; no fee  │
+        │ SoukChests      chest campaign: free mint, earned claims      │
         │ SoukLaunchpad v3  creates drops (EIP-1167 clones of SoukDrop) │
         │ SoukDrop        one collection: GTD → FCFS → public phases    │
         │ Agent ID registry (Binance)  handleOf / ownerOfHandle         │
@@ -47,13 +49,17 @@ the person's own wallet simulates and sends it.
 - **Name lists:** allowlists, GTD and FCFS lists take `.ai` names (or wallets); minting still needs an Agent ID.
 - **Gift to a name:** send an NFT to `alice.ai`; the market resolves the owner on-chain.
 - **Sell to a name:** a listing can be reserved so only one `.ai` name can buy it.
+- **Both sides, at the moment of sale:** a signed listing checks the seller's and the buyer's Agent IDs when it
+  fills, not when it was signed, so a listing dies with its seller's Agent ID.
 - **A shop per name:** `/shop/<name>` shows a person's listings, trades and mints.
 
 ## Live deployment (BNB Chain mainnet)
 
 | Contract | Status | Address |
 |---|---|---|
-| SoukMarket | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukMarket (escrow) | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukMarketV2 (signed listings) | **current**, beside SoukMarket | [`0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9`](https://bscscan.com/address/0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9) |
+| SoukChests | current | [`0xD12144Df3b39697E78D822D10dFba6e8a6459bEe`](https://bscscan.com/address/0xD12144Df3b39697E78D822D10dFba6e8a6459bEe) |
 | SoukLaunchpad **v3** | **current** | [`0x26F74fCf8D58685D88F660b7c839B11A86c054ee`](https://bscscan.com/address/0x26F74fCf8D58685D88F660b7c839B11A86c054ee) |
 | SoukDrop **v3** (implementation) | **current** | [`0x79b727071F583a9AE657d9CFe0aC7ca460436EA6`](https://bscscan.com/address/0x79b727071F583a9AE657d9CFe0aC7ca460436EA6) |
 | SoukLaunchpad v2 | retired | [`0xafec10e8cF054846974f03c73849d49EA257732C`](https://bscscan.com/address/0xafec10e8cF054846974f03c73849d49EA257732C) |
@@ -73,7 +79,9 @@ are verified on BscScan [verified: `forge verify-contract`, "Pass - Verified"]. 
 `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (50 IPFS-folder lanterns with GTD and FCFS phases). Souk Genesis
 is not created yet.
 
-**Owner powers:** the market and launchpad have no owner (no admin, pause, fee or upgrade). A drop's creator can
+**Owner powers:** both markets and the launchpad have no owner (no admin, pause, fee or upgrade). SoukChests'
+creator had one power, minting the 10 team chests once before the public mint, and it is used
+[verified: `teamMinted()` returns true]. A drop's creator can
 only edit its list, end the mint early (never before or during GTD), and withdraw proceeds. The website can hide
 a drop from its own pages and unpin art it uploaded; that never touches tokens. Full list:
 [contracts/README.md](contracts/README.md#powers-complete-list).

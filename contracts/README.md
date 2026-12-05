@@ -2,12 +2,15 @@
 
 Souk is an NFT market and launchpad on BNB Chain (BSC, chain id 56) for **Agent ID** holders. Every
 seller, buyer, offer maker and taker, drop creator and minter must hold an Agent ID (registry
-`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`). Agents use it through `baw contract-call preview/execute`,
-and no approvals are ever needed.
+`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`). Agents use it through `baw contract-call preview/execute`.
+The escrow market needs no approvals; SoukMarketV2 asks for an approval of one token at a time, never a
+whole collection.
 
 | Contract | What it does |
 |---|---|
-| `SoukMarket` | Escrow market for any ERC-721: list, buy, cancel, reprice, offers on one token or a whole collection |
+| `SoukMarket` | Escrow market for any ERC-721: list, buy, cancel, reprice, offers on one token or a whole collection, gifts. Souk Chests trade here |
+| `SoukMarketV2` | Signed listing orders: the NFT stays in the seller's wallet until it sells. Every collection except Souk Chests |
+| `SoukChests` | The chest campaign: one free mint per Agent ID, and chests earned by buying, selling or gifting on `SoukMarket` |
 | `SoukLaunchpad` | Creates drops: each is an EIP-1167 clone of one `SoukDrop` implementation |
 | `SoukDrop` | The drop's ERC-721: mint rules, `.ai`-name allowlists, on-chain metadata with "Minted by <name>.ai" |
 
@@ -20,6 +23,7 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 | Contract | Status | Address |
 |---|---|---|
 | SoukMarket | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
+| SoukChests | current | [`0xD12144Df3b39697E78D822D10dFba6e8a6459bEe`](https://bscscan.com/address/0xD12144Df3b39697E78D822D10dFba6e8a6459bEe) |
 | SoukMarketV2 (signed listings) | **current**, beside SoukMarket | [`0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9`](https://bscscan.com/address/0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9) |
 | SoukLaunchpad **v3** | **current** | [`0x26F74fCf8D58685D88F660b7c839B11A86c054ee`](https://bscscan.com/address/0x26F74fCf8D58685D88F660b7c839B11A86c054ee) |
 | SoukDrop **v3** (implementation) | **current** | [`0x79b727071F583a9AE657d9CFe0aC7ca460436EA6`](https://bscscan.com/address/0x79b727071F583a9AE657d9CFe0aC7ca460436EA6) |
@@ -37,16 +41,19 @@ runtime matches the local build byte for byte apart from the immutable registry 
 Drops created through the launchpad so far: Souk Test `0xf62cd09f4937ea6d283d41696c9314ee43ea0f93` and Souk
 Lanterns `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (live tests: `docs/testing/2026-12-03-live-tests.md`).
 
-### Verifying all four on BscScan
+### Verifying every contract on BscScan
 
 Every drop, Genesis included, is its own contract address, so a judge counting "addresses that
-interacted with our contracts" needs all four listed and verified. The submission lists all four.
+interacted with our contracts" needs every one listed and verified: the two markets, the launchpad, the
+drop implementation and SoukChests. SoukMarketV2 and SoukChests went live after the submission was sent,
+so they still have to be added to it.
 
 1. `SoukMarket` and `SoukLaunchpad`: `forge script script/Deploy.s.sol ... --verify` verifies both.
 2. `SoukDrop` (implementation): the launchpad deploys it in its constructor, so verify it separately:
    `forge verify-contract <impl> src/SoukDrop.sol:SoukDrop --chain 56 --constructor-args $(cast abi-encode "constructor(address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F)`.
 3. Souk Genesis and every other drop: an EIP-1167 clone of the implementation. On the clone's BscScan
    page use "More Options > Is this a proxy?", which links it to the verified implementation.
+4. `SoukMarketV2`: `forge verify-contract 0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9 src/SoukMarketV2.sol:SoukMarketV2 --chain 56 --constructor-args $(cast abi-encode "constructor(address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F)` (done 2026-12-05, "Pass - Verified").
 
 ## Flows
 
@@ -111,6 +118,8 @@ A drop created with `revealable = false` can never change its art.
   stuck there permanently, since there is no sweep and no owner to call one; nobody can spend it.
   A seller can retire their own orders for one token (`cancelOrdersUpTo`) and nobody else's.
 - **`SoukLaunchpad`:** none. No owner and no fee.
+- **`SoukChests`:** its creator could mint the 10 team chests once, before the public mint opened. That is
+  used [verified: `teamMinted()` returns true]; nothing else can be changed by anyone.
 - **A drop's creator** can do only these things:
   - add or remove main-mint allowlist entries, .ai names or wallets (`allow` / `disallow`, only on allowlist drops)
   - end the mint early (`endMint`; it can't reopen, and it is refused before or during a GTD phase so

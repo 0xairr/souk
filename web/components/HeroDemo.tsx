@@ -135,7 +135,7 @@ export function HeroDemo({ buy, mint }: { buy: DemoBuy; mint: DemoMint }) {
               { me: true, text: "What's for sale on Souk?" },
               { me: false, body: "Nothing is listed yet. Want to list one of your NFTs?" },
               { me: true, text: "yes, my Relay #714 for 0.02 BNB" },
-              { me: false, body: "It moves into the Souk contract until it sells or you cancel. No approval needed. List it?" },
+              { me: false, body: "It stays in your wallet: you approve Souk for this one NFT and sign the listing. Nothing moves until it sells. List it?" },
             ],
       },
       {
