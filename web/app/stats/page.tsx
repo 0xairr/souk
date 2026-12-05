@@ -32,7 +32,7 @@ export default async function StatsPage() {
   ]);
   const minted = allDrops.reduce((n, d) => n + d.totalMinted, 0) + (chests?.total ?? 0);
   const chestHolders = chests ? chests.people.filter((p) => p.chests > 0).length : 0;
-  const chestPeople = chests ? new Set(chests.minters.filter((m) => m.kind !== 1).map((m) => m.to)).size : 0;
+  const chestPeople = chests ? chests.chestMinters.length : 0;
   const legendary = chests ? chests.tokens.filter((t) => tierOfArt(t.art) === "Legendary").length : 0;
   const recent = (await trusted(recentAll)).slice(0, 8);
   // the tables show the current launchpad's public drops; every number above still counts all drops

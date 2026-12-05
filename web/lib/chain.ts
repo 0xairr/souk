@@ -3,6 +3,7 @@
 import { BaseError, HttpRequestError, parseAbiItem, RpcRequestError, TimeoutError, zeroAddress, type Address, type Hex, type PublicClient } from "viem";
 import { agentIdRegistryAbi, erc721Abi, soukChestsAbi, soukDropAbi, soukLaunchpadAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { soukDropV1Abi } from "./abiV1";
+import { chestCandidates, chestMinterSet, dropMintList } from "./minters";
 import { launchpads, readDropInfo, rememberVersion, type Version } from "./drops";
 
 export type ReaderCtx = {
@@ -291,6 +292,11 @@ export function souk(ctx: ReaderCtx) {
       log.to = latest;
     }
     claimLogs.set(lc(chests), log);
+    // Public RPCs return only ~12-15 hours of logs, so `log.minters` alone misses almost everyone.
+    // State decides: every holder (and anyone the logs still name) is checked against mintedPublic.
+    const candidates = chestCandidates(owners.filter((o): o is Address => !!o), log.minters);
+    const minted = await chunkedMulticall<boolean>(candidates.map((a) => ({ ...c, functionName: "mintedPublic", args: [a] })));
+    const chestMinters = chestMinterSet(candidates, new Map(candidates.map((a, i) => [a, minted[i] === true])), log.minters);
     return {
       total: n,
       publicCount: Number(publicCount),
@@ -300,8 +306,10 @@ export function souk(ctx: ReaderCtx) {
       start,
       tokens: owners.map((o, i) => ({ owner: o ? lc(o) : zeroAddress, art: Number(arts[i] ?? 0n) })),
       claims: [...log.out],
-      /** every mint in order: who got it and how (0 free mint, 1 team, 2 claim) */
+      /** every mint the RPC still has logs for (0 free mint, 1 team, 2 claim). Not complete: see chestMinters */
       minters: [...log.minters],
+      /** distinct people who minted a public chest or claimed one, from contract state */
+      chestMinters,
     };
   }
 
@@ -366,7 +374,15 @@ export function souk(ctx: ReaderCtx) {
       }));
       return (await chunkedMulticall<string>(calls)).filter((h): h is string => !!h);
     }
-    const minters = await v3Minters(drop);
+    // v3 drops store no minter names, and logs only reach ~12-15 hours back on public RPCs. Count from
+    // state instead: holders plus anyone the logs still name, each counted by the drop's own mintedBy.
+    const info = await infoOf(drop);
+    const holders = await chunkedMulticall<Address>(
+      Array.from({ length: info.totalMinted }, (_, i) => ({ address: drop, abi: soukDropAbi, functionName: "ownerOf", args: [BigInt(i + 1)] })),
+    );
+    const candidates = chestCandidates(holders.filter((h): h is Address => !!h), (await v3Minters(drop)).map((to) => ({ to })));
+    const counts = await chunkedMulticall<bigint>(candidates.map((a) => ({ address: drop, abi: soukDropAbi, functionName: "mintedBy", args: [a] })));
+    const minters = dropMintList(candidates, new Map(candidates.map((a, i) => [a, counts[i] ?? 0n])));
     const unique = [...new Set(minters)];
     const handles = await chunkedMulticall<string>(unique.map((a) => ({ ...registry, functionName: "handleOf", args: [a] })));
     const name = new Map(unique.map((a, i) => [a, handles[i] ?? ""]));
