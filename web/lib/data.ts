@@ -4,8 +4,8 @@ import "server-only";
 import { formatEther, isAddress, type Address } from "viem";
 import { erc721Abi } from "viem";
 import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
-import { fillability, pinataOrderIndex, type StoredOrder } from "./orderStore";
-import { listRoute } from "./orders";
+import { fillability, pinataOrderIndex, verifyOrderSignature, type StoredOrder } from "./orderStore";
+import { checkOrder, listRoute } from "./orders";
 import { souk, type Listing } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
@@ -62,6 +62,11 @@ export const openSignedOrders = () =>
       // Chests trade on escrow only (see submitOrder); a signed chest order would show here as listed
       // and then fail to buy, because the plan routes chest purchases to the escrow market.
       if (listRoute({ collection: o.collection, chests: ctx.chests, marketV2: market }) !== "order") continue;
+      // Re-check what POST checked. A pin can reach the index another way (a leaked key, a future
+      // writer), and if SOUK_MARKET_V2 is ever repointed every old signature names the wrong
+      // contract: without this the feed would call them fillable while every buy reverted.
+      if (checkOrder(o, now)) continue;
+      if (!(await verifyOrderSignature(o, stored.signature, market))) continue;
       try {
         if (fillability(o, await orderChainState(o, market, now)) !== null) continue;
       } catch {

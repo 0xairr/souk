@@ -71,16 +71,18 @@ export async function submitOrder(
   const nowSec = BigInt(Math.floor(Date.now() / 1000));
   const bad = checkOrder(stored.order, nowSec);
   if (bad) return { ok: false, error: bad, status: 400 };
-  if (!(await collectionLabel(stored.order.collection))) {
-    return { ok: false, error: "Souk doesn't list that collection", status: 400 };
-  }
   // Souk Chests trade on the escrow market only: SoukChests reads that market's sale log to award
   // the Buy and Sell chests, so a chest sold through a signed order would earn nobody anything.
   if (listRoute({ collection: stored.order.collection, chests: ctx.chests, marketV2: ctx.marketV2 }) !== "order") {
     return { ok: false, error: "Souk Chests are listed on the escrow market; use the list action", status: 400 };
   }
+  // The signature check is local CPU and comes before anything that touches the chain, so an
+  // unauthenticated POST costs Souk no RPC reads at all.
   if (!(await verifyOrderSignature(stored.order, stored.signature, ctx.marketV2))) {
     return { ok: false, error: "That signature isn't from the order's seller", status: 400 };
+  }
+  if (!(await collectionLabel(stored.order.collection))) {
+    return { ok: false, error: "Souk doesn't list that collection", status: 400 };
   }
   // Refuse anything that could not be filled this second. Without this, a signature costs nothing to
   // make for a token you do not own, and the index would grow without bound while every GET paid

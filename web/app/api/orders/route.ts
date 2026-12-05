@@ -8,7 +8,8 @@ const headers = { "cache-control": "no-store" };
 
 /** GET [?collection=0x…] -> signed listings that can actually be filled right now. */
 export async function GET(req: Request) {
-  const collection = new URL(req.url).searchParams.get("collection") ?? undefined;
+  // An empty ?collection= means no filter, not "no collection matches".
+  const collection = new URL(req.url).searchParams.get("collection") || undefined;
   try {
     const open = await openOrders(collection);
     return Response.json(
@@ -37,7 +38,14 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "Send JSON: {order, signature}" }, { status: 400, headers });
   }
-  const result = await submitOrder(body);
+  let result;
+  try {
+    result = await submitOrder(body);
+  } catch {
+    // A chain or index failure. Same fixed wording as the read views; never an internal error string,
+    // and always the {error} JSON an agent expects rather than a framework 500 page.
+    return Response.json({ error: "The listing could not be saved right now; try again shortly" }, { status: 503, headers });
+  }
   if (!result.ok) return Response.json({ error: result.error }, { status: result.status, headers });
   return Response.json({ ok: true }, { headers });
 }
