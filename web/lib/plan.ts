@@ -1,7 +1,6 @@
 // The agent plan API: turns "list my Relay #714 for 0.02" into the exact transaction, a ready
 // `baw contract-call preview` command and a plain-English summary. Every plan is simulated with eth_call from
 // the user's own address first; a plan that would revert comes back as ok:false with a plain reason instead.
-import { loadConfig } from "./config";
 import { buildApproveTx, buildOrder, cancelPoint, listRoute, nextNonce, orderSignRequest, signCommand } from "./orders";
 import { pickLiveOrder, pinataOrderIndex } from "./orderStore";
 import { BaseError, decodeErrorResult, encodeAbiParameters, encodeFunctionData, erc721Abi, formatEther, isAddress, keccak256, parseEther, toBytes, zeroAddress, zeroHash, pad, type Abi, type Address, type Hex } from "viem";
@@ -429,7 +428,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
   const autoChest =
     (action === "list" || action === "gift") &&
     !p.get("tokenId")?.trim() && !!p.get("collection")?.trim() &&
-    p.get("collection")?.trim().toLowerCase() === loadConfig().chests?.toLowerCase();
+    p.get("collection")?.trim().toLowerCase() === ctx.chests?.toLowerCase();
   let tokenId = needsToken && !autoChest ? uint(p, "tokenId") : 0n;
   const collection = ["list", "buy", "cancel", "set-price", "offer", "collection-offer", "gift"].includes(action)
     ? addr(p, "collection")
@@ -496,7 +495,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     const v = ctx.verified.find((x) => x.address === c);
     if (v) return { subject: v.name, warnings: [RISK_WARNING] };
     // Souk's own campaign contract: fixed name, no owner
-    if (c.toLowerCase() === loadConfig().chests?.toLowerCase()) return { subject: "Souk Chest", warnings: [RISK_WARNING] };
+    if (c.toLowerCase() === ctx.chests?.toLowerCase()) return { subject: "Souk Chest", warnings: [RISK_WARNING] };
     if (await isDrop(c)) {
       const info = await infoOf(c);
       const risk = nameRisk(info.name, ctx.verified.map((x) => x.name));
@@ -820,7 +819,7 @@ export async function plan(ctx: ReaderCtx, actionRaw: string, p: URLSearchParams
     }
     case "chest-mint":
     case "chest-claim": {
-      const chests = loadConfig().chests;
+      const chests = ctx.chests;
       if (!chests) return fail(action, "NOT_OPEN", "The Souk Chests campaign hasn't opened yet.");
       const c = { address: chests, abi: soukChestsAbi } as const;
       const [, publicCount, claimCount, , , start] = await client.readContract({ ...c, functionName: "status" });
