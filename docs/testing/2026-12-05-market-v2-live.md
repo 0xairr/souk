@@ -28,7 +28,7 @@ ever fill it - was signed with `baw sign-message`.
   [verified: `cast call hashOrder` + viem `recoverAddress`]
 - A real Agent ID holder's simulated purchase passed the signature, bounds, nonce, payment and both
   live registry checks, and reverted only at `NotReservedForYou` (`0x640649a3`). [verified: `cast call
-  fillOrder` from `air`, eth_call only]
+  fillOrder` from a real Agent ID holder, eth_call only]
 - baw's raw recovery byte used directly as v reverts `ECDSAInvalidSignature` (`0xf645eedf`), which is
   why the API normalises it. [verified: same eth_call]
 

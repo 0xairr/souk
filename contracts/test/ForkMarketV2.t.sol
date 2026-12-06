@@ -22,7 +22,7 @@ contract ForkMarketV2Test is Test {
     bytes32 constant ORDER_TYPEHASH = keccak256(
         "Order(address seller,address collection,uint256 tokenId,uint256 price,bytes32 reservedFor,uint64 signedAt,uint64 expiry,uint256 nonce)"
     );
-    /// @dev `air` on the live registry, resolved with ownerOfHandle; not a Souk builder wallet.
+    /// @dev A real Agent ID holder on the live registry (found with ownerOfHandle); not a Souk builder wallet.
     address constant REAL_HOLDER = 0xC96eACB13BC3CEf272FF6352cE1E6Dce37d3c607;
 
     Create2Kit kit;
