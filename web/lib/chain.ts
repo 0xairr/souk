@@ -18,7 +18,7 @@ export type ReaderCtx = {
   /** block the current launchpad was deployed in: where v3 mint events start */
   launchpadBlock?: bigint;
   registry: Address;
-  verified: { address: Address; name: string; okx?: string }[];
+  verified: { address: Address; name: string; cover?: string }[];
   hiddenDrops: Set<string>;
   /** the SoukChests contract, a trusted collection like Souk drops */
   chests?: Address;

@@ -7,10 +7,10 @@ import { ListingCard } from "@/components/ListingCard";
 import { NftImage } from "@/components/NftImage";
 import { Tabs } from "@/components/Tabs";
 import { ago, bnb, byCollection, collectionLabel, drops, handleOf, isContract, isHidden, listings, meta, offers, parseCollection, sales, short } from "@/lib/data";
+import { verifiedCover } from "@/lib/config";
 import { timeLeft } from "@/lib/dropStatus";
 import { displayUri } from "@/lib/media";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
-import { collectionOkx, fmtBnb } from "@/lib/okx";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,6 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
     : label
       ? ((await meta(c, here[0]?.tokenId ?? 1n))?.image ?? null)
       : null;
-  const ox = label?.kind === "verified" ? await collectionOkx(c) : null;
 
   const offerRows = await Promise.all(open.map(async (o) => ({ o, maker: await handleOf(o.maker) })));
 
@@ -53,7 +52,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
         <div className="c-head">
           <div className="frame">
             <div className="mat">
-              <NftImage src={cover ?? ox?.image ?? null} alt={name} eager />
+              <NftImage src={cover ?? verifiedCover(c)} alt={name} eager />
             </div>
           </div>
           <div>
@@ -64,30 +63,13 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
                 {short(c)}
               </a>{" "}
               · BNB Chain
-              {ox && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <a className="lk" href={ox.url} target="_blank" rel="noopener noreferrer">
-                    View on OKX
-                  </a>
-                </>
-              )}
             </p>
           </div>
         </div>
       </section>
 
       <section className="wrap" style={{ paddingBottom: 36 }}>
-        <dl className={ox?.floorBnb ? "stats stats--4" : "stats"}>
-          {ox?.floorBnb ? (
-            <div>
-              <dt>{fmtBnb(ox.floorBnb).replace(" BNB", "")}</dt>
-              <dd>
-                Floor on OKX<small>BNB{ox.owners ? `, ${ox.owners.toLocaleString("en")} owners` : ""}</small>
-              </dd>
-            </div>
-          ) : null}
+        <dl className="stats">
           <div>
             <dt>{here.length}</dt>
             <dd>Listed on Souk</dd>

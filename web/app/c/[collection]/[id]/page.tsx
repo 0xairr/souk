@@ -7,9 +7,9 @@ import { CollectionMark } from "@/components/CollectionMark";
 import { Piece } from "@/components/Piece";
 import { Tabs } from "@/components/Tabs";
 import { ago, bnb, collectionLabel, handleOf, isContract, isHidden, listings, meta, offers, ownerOf, parseCollection, sales, short } from "@/lib/data";
+import { verifiedCover } from "@/lib/config";
 import { timeLeft } from "@/lib/dropStatus";
 import { agentPrompt, promptSubject } from "@/lib/prompts";
-import { collectionOkx } from "@/lib/okx";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +31,8 @@ export default async function ItemPage({ params }: { params: Promise<{ collectio
   if (!owner || !(await isContract(c))) notFound();
   const listing = allListings.find((l) => l.collection === c && l.tokenId === id);
   const m = label ? await meta(c, id) : null;
-  // a top collection whose token has no image of its own (or whose metadata server is down) shows its OKX cover
-  const fallback = !m?.image && label?.kind === "verified" ? ((await collectionOkx(c))?.image ?? null) : null;
+  // a top collection whose token has no image of its own (or whose metadata server is down) shows its own cover
+  const fallback = m?.image ? null : verifiedCover(c);
   const colName = label?.name ?? "Unverified collection";
   const name = `${colName} #${id}`;
   // instruction text never carries creator-written names: verified names, or the address
