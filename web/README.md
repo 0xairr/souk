@@ -44,6 +44,7 @@ button, a one-line risk note, and the full instruction folded under "What your a
 | `SOUK_RPC_URL` | no | BSC RPC (default public node). Public BSC nodes keep only ~100k blocks of logs (~12-15 h); a keyed RPC (NodeReal, Ankr) is recommended. Minter counts already come from contract state |
 | `SOUK_OWN_WALLETS` | yes for honest stats | Comma-separated builder wallets, left out of every number |
 | `SOUK_HIDDEN_DROPS` | no | Drops hidden from the site (tokens untouched) |
+| `SOUK_UNLISTED_DROPS` | no | Drops left off the home, market and drops pages but still counted in analytics. Unset in Production since 2026-12-06, so the four test drops show |
 | `PINATA_JWT`, `PINATA_GATEWAY` | for uploads | Pinata key (admin) and dedicated gateway domain |
 | `CRON_SECRET` | yes | Guards the cleanup cron |
 | `NEXT_PUBLIC_SITE_URL` | yes | `https://soukagent.xyz`; used in agent instructions |
