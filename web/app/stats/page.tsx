@@ -30,7 +30,8 @@ export default async function StatsPage() {
     campaign(),
   ]);
   const minted = allDrops.reduce((n, d) => n + d.totalMinted, 0) + (chests?.total ?? 0);
-  const recent = (await trusted(recentAll)).slice(0, 8);
+  const isOwn = (a: string) => c.ownWallets.has(a.toLowerCase());
+  const recent = (await trusted(recentAll)).filter((s) => !isOwn(s.seller) && !isOwn(s.buyer)).slice(0, 8);
   // the tables show the current launchpad's public drops; every number above still counts all drops
   const unlisted = c.unlistedDrops;
   const current = allDrops.filter((d) => d.version === 3 && !unlisted.has(d.address));
@@ -71,7 +72,7 @@ export default async function StatsPage() {
             <dd>Listed now</dd>
           </div>
           <div>
-            <dt className="num">{allDrops.length}</dt>
+            <dt className="num">{allDrops.filter((d) => !isOwn(d.creator)).length}</dt>
             <dd>Drops launched</dd>
           </div>
           <div>
@@ -251,7 +252,7 @@ export default async function StatsPage() {
                     addr: implementation.toLowerCase(),
                   },
                   ...(chests ? [{ name: "Souk Chests", does: "The chest campaign: free mint and earned claims", power: "Nobody (the one-time team mint is used)", addr: chests.chests }] : []),
-                  { name: "Agent ID registry", does: "The .ai names, run by Binance", power: "Not Souk's", addr: c.registry },
+                  { name: "Agent ID registry", does: "The .ai names; Souk only reads it", power: "Not Souk's", addr: c.registry },
                 ].map((r) => (
                   <tr key={r.name}>
                     <td>

@@ -50,6 +50,12 @@ describe("computeStats", () => {
     expect(s.drops).toBe(1);
   });
 
+  it("leaves our own wallets' listings out of Listed now", () => {
+    const l = (seller: string) => ({ collection: RELAY, tokenId: 1n, seller, reservedFor: "0x", price: 1n });
+    const s = computeStats({ ...empty, listings: [l(A), l(OWN)] as StatsInput["listings"] });
+    expect(s.liveListings).toBe(1);
+  });
+
   it("ignores activity in collections Souk can't vouch for", () => {
     const s = computeStats({
       ...empty,

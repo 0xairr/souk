@@ -55,8 +55,8 @@ export function computeStats(i: StatsInput): Stats {
     }
   }
 
-  const liveListings = i.listings.filter((l) => i.trusted.has(lc(l.collection)));
-  for (const l of liveListings) if (person(l.seller)) active.add(lc(l.seller));
+  const liveListings = i.listings.filter((l) => i.trusted.has(lc(l.collection)) && person(l.seller));
+  for (const l of liveListings) active.add(lc(l.seller));
   for (const o of i.offers) if (i.trusted.has(lc(o.collection)) && person(o.maker)) active.add(lc(o.maker));
 
   const minterKeys = new Set<string>();
