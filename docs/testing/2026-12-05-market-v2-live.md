@@ -52,11 +52,30 @@ ever fill it - was signed with `baw sign-message`.
 | Dead pin | deleted from Pinata by the feed: "orders: pruned 1 pin(s) that can never fill again" [verified: Vercel runtime logs] |
 | Errors | none at error, fatal or warning level in production over the 50 minutes covering all of the above [verified: Vercel runtime logs] |
 
-## Not tested
+## Completed sale with a second person (2026-12-05, checked 2026-12-06)
 
-- **A completed sale.** Two builder wallets trading would be wash trading (see CLAUDE.md), and a real
-  buyer was not available. The fill path is covered by the reserved-order simulation above, the
-  mainnet fork test (`ForkMarketV2.t.sol`, which now runs against the deployed contract itself: a real
-  holder buys through the live registry, 3/3) and 29 unit tests [verified: `forge test`].
+An outside tester, `shinomiya` (`0x08b5b31A75349364A9750CE7281D4a67B4f0Bfe9`), ran the seller side from their own
+Agentic Wallet; the buyer was `airr` (a builder wallet, so this sale stays out of the public Trades figure).
+
+| Step | Result |
+|---|---|
+| List Souk Test v3 #2 at 0.002 BNB | approve, sign, POST through the production API [self-reported by the tester] |
+| Reprice to 0.001 BNB | `cancelOrdersUpTo` by the tester, tx `0x2831d1c5a81841362d0fa71dfe4563553dc601b5d2ef16ff52a7c3ba28c4d806`, status 1, `OrdersCancelled` emitted; new order signed [verified: `cast receipt`] |
+| Buy | `fillOrder` from airr with 0.001 BNB, tx `0xbf8fad6510c41796bffc860964ab632a524ee484317d517266167beef252baed`, status 1: `Sold` event and the token moved straight from the tester's wallet to airr's [verified: `cast receipt` logs] |
+| Contract state | `saleCount()` = 1; `sales(0,10)` = Souk Test v3 #2, seller shinomiya, buyer airr, 0.001 BNB [verified: `cast call`] |
+| Site | the sale was missing from every page list (only the totals read V2). Fixed 2026-12-06: token page, collection, home, /stats and the shop's trade count now read both markets [verified on soukagent.xyz after deploy] |
+| Stale read | after the reprice, `/api/orders` and the token page showed 0.002 for about a minute. Fixed 2026-12-06 (no stale-while-revalidate, a saved order clears the server cache) |
+
+## Not tested live
+
+- **A reserved listing filled by the right `.ai` name.** Only the refusal was run live (simulation above); the
+  successful fill is covered by `ForkSouk.t.sol` (escrow) and the V2 unit tests.
+- **Order expiry on mainnet.** Covered by unit tests only.
+- The site's fork suite (`web/test/*.fork.test.ts`) deploys no SoukMarketV2, so the plan API's V2 path is
+  covered by unit tests on a mocked chain (`planRouting`, `orders`) and the live runs above.
 - The one-token approval of Souk Test v3 #1 to SoukMarketV2 was left in place. With every order for
   that token retired it can move nothing.
+
+Contract coverage [verified 2026-12-06]: `forge test` 157 passed, 0 failed (11 fork tests skip without a fork
+URL); with `--fork-url https://bsc-rpc.publicnode.com` all 13 fork tests pass, including `ForkMarketV2` 3/3
+against the deployed contract (list, reprice, a real Agent ID holder buys; a wallet without one is refused).
