@@ -1,7 +1,7 @@
 import type { Address } from "viem";
 import type { CollectionSummary } from "@/components/CollectionCard";
 import { VERIFIED } from "./config";
-import { allSalesEver, collectionLabel, listedDrops, listings } from "./data";
+import { collectionLabel, everySale, listedDrops, listings } from "./data";
 import { loadConfig } from "./config";
 
 /** Leaves out items in unlisted drops (they stay in analytics only). */
@@ -21,7 +21,7 @@ export async function trusted<T extends { collection: Address }>(items: T[]): Pr
  * and sold counts. Collections with listings come first (cheapest floor first), then the rest by sales.
  */
 export async function collectionSummaries(): Promise<CollectionSummary[]> {
-  const [allListings, allDrops, allSold] = await Promise.all([listings(), listedDrops(), allSalesEver()]);
+  const [allListings, allDrops, allSold] = await Promise.all([listings(), listedDrops(), everySale()]);
   const [onMarket, sold] = await Promise.all([trusted(allListings), trusted(allSold)]);
   const out: CollectionSummary[] = [
     ...VERIFIED.map((v) => ({ address: v.address, dropImage: undefined as string | undefined })),

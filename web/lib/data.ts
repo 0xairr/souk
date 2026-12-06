@@ -6,7 +6,7 @@ import { erc721Abi } from "viem";
 import { agentIdRegistryAbi, soukChestsAbi, soukDropAbi, soukMarketAbi, soukMarketV2Abi } from "./abi";
 import { canNeverFill, fillability, pinataOrderIndex, verifyOrderSignature, type StoredOrder } from "./orderStore";
 import { checkOrder, listRoute } from "./orders";
-import { souk, type Listing } from "./chain";
+import { souk, type Listing, type Sale } from "./chain";
 import { tokenMeta, type TokenMeta } from "./media";
 import { createMemo } from "./memo";
 import { nameRisk, type CollectionLabel } from "./prompts";
@@ -112,11 +112,18 @@ export const listings = () =>
 /** After POST /api/orders saves a listing: without this, reads kept the old price for up to a minute. */
 export const forgetListings = () => forget("orders:signed", "listings");
 export const offers = () => memo("offers", () => reader().getOffers());
-export const sales = () => memo("sales", () => reader().getSales(200));
+/** Signed-listing (SoukMarketV2) sales. For display only: the chest campaign must never read these. */
+const salesV2 = () => memo("sales:v2", () => reader().getSalesV2());
+const newestFirst = (s: Sale[]) => s.sort((a, b) => (a.time === b.time ? 0 : a.time > b.time ? -1 : 1));
+/** Recent sales on both markets, newest first: what the pages list. */
+export const sales = () => memo("sales", async () => newestFirst([...(await reader().getSales(200)), ...(await salesV2())]));
 /** Only real contracts get collection pages; any other address 404s. */
 export const isContract = (c: Address) =>
   memo(`code:${c}`, async () => ((await readerCtx().client.getCode({ address: c })) ?? "0x").length > 2);
+/** Every escrow-market sale: the chest campaign's source, because SoukChests honours only those. */
 export const allSalesEver = () => memo("sales:all", () => reader().getSales());
+/** Every sale on both markets, newest first: collection sold counts and floors. */
+export const everySale = () => memo("sales:every", async () => newestFirst([...(await allSalesEver()), ...(await salesV2())]));
 export const drops = () => memo("drops", () => reader().getDrops());
 /** Drops shown on the home, market and drops pages (unlisted ones still count in analytics). */
 export const listedDrops = async () => {
@@ -154,8 +161,16 @@ export const ownerOfHandle = (handle: string) =>
     return /^0x0{40}$/i.test(a) ? null : (a.toLowerCase() as Address);
   });
 
+/** Completed trades on both markets (each counts its own). */
 export const tradesOf = (a: Address) =>
-  memo(`trades:${a}`, () => readerCtx().client.readContract({ address: readerCtx().market, abi: soukMarketAbi, functionName: "trades", args: [a] }));
+  memo(`trades:${a}`, async () => {
+    const { client, market, marketV2 } = readerCtx();
+    const [escrow, signed] = await Promise.all([
+      client.readContract({ address: market, abi: soukMarketAbi, functionName: "trades", args: [a] }),
+      marketV2 ? client.readContract({ address: marketV2, abi: soukMarketV2Abi, functionName: "trades", args: [a] }) : 0n,
+    ]);
+    return escrow + signed;
+  });
 
 export const ownerOf = (c: Address, id: bigint) =>
   memo(`ownerOf:${c}:${id}`, async () => {
