@@ -137,14 +137,17 @@ contract ForkMarketV2Test is Test {
 
         // A real mainnet Agent ID holder, checked by the live registry, buys at the new price.
         uint256 before = seller.balance;
+        // relative counts: the live contract already holds real sales
+        uint256 salesBefore = market.saleCount();
+        uint256 tradesBefore = market.trades(REAL_HOLDER);
         vm.prank(REAL_HOLDER);
         market.fillOrder{value: 2 ether}(dear, dearSig);
 
         assertEq(nft.ownerOf(1), REAL_HOLDER);
         assertEq(seller.balance, before + 2 ether);
         assertEq(address(market).balance, 0, "the market keeps no BNB");
-        assertEq(market.saleCount(), 1);
-        assertEq(market.trades(REAL_HOLDER), 1);
+        assertEq(market.saleCount(), salesBefore + 1);
+        assertEq(market.trades(REAL_HOLDER), tradesBefore + 1);
     }
 
     /// @dev Someone with no Agent ID on the live registry cannot buy, however good the order.
