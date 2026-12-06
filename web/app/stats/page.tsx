@@ -1,4 +1,3 @@
-import { CLAIM_CHESTS, PUBLIC_CHESTS, tierOfArt } from "@/lib/campaign";
 import Link from "next/link";
 import { AiName } from "@/components/AiName";
 import { Meter } from "@/components/Meter";
@@ -31,9 +30,6 @@ export default async function StatsPage() {
     campaign(),
   ]);
   const minted = allDrops.reduce((n, d) => n + d.totalMinted, 0) + (chests?.total ?? 0);
-  const chestHolders = chests ? chests.people.filter((p) => p.chests > 0).length : 0;
-  const chestPeople = chests ? chests.chestMinters.length : 0;
-  const legendary = chests ? chests.tokens.filter((t) => tierOfArt(t.art) === "Legendary").length : 0;
   const recent = (await trusted(recentAll)).slice(0, 8);
   // the tables show the current launchpad's public drops; every number above still counts all drops
   const unlisted = c.unlistedDrops;
@@ -92,48 +88,6 @@ export default async function StatsPage() {
           </div>
         </dl>
       </section>
-
-      {chests && (
-        <section className="bone sec" aria-labelledby="chests-h">
-          <div className="wrap">
-            <div className="sec-h">
-              <h2 id="chests-h">Souk Chests</h2>
-              <Link className="micro" href="/campaign">
-                Campaign page
-              </Link>
-            </div>
-            <dl className="stats stats--4">
-              <div>
-                <dt className="num">{chests.publicCount}</dt>
-                <dd>
-                  Free mints<small>of {PUBLIC_CHESTS}</small>
-                </dd>
-              </div>
-              <div>
-                <dt className="num">{chests.claimCount}</dt>
-                <dd>
-                  Earned by trading<small>of {CLAIM_CHESTS}</small>
-                </dd>
-              </div>
-              <div>
-                <dt className="num">{chestPeople}</dt>
-                <dd>
-                  Agent IDs<small>minted or claimed</small>
-                </dd>
-              </div>
-              <div>
-                <dt className="num">{chestHolders}</dt>
-                <dd>
-                  Holders<small>{legendary} Legendary found</small>
-                </dd>
-              </div>
-            </dl>
-            <p className="note" style={{ marginTop: 14 }}>
-              {chests.total} of 499 minted in all, including the team&apos;s 10. Team wallets are left out of the people counts.
-            </p>
-          </div>
-        </section>
-      )}
 
       <section className="sec" aria-labelledby="drops">
         <div className="wrap">
