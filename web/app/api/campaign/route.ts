@@ -8,6 +8,7 @@ const toJson = (v: unknown) => JSON.parse(JSON.stringify(v, (_, x) => (typeof x 
 /**
  * GET /api/campaign             counters, holders and the latest chests
  * GET /api/campaign?name=alice  one person's tasks (claimed / claimable record), chests and rarities
+ * Neither answer pairs a .ai name with a wallet address: Souk never looks up someone's wallet by name.
  */
 export async function GET(req: Request) {
   const c = await campaign();
@@ -21,7 +22,6 @@ export async function GET(req: Request) {
       toJson({
         ok: true,
         name,
-        address,
         tasks: p?.tasks ?? null,
         chests: p?.chests ?? 0,
         rarities: p?.tiers ?? null,
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       minted: { total: c.total, public: c.publicCount, claimed: c.claimCount, team: c.teamMinted },
       claimsLeft: c.claimsLeft,
       soldOutBlock: c.soldOutBlock || null,
-      holders: c.people.filter((p) => p.chests > 0).map((p) => ({ name: c.handles.get(p.address) ?? null, address: p.address, chests: p.chests, rarities: p.tiers })),
+      holders: c.people.filter((p) => p.chests > 0).map((p) => ({ name: c.handles.get(p.address) ?? null, chests: p.chests, rarities: p.tiers })),
       latest: c.tokens.slice(-20).map((t, i, a) => ({ id: c.total - a.length + i + 1, art: t.art, rarity: tierOfArt(t.art), owner: t.owner })),
     }),
   );
