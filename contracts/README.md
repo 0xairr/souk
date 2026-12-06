@@ -174,3 +174,11 @@ and create and mint a drop.
 
 **EVM version:** `cancun`. On 2026-12-01 BSC mainnet executed PUSH0, TSTORE, TLOAD and MCOPY
 [verified with `eth_call`].
+
+## Reviews
+
+No paid audit firm has reviewed these contracts. The "independent audit" that `SoukMarketV2`'s source and
+tests cite was an adversarial review on 2026-12-04 by a separate AI reviewer that had not written the code.
+It reported no critical or high findings and three mediums, each proved by a test; the fixes are in the
+commit "fix: act on the independent audit". `docs/audit/2026-12-03-souk-drop-v2.md` is the builders' own
+review of the drop contract.
