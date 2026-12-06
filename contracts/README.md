@@ -45,8 +45,8 @@ Lanterns `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (live tests: `docs/testing
 
 Every drop, Genesis included, is its own contract address, so a judge counting "addresses that
 interacted with our contracts" needs every one listed and verified: the two markets, the launchpad, the
-drop implementation and SoukChests. SoukMarketV2 and SoukChests went live after the submission was sent,
-so they still have to be added to it.
+drop implementation and SoukChests. SoukMarketV2 and SoukChests went live after the submission was first sent;
+both were added to it on 2026-12-06.
 
 1. `SoukMarket` and `SoukLaunchpad`: `forge script script/Deploy.s.sol ... --verify` verifies both.
 2. `SoukDrop` (implementation): the launchpad deploys it in its constructor, so verify it separately:
@@ -120,6 +120,11 @@ A drop created with `revealable = false` can never change its art.
 - **`SoukLaunchpad`:** none. No owner and no fee.
 - **`SoukChests`:** its creator could mint the 10 team chests once, before the public mint opened. That is
   used [verified: `teamMinted()` returns true]; nothing else can be changed by anyone.
+  Known limit: a chest's rarity comes from `blockhash(n-1)` and `prevrandao`, which are fixed before the mint
+  runs, and `mint()` doesn't refuse contract callers. A holder whose wallet runs custom code (a contract, or
+  an EIP-7702 delegated account) could read the result in the same transaction and revert to try again for a
+  rarer chest. The source comment saying a sender "can't know" the randomness overstates it. Agentic Wallets
+  calling `mint` through `baw` can't do this [inference: they only send the call Souk's plan builds].
 - **A drop's creator** can do only these things:
   - add or remove main-mint allowlist entries, .ai names or wallets (`allow` / `disallow`, only on allowlist drops)
   - end the mint early (`endMint`; it can't reopen, and it is refused before or during a GTD phase so

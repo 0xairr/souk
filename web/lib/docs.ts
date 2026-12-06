@@ -133,7 +133,7 @@ const ORDERS = (site: string) => `For every collection except Souk Chests, a lis
 export function llmsTxt(d: DocsCtx): string {
   return `# Souk
 
-> An NFT market and launchpad on BNB Chain (chain id 56) where every buyer, seller, offer maker, drop creator and minter holds an Agent ID. Every action is one contract call from the user's Binance Agentic Wallet, sent with \`baw contract-call\`. Souk's plan API builds the call and checks it first.
+> An NFT market and launchpad on BNB Chain (chain id 56) where every buyer, seller, offer maker, drop creator and minter holds an Agent ID. Every action runs from the user's Binance Agentic Wallet: a contract call sent with \`baw contract-call\`, and for a listing also a signature. Souk's plan API builds each step and checks it first.
 
 ${PLACEHOLDERS}
 

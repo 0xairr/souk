@@ -254,7 +254,7 @@ export function planSteps(o: { tx: boolean; sign: boolean; reprice: boolean }, s
   }
   if (o.sign) {
     out.push(
-      `${o.tx ? "" : `${yes} `}Run \`signCommand\` exactly (baw sign-message preview), show the user the parsed message, and run \`baw sign-message execute --requestId {requestId} --json\`. If it returns PENDING_CONFIRMATION, the user approves it in the Binance App; then fetch the result with \`baw sign-message result --order-id {orderId} --json\`.`,
+      `${o.tx ? "" : `${yes} `}Run \`signCommand\` exactly (baw sign-message preview), show the user the parsed message and wait for their yes, then run \`baw sign-message execute --requestId {requestId} --json\`. If it returns PENDING_CONFIRMATION, the user approves it in the Binance App; then fetch the result with \`baw sign-message result --order-id {orderId} --json\`.`,
     );
     out.push(
       `POST ${site}/api/orders with {"order": {sign.message}, "signature": "{signature}", "signatureRecovery": "{signatureRecovery}"}, the last two exactly as baw returned them. It is not listed until this returns {"ok": true}; only then tell the user it is listed. Read views are cached, so a GET right after can still show the old state; the POST's reply is the confirmation.` +

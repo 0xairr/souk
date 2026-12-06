@@ -128,9 +128,11 @@ Deploy: `cd web && npx vercel deploy --prod`. Configuration is in [web/README.md
 ## Safety rules the product follows
 - No wallet connection, QR or pairing code on the site; it never asks for keys or seeds.
 - The agent instructions never skip the person's yes, the wallet preview, or the in-App approval.
-- No token approvals: listing moves the NFT into the market in one transfer; buying sends exact BNB.
+- No unlimited approvals. A listing approves the market for that one token only, never `setApprovalForAll`;
+  a Souk Chest listing moves the chest into the escrow market instead. Buying sends exact BNB.
 - Risk line on every trading action ("NFT prices can go to zero. Souk promises no returns."), and the plan API
   returns warnings the agent must show.
-- Public numbers are real chain data only, and the builders' own wallets are left out of every figure.
+- Analytics (`/stats`) shows real chain data only, and leaves the builders' own wallets out of every figure.
+  Collection and token pages list every on-chain sale, the builders' test trades included.
 - No "look up someone's wallet by name" feature; names are only used as the person's own identity or as a
   recipient they choose.
