@@ -10,13 +10,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
   if (!cid || !CID.test(cid) || rest.length > 4 || rest.some((s) => !SEGMENT.test(s) || s === "." || s === "..")) {
     return new Response("Not an IPFS image path", { status: 400 });
   }
-  const gateway = process.env.PINATA_GATEWAY || "ipfs.io";
-  let res: Response;
-  try {
-    res = await fetch(`https://${gateway}/ipfs/${[cid, ...rest].join("/")}`, { signal: AbortSignal.timeout(10_000) });
-  } catch {
-    return new Response("The image gateway did not answer", { status: 504 });
+  // A dedicated Pinata gateway serves only files pinned in its own account, so art pinned elsewhere (or unpinned
+  // here) gets a second try on Pinata's public gateway before Souk shows its placeholder.
+  const gateways = [...new Set([process.env.PINATA_GATEWAY || "ipfs.io", "gateway.pinata.cloud"])];
+  let res: Response | null = null;
+  for (const gateway of gateways) {
+    try {
+      res = await fetch(`https://${gateway}/ipfs/${[cid, ...rest].join("/")}`, { signal: AbortSignal.timeout(10_000) });
+    } catch {
+      res = null;
+    }
+    if (res?.ok) break;
   }
+  if (!res) return new Response("The image gateway did not answer", { status: 504 });
   if (!res.ok) return new Response("Image not found", { status: 404 });
   const type = res.headers.get("content-type") ?? "";
   if (!type.startsWith("image/")) return new Response("Not an image", { status: 415 });
