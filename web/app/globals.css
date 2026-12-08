@@ -2279,6 +2279,18 @@ footer.foot {
 }
 .dd-name b {
   font-weight: 400;
+  display: block;
+  font-size: 1.15em;
+}
+.dd-name small {
+  display: block;
+  margin-top: 3px;
+  font: 11.5px/1.4 var(--mono);
+  color: var(--ink2);
+}
+.dd-unv {
+  font: inherit;
+  color: var(--red);
 }
 .dd-val {
   margin-top: 14px;
@@ -2322,8 +2334,7 @@ footer.foot {
   font-size: 12px;
   color: var(--fg2);
 }
-.dd-fine .dd-warn {
-  display: inline;
+.dd-fine.dd-warn {
   color: var(--warn);
 }
 .dd-take {
@@ -2427,20 +2438,13 @@ footer.foot {
   }
 }
 
-/* the terms: plain fine print, not cards */
+/* the terms: one line of fine print */
 .dd-terms {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px 36px;
   border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 22px 0;
+  padding-top: 16px;
   font-size: 12px;
   color: var(--fg2);
-}
-.dd-terms b {
-  color: var(--fg);
-  font-weight: 500;
+  max-width: 90ch;
 }
 
 /* the book */
@@ -2578,12 +2582,6 @@ footer.foot {
   font: italic 16px/1.25 var(--serif);
   color: var(--ink);
 }
-.dd-note span {
-  display: block;
-  font: 11px/1.4 var(--mono);
-  font-style: normal;
-  color: var(--ink3);
-}
 .dd-tag .lk {
   margin-top: 6px;
   width: max-content;
@@ -2603,11 +2601,8 @@ footer.foot {
 .dd--form:hover .dd-r {
   transform: none;
 }
-.dd-hint {
-  font-size: 12px;
-  color: var(--ink2);
+.dd--form .dd-no {
   margin-bottom: 18px;
-  max-width: 44ch;
 }
 .dd--form .inp {
   background: rgba(255, 255, 255, 0.35);

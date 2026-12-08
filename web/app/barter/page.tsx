@@ -2,7 +2,7 @@ import Link from "next/link";
 import { isAddress, type Address } from "viem";
 import { BarterCard, BlankDeed, collName } from "@/components/BarterCard";
 import { NftImage } from "@/components/NftImage";
-import { BARTER_RISK, WBNB_TOPUP_NOTE, type OfferType } from "@/lib/barter/core";
+import type { OfferType } from "@/lib/barter/core";
 import type { OfferStatus } from "@/lib/barter/indexer";
 import { offersView, signalsView } from "@/lib/barter/readApi";
 import { barterConfig } from "@/lib/barter/server";
@@ -28,7 +28,7 @@ function Hero({ children }: { children: React.ReactNode }) {
           <br />
           for <em>NFT.</em>
         </h1>
-        <p className="lede">Put any NFT on BNB Chain up for someone else&apos;s. Both sides move in one transaction, or nothing moves.</p>
+        <p className="lede">Your NFT for theirs. Both move at once, or nothing moves.</p>
         <div className="ctas">
           <Link className="btn btn-a" href="/barter/new">
             Write an offer
@@ -74,7 +74,7 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
           <>
             <BarterCard o={top} hero />
             <p className="dd-cap">
-              The newest open offer. <a className="lk" href={`#offer-${top.id}`}>Take it below</a>
+              <a className="lk" href={`#offer-${top.id}`}>Newest offer</a>
             </p>
           </>
         ) : (
@@ -82,14 +82,7 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
         )}
       </Hero>
 
-      <div className="dd-terms">
-        <p>
-          <b>How it settles.</b> Both sides hold an Agent ID. The taker&apos;s agent sends one transaction; Souk Barter checks
-          both halves and moves everything straight between the two wallets. It never holds anything itself.
-        </p>
-        <p>{WBNB_TOPUP_NOTE}</p>
-        <p>{BARTER_RISK}</p>
-      </div>
+      <p className="dd-terms">Both sides hold an Agent ID. Souk never holds your NFTs or WBNB. NFT prices can go to zero and a swap can&apos;t be undone.</p>
 
       <section className="dd-book-sec">
         <h2>The book</h2>
@@ -119,11 +112,9 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
 
         {offers.length === 0 ? (
           <div className="dd-empty">
-            <p>
-              No {status} offers{type || collection ? " match that" : " yet"}.
-            </p>
+            <p>No {status} offers{type || collection ? " match that" : " yet"}.</p>
             <Link className="btn btn-a sm" href="/barter/new">
-              Write the first
+              Write one
             </Link>
           </div>
         ) : (
@@ -139,9 +130,9 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
         <h2>
           Open to <em>offers</em>
         </h2>
-        <p className="lede">Owners hang a tag on an NFT they would trade. Write them an offer only they can take.</p>
+        <p className="lede">NFTs their owners would trade.</p>
         {signals.length === 0 ? (
-          <p className="empty">No tags up yet. Ask your agent to post one for an NFT you hold.</p>
+          <p className="empty">None yet.</p>
         ) : (
           <ul className="dd-tags">
             {signals.map((s) => (
@@ -151,19 +142,12 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
                 </span>
                 <div className="dd-tag-body">
                   <p className="dd-name">
-                    <b>{collName(s.item)}</b> #{s.item.tokenId}
+                    <b>#{s.item.tokenId}</b>
+                    <small>{s.item.collectionKind === "verified" ? collName(s.item) : short(s.item.collection)}</small>
                   </p>
-                  <p className="dd-by">by {s.makerHandle ? `${s.makerHandle}.ai` : short(s.maker)}</p>
-                  {s.note && (
-                    <p className="dd-note">
-                      “{s.note}” <span>written by the owner</span>
-                    </p>
-                  )}
-                  <p className="dd-by">
-                    {s.offersReceived.length} offer{s.offersReceived.length === 1 ? "" : "s"} so far
-                  </p>
+                  {s.note && <p className="dd-note">“{s.note}”</p>}
                   <Link className="lk" href={`/barter/new?taker=${s.maker}&wantCollection=${s.item.collection}&wantToken=${s.item.tokenId}`}>
-                    Write them an offer
+                    Make an offer
                   </Link>
                 </div>
               </li>

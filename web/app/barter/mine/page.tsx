@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { isAddress, type Address } from "viem";
 import { BarterCard } from "@/components/BarterCard";
 import { AgentPrompt } from "@/components/AgentPrompt";
-import { BARTER_RISK } from "@/lib/barter/core";
 import { barterPrompt } from "@/lib/barter/docs";
 import { forWalletView } from "@/lib/barter/readApi";
 import { barterConfig } from "@/lib/barter/server";
@@ -18,13 +16,11 @@ export default async function MineBarterPage({ searchParams }: { searchParams: P
   return (
     <div className="wrap pg stack">
       <div className="page-head">
-        <h1>Offers for my NFTs</h1>
-        <p className="lede">
-          Paste your Agentic Wallet address (your agent can tell you: <code>baw wallet address</code>). Souk shows offers
-          made to that wallet, offers for NFTs it holds, and the offers it made.
-        </p>
+        <h1>
+          My <em>swaps</em>
+        </h1>
+        <p className="lede">Paste your wallet address. Your agent can tell you it.</p>
       </div>
-      <p className="risk">{BARTER_RISK}</p>
       <form className="bx-filters" method="get">
         <label className="field">
           <span>Wallet address</span>
@@ -53,10 +49,6 @@ export default async function MineBarterPage({ searchParams }: { searchParams: P
             ))
           )}
           <AgentPrompt title="Cancel all my swap offers" prompt={barterPrompt("Revoke all my swap offers", "revoke-all-swaps", {})} />
-          <p className="note">
-            Want offers for a particular NFT? <Link href="/barter">Post it as open to offers</Link> through your agent:
-            the open-to-offers action in <a href="/skill.md">skill.md</a>.
-          </p>
         </>
       )}
     </div>

@@ -1,5 +1,4 @@
 import { BarterForm } from "@/components/BarterForm";
-import { APPROVE_NOTE, BARTER_RISK, WBNB_TOPUP_NOTE } from "@/lib/barter/core";
 import { isAddress } from "viem";
 
 export const metadata = { title: "Write a swap offer on Souk Barter" };
@@ -18,22 +17,14 @@ export default async function NewBarterPage({ searchParams }: { searchParams: Pr
         <h1>
           Write a swap <em>offer</em>
         </h1>
-        <p className="lede">Fill in both halves. Any NFT on BNB Chain works on either side. Your agent shows you the whole offer and sends nothing until you say yes.</p>
-        {taker && initialWant && <p className="note">Answering an open-to-offers tag: the NFT you want and the one wallet that may take it are filled in.</p>}
+        <p className="lede">Any NFT on BNB Chain. Your agent sends nothing until you say yes.</p>
+        {taker && initialWant && <p className="note">Filled in from their tag.</p>}
       </div>
       <BarterForm initialTaker={taker} initialWant={initialWant} />
-      <div className="dd-terms">
-        <p>{APPROVE_NOTE}</p>
-        <p>{WBNB_TOPUP_NOTE}</p>
-        <p>{BARTER_RISK}</p>
-        <p>
-          Don&apos;t know your token numbers? Ask your agent &quot;what NFTs do I hold?&quot;. It can use Souk&apos;s{" "}
-          <a className="lk" href="/agents">
-            holdings API
-          </a>{" "}
-          or BscScan.
-        </p>
-      </div>
+      <p className="dd-terms">
+        You approve each NFT on its own, never a whole collection. WBNB stays in your wallet until the swap. NFT prices can go
+        to zero and a swap can&apos;t be undone.
+      </p>
     </div>
   );
 }

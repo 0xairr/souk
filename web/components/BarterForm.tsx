@@ -80,20 +80,18 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
         <div className="dd-sheet">
           <div className="dd-half dd-l">
             <h2 className="dd-no">You give</h2>
-            <p className="dd-hint">NFTs in your wallet. They stay there until someone takes the swap.</p>
             <Rows rows={give} setRows={setGive} allowAny={false} side="You give" />
             <label className="field dd-plus">
               <span>Plus WBNB from you</span>
-              <input className="inp" value={giveBnb} onChange={(e) => setGiveBnb(e.target.value.trim())} placeholder="optional, e.g. 0.05" inputMode="decimal" />
+              <input className="inp" value={giveBnb} onChange={(e) => setGiveBnb(e.target.value.trim())} placeholder="0" inputMode="decimal" />
             </label>
           </div>
           <div className="dd-half dd-r">
             <h2 className="dd-no">You want</h2>
-            <p className="dd-hint">Exact tokens, or tick &quot;any token&quot; to take any one of a collection.</p>
             <Rows rows={want} setRows={setWant} allowAny side="You want" />
             <label className="field dd-plus">
               <span>Plus WBNB to you</span>
-              <input className="inp" value={wantBnb} onChange={(e) => setWantBnb(e.target.value.trim())} placeholder="optional, e.g. 0.05" inputMode="decimal" />
+              <input className="inp" value={wantBnb} onChange={(e) => setWantBnb(e.target.value.trim())} placeholder="0" inputMode="decimal" />
             </label>
           </div>
           <span key={ready ? "r" : "d"} className={`dd-stamp ${ready ? "is-open" : "is-draft"}`}>
@@ -104,8 +102,8 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
 
       <div className="dd-foot">
         <label className="field">
-          <span>Only this wallet may take it</span>
-          <input className="inp" value={taker} onChange={(e) => setTaker(e.target.value.trim())} placeholder="optional: 0x…, or empty for any Agent ID holder" spellCheck={false} />
+          <span>Who can take it</span>
+          <input className="inp" value={taker} onChange={(e) => setTaker(e.target.value.trim())} placeholder="anyone (or 0x…)" spellCheck={false} />
         </label>
         <label className="field">
           <span>Days open</span>
@@ -114,10 +112,10 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
       </div>
 
       {ready ? (
-        <AgentPrompt title="Sign it through your agent" prompt={sentence} />
+        <AgentPrompt title="Send it with your agent" prompt={sentence} />
       ) : (
         <ul className={`dd-problems${touched ? "" : " is-quiet"}`}>
-          {touched ? problems.map((p) => <li key={p}>{p}</li>) : <li>Fill in both halves and your agent&apos;s sentence appears here.</li>}
+          {touched ? problems.map((p) => <li key={p}>{p}</li>) : <li>Fill in both halves.</li>}
         </ul>
       )}
     </form>
