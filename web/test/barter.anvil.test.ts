@@ -256,6 +256,16 @@ describe.skipIf(!CAN_RUN)("Souk Barter plans, sent for real on anvil", () => {
     await run(ALICE, c);
   });
 
+  it("Souk's own collections are named by Souk and don't get the not-verified warning", async () => {
+    const own: BarterCtx = { ...ctx, soukLabel: async (c) => (c === B ? "Souk Chests" : null) };
+    const r = await planBarter(own, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:6`, days: "3" }));
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    if (!r.ok) return;
+    expect(r.summary).toContain("You get: Souk Chests #6");
+    expect(r.warnings.join(" ")).not.toMatch(/not verified by Souk/);
+    expect(r.untrustedNames ?? {}).not.toHaveProperty(B);
+  });
+
   it("revoke-all-swaps then reclaim-swap (anyone) just closes the record", async () => {
     await run(ALICE, await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:4`, want: `${B}:*` })));
     const rv = await planBarter(ctx, "revoke-all-swaps", q({ from: ALICE }));

@@ -1327,7 +1327,7 @@ a.who:hover {
   height: 100%;
   background: var(--amber);
   transform-origin: left;
-  animation: grow 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: grow 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .bone .meter i {
   background: var(--red);
@@ -2408,14 +2408,14 @@ footer.foot {
 }
 @media (prefers-reduced-motion: no-preference) {
   .dd--hero .dd-l {
-    animation: dd-in-l 0.9s 0.15s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation: dd-in-l 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
   }
   .dd--hero .dd-r {
-    animation: dd-in-r 0.9s 0.15s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation: dd-in-r 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
   }
   .dd--hero .dd-stamp,
   .dd--form .dd-stamp {
-    animation: dd-stamp 0.32s 1s cubic-bezier(0.3, 0, 0.6, 1) both;
+    animation: dd-stamp 0.32s 0.45s cubic-bezier(0.3, 0, 0.6, 1) both;
   }
   .dd--form .dd-stamp {
     animation-delay: 0s;
@@ -2449,7 +2449,8 @@ footer.foot {
 
 /* the book */
 .dd-book-sec,
-.dd-tags-sec {
+.dd-tags-sec,
+.dd-act-sec {
   margin-top: clamp(56px, 7vw, 96px);
 }
 .dd-say {
@@ -2764,5 +2765,52 @@ footer.foot {
   }
   .dd-tag {
     flex-basis: 270px;
+  }
+}
+
+/* ---------- swap activity ---------- */
+.dd-act-sec .tbl td {
+  vertical-align: top;
+}
+.dd-test {
+  color: var(--fg2);
+  font-size: 11px;
+}
+
+/* ---------- page loading (shown the instant a link is tapped) ---------- */
+.pg-loading {
+  padding-top: clamp(28px, 5vw, 56px);
+  padding-bottom: 80px;
+}
+.sk {
+  display: block;
+  background: var(--line);
+}
+.sk-h {
+  width: min(320px, 70%);
+  height: 44px;
+}
+.sk-l {
+  width: min(220px, 50%);
+  height: 14px;
+  margin-top: 14px;
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 20px;
+  margin-top: 40px;
+}
+.sk-grid .sk {
+  aspect-ratio: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pg-loading .sk {
+    animation: sk-pulse 1.2s ease-in-out infinite;
+  }
+}
+@keyframes sk-pulse {
+  50% {
+    opacity: 0.45;
   }
 }

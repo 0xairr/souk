@@ -1,5 +1,7 @@
 // Server-only wiring for Souk Barter: the plan context and the cached state read, built on the site's reader context.
 import "server-only";
+import type { Address } from "viem";
+import { collectionLabel } from "../data";
 import { readerCtx } from "../server";
 import { loadBarterConfig } from "./config";
 import { barterState, readState } from "./indexer";
@@ -26,7 +28,17 @@ export function barterCtx(): BarterCtx | null {
     barter: cfg.barter,
     registry: r.registry,
     verified: r.verified,
+    soukLabel,
     events,
     offer: (id: bigint) => readState(r.client, cfg.barter, r.registry, id),
   };
+}
+
+/** Souk's own name for its chests and drops. A drop's name is its creator's, so a drop is named by address and creator. */
+async function soukLabel(c: Address): Promise<string | null> {
+  const chests = readerCtx().chests;
+  if (chests && c.toLowerCase() === chests.toLowerCase()) return "Souk Chests"; // by address: a drop can call itself anything
+  const l = await collectionLabel(c);
+  if (l?.kind !== "drop") return null;
+  return `the Souk drop at ${c}${l.creatorHandle ? ` (by ${l.creatorHandle}.ai)` : ""}`;
 }

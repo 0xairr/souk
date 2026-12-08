@@ -56,6 +56,11 @@ export type BarterCtx = {
   /** WBNB address (BSC mainnet unless a test chain overrides it). */
   wbnb?: Address;
   verified: { address: Address; name: string }[];
+  /**
+   * How Souk names a collection it made itself (Souk Chests, a Souk drop), or null. Never the creator's chosen name, so
+   * it is safe in a summary. Such collections don't get the not-verified warning.
+   */
+  soukLabel?: (collection: Address) => Promise<string | null>;
   /** All Souk Barter events so far (the read API's cached scan). */
   events: () => Promise<BarterEvents>;
   /** Just one offer, read fresh from state (not limited by the book's size cap). Defaults to searching events(). */
@@ -306,6 +311,11 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
       const v = ctx.verified.find((x) => x.address === c);
       if (v) {
         names.set(c, v.name);
+        continue;
+      }
+      const own = await ctx.soukLabel?.(c);
+      if (own) {
+        names.set(c, own);
         continue;
       }
       anyUnverified = true;

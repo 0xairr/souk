@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // set-price showed the old price that long). Wallet-specific routes (/api/plan, /api/holdings, uploads, cron)
 // are never cached.
 const EDGE = [{ key: "Vercel-CDN-Cache-Control", value: "max-age=10" }];
-const PUBLIC = ["/", "/market", "/drops", "/drops/:path*", "/c/:path*", "/shop/:path*", "/agents", "/judges", "/sell", "/create", "/campaign", "/stats", "/skill.md", "/llms.txt", "/api/listings", "/api/drops", "/api/collections", "/api/offers", "/api/campaign"];
+const PUBLIC = ["/", "/market", "/barter", "/drops", "/drops/:path*", "/c/:path*", "/shop/:path*", "/agents", "/judges", "/sell", "/create", "/campaign", "/stats", "/skill.md", "/llms.txt", "/api/listings", "/api/drops", "/api/collections", "/api/offers", "/api/campaign"];
 
 const nextConfig: NextConfig = {
   async headers() {

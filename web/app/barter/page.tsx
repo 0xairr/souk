@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { isAddress, type Address } from "viem";
-import { BarterCard, BlankDeed, collName } from "@/components/BarterCard";
+import { formatEther, isAddress, type Address } from "viem";
+import { AiName } from "@/components/AiName";
+import { BarterCard, BlankDeed, collName, itemName, type BarterCardOffer } from "@/components/BarterCard";
 import { NftImage } from "@/components/NftImage";
 import type { OfferType } from "@/lib/barter/core";
 import type { OfferStatus } from "@/lib/barter/indexer";
 import { offersView, signalsView } from "@/lib/barter/readApi";
 import { barterConfig } from "@/lib/barter/server";
-import { short } from "@/lib/data";
+import { loadConfig } from "@/lib/config";
+import { ago, short } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Swap NFTs on Souk Barter" };
@@ -18,6 +20,69 @@ const TYPES: { v: OfferType | ""; l: string }[] = [
   { v: "targeted", l: "one named wallet" },
 ];
 const STATUSES: OfferStatus[] = ["open", "stale", "filled", "cancelled", "expired", "revoked"];
+
+/** One side of a swap in a line of text: its NFTs, plus any WBNB. */
+function side(items: BarterCardOffer["give"], wei: string) {
+  const w = BigInt(wei);
+  return items.map(itemName).join(", ") + (w > 0n ? ` + ${formatEther(w)} WBNB` : "");
+}
+
+/** What happened on Souk Barter, newest first: offers made, swaps done, offers cancelled. Read from contract state. */
+function Activity({ all }: { all: BarterCardOffer[] }) {
+  const own = loadConfig().ownWallets;
+  const rows = all
+    .flatMap((o) => [
+      { at: o.createdAt, what: "Offered", o },
+      ...(o.settledAt && (o.status === "filled" || o.status === "cancelled") ? [{ at: o.settledAt, what: o.status === "filled" ? "Swapped" : "Cancelled", o }] : []),
+    ])
+    .sort((a, b) => Number(b.at) - Number(a.at))
+    .slice(0, 12);
+  return (
+    <section className="dd-act-sec" aria-labelledby="activity">
+      <h2 id="activity">Activity</h2>
+      {rows.length === 0 ? (
+        <p className="empty">Nothing yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>What</th>
+                <th>Swap</th>
+                <th>Who</th>
+                <th className="num">When</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ at, what, o }) => {
+                const test = own.has(o.maker.toLowerCase()) || (!!o.filler && own.has(o.filler.toLowerCase()));
+                return (
+                  <tr key={`${o.id}:${what}`}>
+                    <td>
+                      <a className="lk" href={`/barter?status=${o.status}#offer-${o.id}`}>{`${what} #${o.id}`}</a>
+                    </td>
+                    <td>{`${side(o.give, o.giveValueWei)} for ${side(o.want, o.wantValueWei)}`}</td>
+                    <td>
+                      <AiName handle={o.makerHandle} address={o.maker} />
+                      {what === "Swapped" && o.filler && (
+                        <>
+                          {" with "}
+                          <AiName handle={o.fillerHandle} address={o.filler} />
+                        </>
+                      )}
+                      {test && <small className="dd-test"> team test</small>}
+                    </td>
+                    <td className="num">{ago(BigInt(at))}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function Hero({ children }: { children: React.ReactNode }) {
   return (
@@ -60,10 +125,11 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
       </div>
     );
   }
-  const [offers, signals, newest] = await Promise.all([
+  const [offers, signals, newest, all] = await Promise.all([
     offersView({ status, type, collection }),
     signalsView({ collection }),
     status === "open" && !type && !collection ? null : offersView({ status: "open" }),
+    offersView({ status: "all" }),
   ]);
   const top = (newest ?? offers).find((o) => o.status === "open");
 
@@ -155,6 +221,8 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
           </ul>
         )}
       </section>
+
+      <Activity all={all} />
     </div>
   );
 }
