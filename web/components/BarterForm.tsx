@@ -9,36 +9,40 @@ const INT = /^\d{1,78}$/;
 const BNB = /^\d{1,12}(\.\d{1,18})?$/;
 const empty = (): Row => ({ collection: "", tokenId: "", any: false });
 
-function Rows({ title, rows, setRows, allowAny }: { title: string; rows: Row[]; setRows: (r: Row[]) => void; allowAny: boolean }) {
+function Rows({ rows, setRows, allowAny, side }: { rows: Row[]; setRows: (r: Row[]) => void; allowAny: boolean; side: string }) {
+  const set = (i: number, p: Partial<Row>) => setRows(rows.map((x, k) => (k === i ? { ...x, ...p } : x)));
   return (
-    <fieldset className="bx-set">
-      <legend>{title}</legend>
+    <ul className="dd-rows">
       {rows.map((r, i) => (
-        <div key={i} className="bx-row">
-          <input className="inp" aria-label="Collection address" placeholder="Collection 0x…" value={r.collection} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, collection: e.target.value.trim() } : x)))} />
-          <input className="inp" aria-label="Token number" placeholder={r.any ? "any" : "Token #"} disabled={r.any} value={r.any ? "" : r.tokenId} inputMode="numeric" onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, tokenId: e.target.value.trim() } : x)))} />
-          {allowAny && (
-            <label className="bx-any-pick">
-              <input type="checkbox" checked={r.any} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, any: e.target.checked } : x)))} /> any token
-            </label>
-          )}
-          {rows.length > 1 && (
-            <button type="button" className="btn btn-o sm" onClick={() => setRows(rows.filter((_, k) => k !== i))}>
-              Remove
-            </button>
-          )}
-        </div>
+        <li key={i} className="dd-row">
+          <input className="inp" aria-label={`${side}: collection address ${i + 1}`} placeholder="Collection 0x…" value={r.collection} spellCheck={false} onChange={(e) => set(i, { collection: e.target.value.trim() })} />
+          <div className="dd-row-b">
+            <input className="inp" aria-label={`${side}: token number ${i + 1}`} placeholder={r.any ? "any token" : "Token #"} disabled={r.any} value={r.any ? "" : r.tokenId} inputMode="numeric" onChange={(e) => set(i, { tokenId: e.target.value.trim() })} />
+            {allowAny && (
+              <label className="dd-check">
+                <input type="checkbox" checked={r.any} onChange={(e) => set(i, { any: e.target.checked })} /> any token
+              </label>
+            )}
+            {rows.length > 1 && (
+              <button type="button" className="dd-x" onClick={() => setRows(rows.filter((_, k) => k !== i))}>
+                Remove
+              </button>
+            )}
+          </div>
+        </li>
       ))}
       {rows.length < 8 && (
-        <button type="button" className="btn btn-o sm" onClick={() => setRows([...rows, empty()])}>
-          Add another NFT
-        </button>
+        <li>
+          <button type="button" className="dd-add" onClick={() => setRows([...rows, empty()])}>
+            + another NFT
+          </button>
+        </li>
       )}
-    </fieldset>
+    </ul>
   );
 }
 
-/** Builds the offer-swap sentence for your agent. Nothing here talks to a wallet; the agent gets the plan from Souk. */
+/** A blank deed to fill in. It writes the offer-swap sentence for your agent; nothing here talks to a wallet. */
 export function BarterForm({ initialTaker, initialWant }: { initialTaker?: string; initialWant?: { collection: string; tokenId: string } }) {
   const [give, setGive] = useState<Row[]>([empty()]);
   const [want, setWant] = useState<Row[]>([initialWant ? { ...initialWant, any: false } : empty()]);
@@ -58,6 +62,8 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
     if (wantBnb && !BNB.test(wantBnb)) p.push("WBNB you ask for must be an amount like 0.05.");
     return p;
   }, [give, want, taker, days, giveBnb, wantBnb]);
+  const ready = problems.length === 0;
+  const touched = [...give, ...want].some((r) => r.collection || r.tokenId) || !!(giveBnb || wantBnb);
 
   const sentence = barterPrompt("Make this swap offer", "offer-swap", {
     give: give.map((r) => `${r.collection.toLowerCase()}:${r.tokenId}`).join(","),
@@ -69,29 +75,50 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
   });
 
   return (
-    <form className="stack" onSubmit={(e) => e.preventDefault()}>
-      <Rows title="You give (NFTs in your wallet)" rows={give} setRows={setGive} allowAny={false} />
-      <label className="field bx-field">
-        <span>WBNB you add (optional; stays in your wallet, pulled only at the swap)</span>
-        <input className="inp" value={giveBnb} onChange={(e) => setGiveBnb(e.target.value.trim())} placeholder="0" inputMode="decimal" />
-      </label>
-      <Rows title="You want" rows={want} setRows={setWant} allowAny />
-      <label className="field bx-field">
-        <span>WBNB you ask the other side to add (optional; paid to you at the swap)</span>
-        <input className="inp" value={wantBnb} onChange={(e) => setWantBnb(e.target.value.trim())} placeholder="0" inputMode="decimal" />
-      </label>
-      <label className="field bx-field">
-        <span>Only this wallet may accept (optional)</span>
-        <input className="inp" value={taker} onChange={(e) => setTaker(e.target.value.trim())} placeholder="0x… or empty for any Agent ID holder" />
-      </label>
-      <label className="field bx-field">
-        <span>Days the offer stays open (1 to 90)</span>
-        <input className="inp" value={days} onChange={(e) => setDays(e.target.value.trim())} inputMode="numeric" />
-      </label>
-      {problems.length > 0 ? (
-        <ul className="bx-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+    <form className="dd-form" onSubmit={(e) => e.preventDefault()}>
+      <div className="dd dd--form">
+        <div className="dd-sheet">
+          <div className="dd-half dd-l">
+            <h2 className="dd-no">You give</h2>
+            <p className="dd-hint">NFTs in your wallet. They stay there until someone takes the swap.</p>
+            <Rows rows={give} setRows={setGive} allowAny={false} side="You give" />
+            <label className="field dd-plus">
+              <span>Plus WBNB from you</span>
+              <input className="inp" value={giveBnb} onChange={(e) => setGiveBnb(e.target.value.trim())} placeholder="optional, e.g. 0.05" inputMode="decimal" />
+            </label>
+          </div>
+          <div className="dd-half dd-r">
+            <h2 className="dd-no">You want</h2>
+            <p className="dd-hint">Exact tokens, or tick &quot;any token&quot; to take any one of a collection.</p>
+            <Rows rows={want} setRows={setWant} allowAny side="You want" />
+            <label className="field dd-plus">
+              <span>Plus WBNB to you</span>
+              <input className="inp" value={wantBnb} onChange={(e) => setWantBnb(e.target.value.trim())} placeholder="optional, e.g. 0.05" inputMode="decimal" />
+            </label>
+          </div>
+          <span key={ready ? "r" : "d"} className={`dd-stamp ${ready ? "is-open" : "is-draft"}`}>
+            {ready ? "Ready" : "Draft"}
+          </span>
+        </div>
+      </div>
+
+      <div className="dd-foot">
+        <label className="field">
+          <span>Only this wallet may take it</span>
+          <input className="inp" value={taker} onChange={(e) => setTaker(e.target.value.trim())} placeholder="optional: 0x…, or empty for any Agent ID holder" spellCheck={false} />
+        </label>
+        <label className="field">
+          <span>Days open</span>
+          <input className="inp" value={days} onChange={(e) => setDays(e.target.value.trim())} inputMode="numeric" />
+        </label>
+      </div>
+
+      {ready ? (
+        <AgentPrompt title="Sign it through your agent" prompt={sentence} />
       ) : (
-        <AgentPrompt title="Give this to your agent" prompt={sentence} />
+        <ul className={`dd-problems${touched ? "" : " is-quiet"}`}>
+          {touched ? problems.map((p) => <li key={p}>{p}</li>) : <li>Fill in both halves and your agent&apos;s sentence appears here.</li>}
+        </ul>
       )}
     </form>
   );
