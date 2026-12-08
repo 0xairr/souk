@@ -1,5 +1,6 @@
 // The agent-facing documents (llms.txt, skill.md) and the action reference the /agents page shows.
 import { PLAN_ACTIONS, RISK_WARNING, type PlanAction } from "./plan";
+import { barterLlmsSection, barterSkillSection } from "./barter/docs";
 
 export const ACTION_DOCS: Record<PlanAction, { params: string; does: string }> = {
   list: { params: "collection, tokenId (optional for Souk Chests: a Common chest the wallet holds is picked; Rare and Legendary only by number), price (BNB), reservedFor (optional .ai name)", does: "List an NFT you own. Souk Chests move into the market until sold or cancelled; every other collection stays in your wallet and needs a signature as well as the transaction (see Signed listings)" },
@@ -30,6 +31,7 @@ export type DocsCtx = {
   launchpadV1?: string;
   launchpadV2?: string;
   genesis?: string;
+  barter?: string;
 };
 
 // Placeholders are {braces}, never <angle brackets>: a tester's fetcher read the text as HTML and deleted
@@ -63,8 +65,14 @@ const CONTRACTS = (d: DocsCtx) =>
     ...(d.launchpadV2 ? [launchpadLine(d.launchpadV2, "retired; its drops still trade")] : []),
     ...(d.launchpadV1 ? [launchpadLine(d.launchpadV1, "retired; its drops still trade")] : []),
     ...(d.genesis ? [`- Souk Genesis drop: ${d.genesis}`] : []),
+    ...(d.barter
+      ? [
+          `- SoukBarter (swaps): ${d.barter}. NFT-for-NFT swaps between Agent ID holders, with optional WBNB on either side. Holds nothing.`,
+          "- WBNB: 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c. Swap plans wrap BNB here and approve Souk Barter for an exact amount when an offer adds WBNB.",
+        ]
+      : []),
     "",
-    "A plan's `tx.to` is always one of these contracts, the collection the action names (approvals, escrow listings, gifts) or the drop it names (mints). If it is anything else, stop and tell the user.",
+    "A plan's `tx.to` (or a swap step's `to`) is always one of these contracts, the collection the action names (approvals, escrow listings, gifts) or the drop it names (mints). If it is anything else, stop and tell the user.",
   ].join("\n");
 
 /** Replaces the escrow-only note in the docs: since SoukMarketV2, only a listed chest leaves the wallet. */
@@ -179,7 +187,7 @@ ${CONTRACTS(d)}
 
 - ${RISK_WARNING}
 - ${LISTING_NOTE}
-
+${d.barter ? `\n${barterLlmsSection({ site: d.site, barter: d.barter })}` : ""}
 More: ${d.site}/skill.md, ${d.site}/stats
 `;
 }
@@ -187,7 +195,7 @@ More: ${d.site}/skill.md, ${d.site}/stats
 export function skillMd(d: DocsCtx): string {
   return `---
 name: souk
-description: Trade NFTs and launch NFT drops on Souk (BNB Chain) for Agent ID holders, using the user's Binance Agentic Wallet through baw contract-call. Use when the user wants to list, buy, offer on, accept offers for, or mint NFTs on Souk, or create a Souk drop.
+description: Trade, swap and launch NFTs on Souk (BNB Chain) for Agent ID holders, using the user's Binance Agentic Wallet through baw contract-call. Use when the user wants to list, buy, offer on, accept offers for, swap, or mint NFTs on Souk, or create a Souk drop.
 ---
 
 # Souk for agents
@@ -236,7 +244,7 @@ ${LAUNCH(d.site)}
 
 - ${RISK_WARNING}
 - ${LISTING_NOTE}
-
+${d.barter ? `\n${barterSkillSection({ site: d.site, barter: d.barter })}` : ""}
 ## Contracts (BSC, open source and verified on BscScan; no owner, no fee)
 
 ${CONTRACTS(d)}

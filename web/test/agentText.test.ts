@@ -10,6 +10,7 @@ const ctx = {
   site: "https://soukagent.xyz",
   market: "0xf6e40c38adc92b76c62806773e8526d0af5fa502",
   marketV2: "0xb410bd24dffebe674a4a375ccf2b74eeced7bbc9",
+  barter: "0x00000000000000000000000000000000000000ba",
   chests: "0xd12144df3b39697e78d822d10dfba6e8a6459bee",
   launchpad: "0x26f74fcf8d58685d88f660b7c839b11a86c054ee",
   launchpadV1: "0x2192a85acf8352444410772e2279cff4d768716b",

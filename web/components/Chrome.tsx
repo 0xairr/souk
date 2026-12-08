@@ -9,6 +9,7 @@ import { ChestIcon, CloseIcon, DropIcon, GridIcon, HomeIcon, PlusIcon } from "./
 
 const NAV = [
   { href: "/market", label: "Market" },
+  { href: "/barter", label: "Swap" },
   { href: "/drops", label: "Drops" },
   { href: "/campaign", label: "Chests" },
   { href: "/create", label: "Create" },

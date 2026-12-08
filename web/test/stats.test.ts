@@ -24,7 +24,20 @@ const empty: StatsInput = {
 
 describe("computeStats", () => {
   it("is all zeros with nothing on-chain", () => {
-    expect(computeStats(empty)).toEqual({ agentIdsActive: 0, traders: 0, minters: 0, trades: 0, volumeWei: 0n, liveListings: 0, drops: 0 });
+    expect(computeStats(empty)).toEqual({
+      agentIdsActive: 0, traders: 0, minters: 0, trades: 0, volumeWei: 0n, liveListings: 0, drops: 0,
+      barterOffers: 0, barterFills: 0, barterAgentIds: 0,
+    });
+  });
+
+  it("counts Souk Barter activity once per person, never our own wallets", () => {
+    const s = computeStats({
+      ...empty,
+      sales: [sale(A, B, 1n)],
+      barter: { offers: 2, fills: 1, rewardFills: 1, uniqueAgentIds: 3, activeAddresses: [A.toUpperCase().replace("0X", "0x"), C, OWN] },
+    });
+    expect(s.agentIdsActive).toBe(3); // A and B from the sale, C from barter; A not twice, OWN never
+    expect(s).toMatchObject({ barterOffers: 2, barterFills: 1, barterAgentIds: 3 });
   });
 
   it("leaves out trades that involve our own wallets", () => {

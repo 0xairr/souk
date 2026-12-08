@@ -13,6 +13,8 @@ import { nameRisk, type CollectionLabel } from "./prompts";
 import { readerCtx } from "./server";
 import { loadConfig } from "./config";
 import { computeStats, type Stats } from "./stats";
+import { computeBarterStats } from "./barter/rewards";
+import { barterConfig, events as barterEvents } from "./barter/server";
 import { isSoukDrop } from "./drops";
 import { computeCampaign } from "./campaign";
 
@@ -249,7 +251,9 @@ export const stats = (): Promise<Stats> =>
     handles.forEach((h, i) => addrs[i] && handleToAddress.set(h, addrs[i]!));
     const ctx = readerCtx();
     const trusted = new Set<string>([...ctx.verified.map((v) => v.address), ...ds.map((d) => d.address), ...(ctx.chests ? [ctx.chests.toLowerCase()] : [])]);
-    return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own: loadConfig().ownWallets, chestMinters: (await campaign())?.chestMinters });
+    const own = loadConfig().ownWallets;
+    const barter = barterConfig() ? computeBarterStats(await barterEvents(), own, trusted) : undefined;
+    return computeStats({ sales: allSales, listings: ls, offers: os, dropMinters: minters, handleToAddress, trusted, own, chestMinters: (await campaign())?.chestMinters, barter });
   });
 
 /** The Souk Chests campaign from chain data: claims, what each person can claim now, and raffle entries. Null until set up. */

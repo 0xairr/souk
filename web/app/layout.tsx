@@ -52,6 +52,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 <h3>Market</h3>
                 <Link href="/market">Market</Link>
                 <Link href="/sell">List an NFT</Link>
+                <Link href="/barter">Swap NFTs</Link>
                 <Link href="/drops">Drops</Link>
                 <Link href="/create">Create a drop</Link>
               </nav>

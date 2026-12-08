@@ -2,6 +2,7 @@
 // (verified hackathon collections and Souk drops), people counted once by address/Agent ID, and our own wallets
 // (SOUK_OWN_WALLETS) left out of every figure.
 import type { Listing, Offer, Sale } from "./chain";
+import type { BarterStats } from "./barter/rewards";
 
 export type StatsInput = {
   sales: Sale[];
@@ -13,6 +14,8 @@ export type StatsInput = {
   own: Set<string>;
   /** wallets that minted or claimed a Souk Chest */
   chestMinters?: string[];
+  /** Souk Barter figures (computeBarterStats, trusted collections only), once the barter contract is deployed. */
+  barter?: BarterStats;
 };
 
 export type Stats = {
@@ -23,6 +26,9 @@ export type Stats = {
   volumeWei: bigint; // total price of those trades
   liveListings: number;
   drops: number;
+  barterOffers: number;
+  barterFills: number;
+  barterAgentIds: number;
 };
 
 export const STAT_NOTES = {
@@ -30,6 +36,9 @@ export const STAT_NOTES = {
   trades: "Sales in verified collections and Souk drops, not counting any with Souk's own wallets. Every sale counts, whatever its price.",
   volume: "The total price of those sales.",
   minters: "Agent ID holders who minted from a Souk drop or minted or claimed a Souk Chest.",
+  barterOffers: "Swap offers made on Souk Barter in verified collections and Souk drops, not counting Souk's own wallets.",
+  barterFills: "Swaps that went through, not counting any with Souk's own wallets.",
+  barterAgentIds: "Agent ID holders who made, filled or asked for a swap offer. Each counts once.",
 } as const;
 
 export function computeStats(i: StatsInput): Stats {
@@ -75,6 +84,8 @@ export function computeStats(i: StatsInput): Stats {
     active.add(lc(a));
   }
 
+  for (const a of i.barter?.activeAddresses ?? []) if (person(a)) active.add(lc(a));
+
   return {
     agentIdsActive: active.size,
     traders: traders.size,
@@ -83,5 +94,8 @@ export function computeStats(i: StatsInput): Stats {
     volumeWei,
     liveListings: liveListings.length,
     drops: [...i.dropMinters.values()].filter((h) => h.length > 0).length, // drops someone has minted from
+    barterOffers: i.barter?.offers ?? 0,
+    barterFills: i.barter?.fills ?? 0,
+    barterAgentIds: i.barter?.uniqueAgentIds ?? 0,
   };
 }
