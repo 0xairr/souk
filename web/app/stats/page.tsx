@@ -5,6 +5,7 @@ import { soukLaunchpadAbi, soukMarketAbi } from "@/lib/abi";
 import { collectionSummaries, trusted } from "@/lib/collections";
 import { loadConfig } from "@/lib/config";
 import { ago, bnb, campaign, collectionLabel, drops, handleOf, sales, stats } from "@/lib/data";
+import { barterConfig } from "@/lib/barter/server";
 import { readerCtx } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ const scan = (a: string) => (
 /** Live numbers read from the contracts. Souk's own wallets are left out of every figure. */
 export default async function StatsPage() {
   const c = loadConfig();
+  const barterCfg = barterConfig();
   const ctx = readerCtx();
   const [st, allDrops, summaries, recentAll, implementation, gifts, chests] = await Promise.all([
     stats(),
@@ -53,7 +55,9 @@ export default async function StatsPage() {
           </div>
           <div>
             <dt className="num">{st.trades.toLocaleString("en")}</dt>
-            <dd>Trades</dd>
+            <dd>
+              Trades<small>and {st.barterFills} swaps</small>
+            </dd>
           </div>
           <div>
             <dt className="num">{bnb(st.volumeWei).replace(" BNB", "")}</dt>
@@ -244,6 +248,7 @@ export default async function StatsPage() {
                   ...(c.marketV2
                     ? [{ name: "Market (signed listings)", does: "Listings that stay in the seller's wallet until sold", power: "Nobody", addr: c.marketV2 }]
                     : []),
+                  ...(barterCfg ? [{ name: "Swap", does: "NFT-for-NFT swaps; holds nothing", power: "Nobody", addr: barterCfg.barter }] : []),
                   { name: "Launchpad", does: "Creates drops", power: "Nobody", addr: c.launchpad },
                   {
                     name: "Drop contract",

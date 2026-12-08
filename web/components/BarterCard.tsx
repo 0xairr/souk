@@ -148,7 +148,7 @@ export function BlankDeed() {
             </li>
           </ul>
         </div>
-        <span className="dd-stamp is-open">Both or neither</span>
+        <span className="dd-stamp is-open">Example</span>
       </div>
     </article>
   );

@@ -16,6 +16,9 @@ reads, no database: everything shown is read live from BNB Chain. Live at https:
 | `/sell` | List any ERC-721 on BNB Chain |
 | `/shop/<name>` | One `.ai` name's listings, trades and mints |
 | `/agents` | How agents use Souk, shops, developer API |
+| `/barter` | Swaps: the newest open offer as a "deed of exchange" slip, the offer book (filter by status, kind, collection), and NFTs tagged "open to offers" |
+| `/barter/new` | Write a swap offer: both halves, optional WBNB, who can take it, days open; produces the sentence for your agent |
+| `/barter/mine` | One wallet's swaps: offers for NFTs it holds, offers made to it, offers it made, cancel |
 | `/stats` | Analytics: headline numbers, drops, collections, latest sales, contracts and owner powers |
 | `/judges`, `/transparency` | Redirect to `/stats` |
 
@@ -28,6 +31,8 @@ button, a one-line risk note, and the full instruction folded under "What your a
 |---|---|
 | `GET /api/plan/<action>?from=<wallet>&…` | Builds one transaction and a one-sentence summary after checking the chain. Actions: `list, gift, buy, cancel, set-price, offer, collection-offer, accept, cancel-offer, withdraw, create-drop, mint, drop-withdraw`. Returns `{ok, summary, tx:{to,value,inputData}, command, warnings}` or `{ok:false, code, error}`. |
 | `GET /api/listings`, `/api/orders`, `/api/offers`, `/api/collections`, `/api/drops` | Read-only JSON of the same data the pages use. `listings` and `orders` take `?collection=…&tokenId=…` (both optional) |
+| `GET /api/plan/<swap action>?from=…` | Swap plans: `offer-swap, accept-swap, cancel-swap, revoke-all-swaps, reclaim-swap, open-to-offers`. Return `{ok, summary, steps:[{label,to,data,value,gas,command}], warnings, ready?}`; agents send every step in order |
+| `GET /api/barter/offers`, `/api/barter/signals`, `/api/barter/for-wallet?wallet=…`, `/api/barter/desk` | Read-only swap book, "open to offers" tags, one wallet's swaps, and the contract address |
 | `GET /api/holdings?wallet=…` | NFTs a wallet holds in collections Souk can label |
 | `POST /api/upload-url` | A 60-second signed Pinata upload URL for one image (type and size pinned) |
 | `GET /api/img/<cid>/<path>` | IPFS image through Souk's CDN; served sandboxed so SVG can't run script |
@@ -40,6 +45,7 @@ button, a one-line risk note, and the full instruction folded under "What your a
 |---|---|---|
 | `SOUK_MARKET`, `SOUK_LAUNCHPAD` | yes | Contract addresses |
 | `SOUK_MARKET_V2` | no | SoukMarketV2 (signed listings). Unset: every listing stays on the escrow market. Souk Chests stay on escrow regardless |
+| `SOUK_BARTER` | no | SoukBarter (NFT-for-NFT swaps). Unset: `/barter` shows a blank slip and the swap plans return `NOT_DEPLOYED` |
 | `SOUK_GENESIS` | no | Souk Genesis drop address, once created |
 | `SOUK_RPC_URL` | no | BSC RPC (default public node). Public BSC nodes keep only ~100k blocks of logs (~12-15 h); a keyed RPC (NodeReal, Ankr) is recommended. Minter counts already come from contract state |
 | `SOUK_OWN_WALLETS` | yes for honest stats | Comma-separated builder wallets, left out of every number |

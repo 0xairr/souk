@@ -1,6 +1,7 @@
 # Souk
 
-An NFT market and launchpad on BNB Chain where every buyer, seller and minter holds an Agent ID (a `.ai` name).
+An NFT market, swap desk and launchpad on BNB Chain where every buyer, seller, swapper and minter holds an Agent ID
+(a `.ai` name).
 People don't connect a wallet to the site: they tell their AI agent what to do, the agent gets the exact
 transaction from Souk, shows them what it does, and sends it from their Binance Agentic Wallet only after they
 say yes.
@@ -36,6 +37,7 @@ Numbers in this file are marked **[verified: how]**, **[self-reported: source]**
         ┌────────────────── BNB Chain (chain id 56) ───────────────────┐
         │ SoukMarket      escrow: chests, offers, gifts; no fee         │
         │ SoukMarketV2    signed listings, NFT stays in wallet; no fee  │
+        │ SoukBarter      NFT-for-NFT swaps, both sides at once; no fee │
         │ SoukChests      chest campaign: free mint, earned claims      │
         │ SoukLaunchpad v3  creates drops (EIP-1167 clones of SoukDrop) │
         │ SoukDrop        one collection: GTD → FCFS → public phases    │
@@ -53,6 +55,8 @@ the person's own wallet simulates and sends it.
 - **Sell to a name:** a listing can be reserved so only one `.ai` name can buy it.
 - **Both sides, at the moment of sale:** a signed listing checks the seller's and the buyer's Agent IDs when it
   fills, not when it was signed, so a listing dies with its seller's Agent ID.
+- **Swaps between two Agent IDs:** both the maker and the taker of a swap must hold an Agent ID, checked when the
+  offer is made and again when it fills. An offer can be reserved for one wallet.
 - **A shop per name:** `/shop/<name>` shows a person's listings, trades and mints.
 
 ## Live deployment (BNB Chain mainnet)
@@ -61,6 +65,7 @@ the person's own wallet simulates and sends it.
 |---|---|---|
 | SoukMarket (escrow) | current | [`0xF6e40C38adc92b76C62806773e8526d0Af5fa502`](https://bscscan.com/address/0xF6e40C38adc92b76C62806773e8526d0Af5fa502) |
 | SoukMarketV2 (signed listings) | **current**, beside SoukMarket | [`0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9`](https://bscscan.com/address/0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9) |
+| SoukBarter (swaps) | **current** | [`0xd0656a20978d556F2422Cc178b32ff29Fe98B45B`](https://bscscan.com/address/0xd0656a20978d556F2422Cc178b32ff29Fe98B45B) |
 | SoukChests | current | [`0xD12144Df3b39697E78D822D10dFba6e8a6459bEe`](https://bscscan.com/address/0xD12144Df3b39697E78D822D10dFba6e8a6459bEe) |
 | SoukLaunchpad **v3** | **current** | [`0x26F74fCf8D58685D88F660b7c839B11A86c054ee`](https://bscscan.com/address/0x26F74fCf8D58685D88F660b7c839B11A86c054ee) |
 | SoukDrop **v3** (implementation) | **current** | [`0x79b727071F583a9AE657d9CFe0aC7ca460436EA6`](https://bscscan.com/address/0x79b727071F583a9AE657d9CFe0aC7ca460436EA6) |
@@ -81,7 +86,13 @@ are verified on BscScan [verified: `forge verify-contract`, "Pass - Verified"]. 
 `0xbe388bcb4102817be668acd18adf23fbe7a94ad6` (50 IPFS-folder lanterns with GTD and FCFS phases). Souk Genesis
 is not created yet.
 
-**Owner powers:** both markets and the launchpad have no owner (no admin, pause, fee or upgrade). SoukChests'
+SoukBarter was deployed 2026-12-09 (block 138209368) after an independent audit whose attack tests are kept in
+`contracts/test/Barter.audit.t.sol`, and is verified on BscScan [verified: `forge verify-contract`; `registry()` and
+`wbnb()` read back on mainnet]. Swaps: any ERC-721, 1-8 NFTs a side, optional WBNB on either side, both bundles
+move in one transaction or nothing moves. A full swap was run on a mainnet fork; not yet run on mainnet, because it
+needs a second person.
+
+**Owner powers:** both markets, SoukBarter and the launchpad have no owner (no admin, pause, fee or upgrade). SoukChests'
 creator had one power, minting the 10 team chests once before the public mint, and it is used
 [verified: `teamMinted()` returns true]. A drop's creator can
 only edit its list, end the mint early (never before or during GTD), and withdraw proceeds. The website can hide
@@ -91,7 +102,7 @@ a drop from its own pages and unpin art it uploaded; that never touches tokens. 
 ## Repository
 
 ```
-contracts/   Foundry: SoukMarket, SoukLaunchpad, SoukDrop, tests, deploy + CREATE2 scripts
+contracts/   Foundry: SoukMarket(V2), SoukBarter, SoukLaunchpad, SoukDrop, SoukChests, tests, deploy + CREATE2 scripts
 web/         Next.js 16 site + plan API + agent docs (skill.md / llms.txt), deployed on Vercel
 docs/        research, design spec, plans, live test log
 ```
@@ -103,9 +114,11 @@ docs/        research, design spec, plans, live test log
 
 ## Tests
 
-- Contracts: **101 tests pass** [verified: `forge test --no-match-contract Fork`, 2026-12-03], plus mainnet-fork
-  suites `ForkSoukTest` 7/7 and `Create2KitForkTest` 1/1 [verified: 2026-12-02].
-- Web: **56 unit tests pass** [verified: `npm run test:unit`, 2026-12-03]; typecheck and lint clean.
+- Contracts: **285 tests pass** across 29 suites, including the swap audit's attack tests [verified:
+  `forge test --no-match-contract Fork`, 2026-12-09]. Mainnet-fork suites `ForkSoukTest` 7/7 and
+  `Create2KitForkTest` 1/1 [verified: 2026-12-02].
+- Web: **223 unit tests pass** [verified: `vitest run --project unit`, 2026-12-09]; typecheck clean. The swap
+  flow (offer, take, cancel, the audit's two fixes) also runs against a mainnet fork in `test/barter.anvil.test.ts`.
 - Live on mainnet: create drop (single image and IPFS folder), mint in GTD, FCFS and public phases, list, reprice, cancel, offer, collection offer,
   cancel offers, gift. See the [live test log](docs/testing/2026-12-03-live-tests.md). Not yet tested live:
   buying, accepting an offer and reserved listings, which need a second person (never a second wallet of ours).
