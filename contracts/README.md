@@ -13,6 +13,8 @@ whole collection.
 | `SoukChests` | The chest campaign: one free mint per Agent ID, and chests earned by buying, selling or gifting on `SoukMarket` |
 | `SoukLaunchpad` | Creates drops: each is an EIP-1167 clone of one `SoukDrop` implementation |
 | `SoukDrop` | The drop's ERC-721: mint rules, `.ai`-name allowlists, on-chain metadata with "Minted by <name>.ai" |
+| `SoukBarter` | NFT-for-NFT swaps between Agent ID holders, any ERC-721, 1-8 NFTs a side, optional WBNB on either side. Both bundles move in one transaction or nothing moves |
+| `SoukBids` | Signed WBNB bids on one NFT or a whole collection. In this repo and tested, **not deployed and not used by the site** |
 
 ## Deployed addresses (BSC mainnet)
 
@@ -31,6 +33,7 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 | SoukDrop v2 (implementation) | retired | [`0x5639B136418a81333C6A41A9a5E42734D89f813B`](https://bscscan.com/address/0x5639B136418a81333C6A41A9a5E42734D89f813B) |
 | SoukLaunchpad v1 | retired | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
 | SoukDrop v1 (implementation) | retired | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
+| SoukBarter (swaps) | pending deploy | predicted `0xd0656a20978d556F2422Cc178b32ff29Fe98B45B` (CREATE2, salt `keccak256("souk.barter.v1")`) [inference: `cast create2` and a mainnet `eth_call` of the deploy; not on-chain until the deploy is sent] |
 | Agent ID registry (Binance) | external | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
 | Souk Genesis (drop) | — | not created |
 
@@ -54,6 +57,7 @@ both were added to it on 2026-12-06.
 3. Souk Genesis and every other drop: an EIP-1167 clone of the implementation. On the clone's BscScan
    page use "More Options > Is this a proxy?", which links it to the verified implementation.
 4. `SoukMarketV2`: `forge verify-contract 0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9 src/SoukMarketV2.sol:SoukMarketV2 --chain 56 --constructor-args $(cast abi-encode "constructor(address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F)` (done 2026-12-05, "Pass - Verified").
+5. `SoukBarter`: `forge verify-contract <address> src/SoukBarter.sol:SoukBarter --chain 56 --constructor-args $(cast abi-encode "constructor(address,address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c)`.
 
 ## Flows
 
@@ -118,6 +122,16 @@ A drop created with `revealable = false` can never change its art.
   stuck there permanently, since there is no sweep and no owner to call one; nobody can spend it.
   A seller can retire their own orders for one token (`cancelOrdersUpTo`) and nobody else's.
 - **`SoukLaunchpad`:** none. No owner and no fee.
+- **`SoukBarter`:** none. No owner, admin, pause, fee, proxy, upgrade or collection allowlist. Its constructor
+  fixes the Agent ID registry and WBNB (`0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c`), both immutable. It holds
+  nothing: no NFTs, no WBNB, no BNB, and no function is payable. `fill()` is the only function that moves
+  anything, and only what an offer its maker created describes: each NFT moves straight from one wallet to the
+  other under a per-token approval (`setApprovalForAll` is ignored), and a WBNB top-up moves straight from the
+  payer's own allowance to the other side. Every transfer is checked with `ownerOf` afterwards, so a collection
+  that only pretends to transfer makes the whole swap revert. A maker can cancel their own offer or revoke all
+  of them (`revokeAll`); anyone can mark an expired or revoked offer closed (`reclaim`), which moves nothing.
+  Offer bodies, fills and "open to offers" posts are kept in contract state so the book can be read without logs.
+- **`SoukBids`** (not deployed): none. No owner, admin, fee or upgrade; it would hold nothing.
 - **`SoukChests`:** its creator could mint the 10 team chests once, before the public mint opened. That is
   used [verified: `teamMinted()` returns true]; nothing else can be changed by anyone.
   Known limit: a chest's rarity comes from `blockhash(n-1)` and `prevrandao`, which are fixed before the mint
@@ -157,6 +171,10 @@ A drop created with `revealable = false` can never change its art.
 - If a collection's admin moves a listed NFT out of escrow, that listing can't be bought (the market no
   longer holds it). It is replaced the next time that NFT is listed.
 - Any ERC-721 can be listed, including fakes that copy a real collection. Check the collection address.
+- Swaps can't be undone. An NFT holds one per-token approval at a time: approving it for SoukBarter replaces
+  an approval to SoukMarketV2, so a signed listing of that NFT stops being buyable until it is approved again.
+- A swap offer with a WBNB top-up stays valid only while the payer keeps that much WBNB approved; if they spend
+  or un-approve it, the offer can't fill and nothing moves.
 - NFT prices can go to zero. Souk promises no returns and gives no investment advice.
 
 ## Tests
