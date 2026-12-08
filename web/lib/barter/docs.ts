@@ -55,7 +55,7 @@ Example: \`${site}/api/plan/offer-swap?from={wallet}&give=0xdb51…a9:714&want=0
 - \`cancel-swap?offerId=\`: the maker closes one offer.
 - \`revoke-all-swaps\`: invalidates all of the maker's offers at once (nonce bump).
 - \`reclaim-swap?offerId=\`: anyone marks an expired or revoked offer closed. Souk Barter holds nothing, so no value moves.
-- Moving an offered NFT away, clearing its approval, or dropping the WBNB below the top-up also stops an offer from filling; cancel it anyway so the book stays clean.`;
+- Moving an offered NFT away, clearing its approval, or dropping the WBNB below the top-up stops an offer from filling only for now. It is not a cancel: approving that NFT again (or buying it back) makes the old offer fillable again. To end an offer, use \`cancel-swap\` (or \`revoke-all-swaps\`). The offer-swap plan cancels your older offers for an NFT it has to re-approve, and says so in its summary.`;
 
 const RULES = `- ${ONE_APPROVAL_NOTE} Plans include the approve step just in time.
 - Never approve a whole collection (setApprovalForAll) for Souk Barter. It is not accepted; only the per-token approvals in the plan work.

@@ -37,7 +37,7 @@ import {
   type BarterOffer,
 } from "./core";
 import { buildBook, type BarterEvents } from "./indexer";
-import { WBNB_BSC, wbnbPrep } from "../wbnb";
+import { WBNB_BSC, wbnbAbi, wbnbPrep } from "../wbnb";
 
 export const BARTER_ACTIONS = [
   "offer-swap",
@@ -389,6 +389,26 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
       const offer: BarterOffer = { maker: from, taker, expiry, nonce: BigInt(nonce), giveValue, wantValue, give, want };
 
       const steps: BarterStep[] = [];
+      const myOpen = buildBook(await ctx.events(), (await client.getBlock()).timestamp).filter((o) => o.offer.maker === from && o.status === "open");
+      // An approval belongs to the token, not to one offer. A token that isn't approved right now leaves every older
+      // offer giving it unfillable; approving it for this offer would bring those back too, on terms the maker may
+      // have dropped (e.g. they cleared the approval instead of cancelling, or sold the NFT and bought it back).
+      // So those older offers are cancelled first. Offers whose tokens are still approved are live by the maker's
+      // own choice and are left alone.
+      const revived = new Map<bigint, BarterAsset>();
+      for (const g of give) {
+        if (await approved(g.collection, g.tokenId)) continue;
+        for (const o of myOpen) {
+          if (o.offer.give.some((x) => x.collection === g.collection && x.tokenId === g.tokenId) && !revived.has(o.id)) revived.set(o.id, g);
+        }
+      }
+      for (const [id, g] of revived) {
+        const data = encodeFunctionData({ abi: soukBarterAbi, functionName: "cancel", args: [id] });
+        const e = await estimate(ctx.barter, data, 0n);
+        if ("ok" in e) return e;
+        steps.push(step(`Cancel your older offer #${id}, which also gives ${itemText(g)} (approving it again would make that offer fillable too)`, ctx.barter, data, 0n, e.gas, "estimated"));
+      }
+      const cancels = steps.length;
       for (const g of give) {
         if (await approved(g.collection, g.tokenId)) continue;
         const data = approveData(ctx.barter, g.tokenId);
@@ -396,10 +416,9 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
         if ("ok" in e) return e;
         steps.push(step(`Approve ${itemText(g)} for Souk Barter (this one token only)`, g.collection, data, 0n, e.gas, "estimated"));
       }
-      const nftApprovals = steps.length;
+      const nftApprovals = steps.length - cancels;
       if (giveValue > 0n) {
-        const open = buildBook(await ctx.events(), (await client.getBlock()).timestamp).filter((o) => o.offer.maker === from && o.status === "open");
-        const committed = open.reduce((t, o) => t + o.offer.giveValue, 0n) + giveValue;
+        const committed = myOpen.filter((o) => !revived.has(o.id)).reduce((t, o) => t + o.offer.giveValue, 0n) + giveValue;
         const w = await wbnbSteps(giveValue, committed);
         if (!Array.isArray(w)) return w;
         steps.push(...w);
@@ -419,7 +438,8 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
       const summary =
         `Make a swap offer on Souk Barter. You give: ${side(give, giveValue)}. You get: ${side(want, wantValue)}. ` +
         `${who}. It expires in ${days} day${days === 1 ? "" : "s"} (${until}). ` +
-        `${nftApprovals} NFT approval${nftApprovals === 1 ? "" : "s"} (one per NFT you give)${steps.length - 1 > nftApprovals ? `, ${steps.length - 1 - nftApprovals} WBNB prep step(s)` : ""} and then 1 create transaction. ` +
+        (cancels ? `First it cancels ${cancels} older offer${cancels === 1 ? "" : "s"} of yours that give${cancels === 1 ? "s" : ""} the same NFT (#${[...revived.keys()].join(", #")}), because approving that NFT again would make ${cancels === 1 ? "it" : "them"} fillable too. ` : "") +
+        `${nftApprovals} NFT approval${nftApprovals === 1 ? "" : "s"} (one per NFT you give)${steps.length - 1 - cancels > nftApprovals ? `, ${steps.length - 1 - cancels - nftApprovals} WBNB prep step(s)` : ""} and then 1 create transaction. ` +
         `Your NFTs${giveValue > 0n ? " and WBNB" : ""} stay in your wallet until the swap happens; you can cancel at any time.` +
         (giveValue > 0n ? ` The ${wbnbText(giveValue)} you add is pulled from your wallet only when someone accepts. If you spend, unwrap or un-approve it before then, the offer shows as invalid and can't fill.` : "") +
         (wantValue > 0n ? ` Whoever accepts also pays you ${wbnbText(wantValue)}.` : "");
@@ -431,6 +451,7 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
     case "accept-swap": {
       const noId = await requireAgentId();
       if (noId) return noId;
+      const fillWarnings: string[] = [];
       const io = await loadOffer(offerId);
       if (!io) return fail(action, "NotOpen", "There is no Souk Barter offer with that id.");
       if (io.status !== "open") return fail(action, io.status === "expired" ? "Expired" : io.status === "revoked" ? "Revoked" : "NotOpen", `This offer is ${io.status}.`);
@@ -465,9 +486,19 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
         return fail(action, r?.name ?? "CannotFill", r?.text ?? "The maker's side can't fill.");
       }
       if (o.wantValue > 0n) {
-        const w = await wbnbSteps(o.wantValue, o.wantValue);
+        // One WBNB allowance backs both this wallet's own open offers and its fills: keep room for the offers too.
+        const mine = buildBook(await ctx.events(), (await client.getBlock()).timestamp).filter((x) => x.offer.maker === from && x.status === "open");
+        const committed = mine.reduce((t, x) => t + x.offer.giveValue, 0n);
+        const w = await wbnbSteps(o.wantValue, committed + o.wantValue);
         if (!Array.isArray(w)) return w;
         steps.push(...w);
+        if (committed > 0n) {
+          const bal = await client.readContract({ address: wbnb, abi: wbnbAbi, functionName: "balanceOf", args: [from] });
+          const after = (bal > o.wantValue ? bal : o.wantValue) - o.wantValue;
+          if (after < committed) {
+            fillWarnings.push(`Paying ${wbnbText(o.wantValue)} leaves ${wbnbText(after)} in this wallet, less than the ${wbnbText(committed)} your own open offers add. Those offers will show as can't-fill until you wrap more BNB into WBNB.`);
+          }
+        }
       }
       const reason = Number(await client.readContract({ ...barter, functionName: "check", args: [offerId, o, from, ids] }));
       const pendingApprovals = steps.length > 0;
@@ -495,7 +526,7 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
         (o.wantValue > 0n ? `${wbnbText(o.wantValue)} is pulled from your wallet to the maker in the fill. ` : "") +
         (o.giveValue > 0n ? `You receive ${wbnbText(o.giveValue)} from the maker's wallet in the same transaction. ` : "") +
         "If anything changed since you planned, the fill fails and nothing moves.";
-      return done(summary, steps, [BARTER_RISK, APPROVE_NOTE, ONE_APPROVAL_NOTE, ...(o.giveValue + o.wantValue > 0n ? [WBNB_TOPUP_NOTE] : [])], {
+      return done(summary, steps, [...fillWarnings, BARTER_RISK, APPROVE_NOTE, ONE_APPROVAL_NOTE, ...(o.giveValue + o.wantValue > 0n ? [WBNB_TOPUP_NOTE] : [])], {
         ready: !pendingApprovals,
         offerId: offerId.toString(),
         offer: offerJson(o),

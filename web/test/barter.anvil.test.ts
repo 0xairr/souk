@@ -14,6 +14,7 @@ import {
   erc721Abi,
   http,
   parseEther,
+  zeroAddress,
   type Abi,
   type Address,
   type Hex,
@@ -298,5 +299,40 @@ describe.skipIf(!CAN_RUN)("Souk Barter plans, sent for real on anvil", () => {
     expect(s.rewardFills).toBe(2); // alice-bob and alice-carol: two different pairs
     expect(s.uniqueAgentIds).toBe(3);
     expect(computeBarterStats(await ctx.events(), new Set([CAROL])).rewardFills).toBe(1);
+  });
+  it("re-approving a token for a new offer cancels the older offers it would revive (audit M1)", async () => {
+    await run(ALICE, await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:6` })));
+    const old = buildBook(await ctx.events(), 0n).find((o) => o.status === "open" && o.offer.give.some((g) => g.collection === A && g.tokenId === 6n))!;
+    // Alice gives up on it by clearing the approval instead of cancelling: the old offer can't fill for now.
+    await send(ALICE, A, encodeFunctionData({ abi: erc721Abi, functionName: "approve", args: [zeroAddress, 6n] }));
+    const r = await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:106`, giveWbnb: "0.3" }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.steps[0].label).toContain(`Cancel your older offer #${old.id}`);
+    expect(r.summary).toContain(`#${old.id}`);
+    await run(ALICE, r);
+    const book = buildBook(await ctx.events(), (await client.getBlock()).timestamp);
+    expect(book.find((o) => o.id === old.id)?.status).toBe("cancelled");
+    expect(await planBarter(ctx, "accept-swap", q({ from: BOB, offerId: String(old.id) }))).toMatchObject({ ok: false });
+    // a token that is still approved leaves the maker's other offers alone
+    const again = await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:4` }));
+    if (!again.ok) throw new Error(again.error);
+    expect(again.steps.some((s) => s.label.startsWith("Cancel"))).toBe(false);
+  });
+
+  it("accepting a swap keeps the WBNB allowance that backs the taker's own open offers (audit L1)", async () => {
+    const nftAbi = art("MockERC721.sol", "MockERC721").abi;
+    await write(ALICE, A, nftAbi, "mint", [ALICE, 7n]);
+    await run(BOB, await planBarter(ctx, "offer-swap", q({ from: BOB, give: `${B}:3`, want: `${A}:7`, wantWbnb: "0.05" })));
+    const book = buildBook(await ctx.events(), (await client.getBlock()).timestamp);
+    const bobs = book.find((o) => o.status === "open" && o.offer.give.some((g) => g.collection === B && g.tokenId === 3n))!;
+    const alices = book.find((o) => o.offer.maker === ALICE && o.status === "open" && o.offer.giveValue === parseEther("0.3"))!;
+    const a = await planBarter(ctx, "accept-swap", q({ from: ALICE, offerId: String(bobs.id) }));
+    if (!a.ok) throw new Error(a.error);
+    // her WBNB balance drops below what her own offer adds; the plan says so instead of wrapping more on its own
+    expect(a.warnings[0]).toMatch(/less than the 0.3 WBNB your own open offers add/);
+    await run(ALICE, a);
+    expect(await ownerOf(A, 7n)).toBe(BOB);
+    const allowance = await client.readContract({ address: wbnb, abi: wbnbAbi, functionName: "allowance", args: [ALICE, barter] });
+    expect(allowance >= parseEther("0.3")).toBe(true); // the fill didn't eat the allowance her open offer relies on
   });
 });
