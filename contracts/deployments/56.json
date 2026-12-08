@@ -25,5 +25,10 @@
   "marketV2Tx": "0x502ca32b9758fc148bc85054519837fe37fbafb4ec7b741db00a742d00b31607",
   "marketV2Block": 137519829,
   "marketV2Salt": "keccak256(\"souk.market.v2\")",
-  "marketV2Note": "Signed listing orders: the NFT stays in the seller's wallet, approved one token at a time. Runs beside SoukMarket, which keeps Souk Chests (SoukChests reads its sale log). Deployed 2026-12-05 from airr through the deterministic deployer; BscScan Pass - Verified."
+  "marketV2Note": "Signed listing orders: the NFT stays in the seller's wallet, approved one token at a time. Runs beside SoukMarket, which keeps Souk Chests (SoukChests reads its sale log). Deployed 2026-12-05 from airr through the deterministic deployer; BscScan Pass - Verified.",
+  "barter": "0xd0656a20978d556F2422Cc178b32ff29Fe98B45B",
+  "barterTx": "0x860141417fdae42318e3be70f42465051c625bd7f0a147400a14ea4d13a0077c",
+  "barterBlock": 138209368,
+  "barterSalt": "keccak256(\"souk.barter.v1\")",
+  "barterNote": "NFT-for-NFT swaps between Agent ID holders; no owner, holds nothing. Constructor (registry, WBNB). Deployed 2026-12-09 from airr through the deterministic deployer; BscScan verified. Audited independently before deploy (contracts/test/Barter.audit.t.sol)."
 }

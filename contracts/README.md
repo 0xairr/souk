@@ -33,7 +33,7 @@ Deployed 2026-12-02 on BNB Chain mainnet (chain id 56) through the deterministic
 | SoukDrop v2 (implementation) | retired | [`0x5639B136418a81333C6A41A9a5E42734D89f813B`](https://bscscan.com/address/0x5639B136418a81333C6A41A9a5E42734D89f813B) |
 | SoukLaunchpad v1 | retired | [`0x2192a85aCf8352444410772e2279CfF4D768716b`](https://bscscan.com/address/0x2192a85aCf8352444410772e2279CfF4D768716b) |
 | SoukDrop v1 (implementation) | retired | [`0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3`](https://bscscan.com/address/0xdF4D63d364AEF4F435302E50aE8c4E0a703499F3) |
-| SoukBarter (swaps) | pending deploy | predicted `0xd0656a20978d556F2422Cc178b32ff29Fe98B45B` (CREATE2, salt `keccak256("souk.barter.v1")`) [inference: `cast create2` and a mainnet `eth_call` of the deploy; not on-chain until the deploy is sent] |
+| SoukBarter (swaps) | `0xd0656a20978d556F2422Cc178b32ff29Fe98B45B` | block 138209368, tx `0x860141417fdae42318e3be70f42465051c625bd7f0a147400a14ea4d13a0077c`, CREATE2 salt `keccak256("souk.barter.v1")`, sent 2026-12-09 from airr [verified: receipt status 1; `registry()`/`wbnb()` read back; `forge verify-contract`, "Already Verified"] |
 | Agent ID registry (Binance) | external | [`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`](https://bscscan.com/address/0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F) |
 | Souk Genesis (drop) | — | not created |
 
@@ -57,7 +57,7 @@ both were added to it on 2026-12-06.
 3. Souk Genesis and every other drop: an EIP-1167 clone of the implementation. On the clone's BscScan
    page use "More Options > Is this a proxy?", which links it to the verified implementation.
 4. `SoukMarketV2`: `forge verify-contract 0xb410bd24dffeBe674a4a375Ccf2B74EECed7bbC9 src/SoukMarketV2.sol:SoukMarketV2 --chain 56 --constructor-args $(cast abi-encode "constructor(address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F)` (done 2026-12-05, "Pass - Verified").
-5. `SoukBarter`: `forge verify-contract <address> src/SoukBarter.sol:SoukBarter --chain 56 --constructor-args $(cast abi-encode "constructor(address,address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c)`.
+5. `SoukBarter`: `forge verify-contract 0xd0656a20978d556F2422Cc178b32ff29Fe98B45B src/SoukBarter.sol:SoukBarter --chain 56 --constructor-args $(cast abi-encode "constructor(address,address)" 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c)` (done 2026-12-09, verified).
 
 ## Flows
 
