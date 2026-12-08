@@ -22,7 +22,7 @@ import {
 import { foundry } from "viem/chains";
 import { soukBarterAbi } from "@/lib/barter/abi";
 import { hashOffer, normaliseOffer } from "@/lib/barter/core";
-import { barterState, buildBook, currentSignals, markStale, offersForToken, resetBarterCache } from "@/lib/barter/indexer";
+import { barterState, readState, buildBook, currentSignals, markStale, offersForToken, resetBarterCache } from "@/lib/barter/indexer";
 import { REASONS } from "@/lib/barter/core";
 import { wbnbAbi } from "@/lib/wbnb";
 import { planBarter, type BarterCtx, type BarterPlanResult } from "@/lib/barter/plan";
@@ -140,6 +140,7 @@ beforeAll(async () => {
     wbnb,
     verified: [{ address: A, name: "Alpha" }],
     events: () => barterState(client, barter, reg, 0),
+    offer: (id: bigint) => readState(client, barter, reg, id),
   };
 }, 60_000);
 

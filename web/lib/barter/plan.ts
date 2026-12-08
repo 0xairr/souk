@@ -58,6 +58,8 @@ export type BarterCtx = {
   verified: { address: Address; name: string }[];
   /** All Souk Barter events so far (the read API's cached scan). */
   events: () => Promise<BarterEvents>;
+  /** Just one offer, read fresh from state (not limited by the book's size cap). Defaults to searching events(). */
+  offer?: (id: bigint) => Promise<BarterEvents>;
 };
 
 export type BarterStep = {
@@ -355,7 +357,7 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
   const requireAgentId = async () => ((await handleOf(from)) ? null : fail(action, "NoAgentId", ERROR_TEXT.NoAgentId));
 
   const loadOffer = async (id: bigint) => {
-    const book = buildBook(await ctx.events(), (await client.getBlock()).timestamp);
+    const book = buildBook(ctx.offer ? await ctx.offer(id) : await ctx.events(), (await client.getBlock()).timestamp);
     return book.find((o) => o.id === id) ?? null;
   };
 

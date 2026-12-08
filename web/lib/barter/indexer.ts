@@ -80,16 +80,24 @@ async function readMany(client: PublicClient, calls: Call[]): Promise<unknown[]>
   return Promise.all(calls.map((c) => client.readContract(c as never)));
 }
 
-/** Reads the whole book and every signal from SoukBarter's state into `BarterEvents`. */
-export async function readState(client: PublicClient, barter: Address, registry: Address): Promise<BarterEvents> {
+/**
+ * Reads the whole book (newest MAX_OFFERS) and every signal from SoukBarter's state into `BarterEvents`. With `only`,
+ * reads just that offer and no signals: plans that act on one offer use this, so the cap never hides it.
+ */
+export async function readState(client: PublicClient, barter: Address, registry: Address, only?: bigint): Promise<BarterEvents> {
   const ev = emptyEvents();
   const [count, sigCount] = (await readMany(client, [
     { address: barter, abi: soukBarterAbi, functionName: "offerCount" },
     { address: barter, abi: soukBarterAbi, functionName: "signalCount" },
   ])) as [bigint, bigint];
   const first = count > BigInt(MAX_OFFERS) ? count - BigInt(MAX_OFFERS) + 1n : 1n;
-  const ids = Array.from({ length: Number(count - first + 1n) }, (_, i) => first + BigInt(i));
-  const sigFirst = sigCount > BigInt(MAX_SIGNALS) ? Number(sigCount) - MAX_SIGNALS : 0;
+  const ids =
+    only !== undefined
+      ? only >= 1n && only <= count
+        ? [only]
+        : []
+      : Array.from({ length: Number(count - first + 1n) }, (_, i) => first + BigInt(i));
+  const sigFirst = only !== undefined ? Number(sigCount) : sigCount > BigInt(MAX_SIGNALS) ? Number(sigCount) - MAX_SIGNALS : 0;
   const offers = (await readMany(
     client,
     ids.map((id) => ({ address: barter, abi: soukBarterAbi, functionName: "offerAt", args: [id] })),

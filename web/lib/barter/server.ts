@@ -2,7 +2,7 @@
 import "server-only";
 import { readerCtx } from "../server";
 import { loadBarterConfig } from "./config";
-import { barterState } from "./indexer";
+import { barterState, readState } from "./indexer";
 import type { BarterCtx } from "./plan";
 
 export function barterConfig() {
@@ -21,5 +21,12 @@ export function barterCtx(): BarterCtx | null {
   const cfg = loadBarterConfig();
   if (!cfg) return null;
   const r = readerCtx();
-  return { client: r.client, barter: cfg.barter, registry: r.registry, verified: r.verified, events };
+  return {
+    client: r.client,
+    barter: cfg.barter,
+    registry: r.registry,
+    verified: r.verified,
+    events,
+    offer: (id: bigint) => readState(r.client, cfg.barter, r.registry, id),
+  };
 }
