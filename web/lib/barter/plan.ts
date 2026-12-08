@@ -213,6 +213,7 @@ const erc165Abi = [
 ] as const;
 const registryAbi = [
   { type: "function", name: "handleOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "string" }] },
+  { type: "function", name: "ownerOfHandle", stateMutability: "view", inputs: [{ type: "string" }], outputs: [{ type: "address" }] },
 ] as const;
 
 export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearchParams): Promise<BarterPlanResult> {
@@ -228,6 +229,8 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
   let give: BarterAsset[] = [];
   let want: BarterAsset[] = [];
   let taker: Address = zeroAddress;
+  /** Set when the maker named the taker by .ai name: resolved on-chain below, and the summary shows the name. */
+  let takerName: string | undefined;
   let days = 7;
   let giveValue = 0n;
   let wantValue = 0n;
@@ -239,8 +242,14 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
         throw new BarterInputError(`${g.collection}:${g.tokenId} can't be on both sides`);
       }
     }
-    taker = addr(p, "taker", false) ?? zeroAddress;
-    if (taker === from) return fail(action, "SelfTrade", ERROR_TEXT.SelfTrade);
+    const t = p.get("taker")?.trim().toLowerCase() ?? "";
+    if (t && !t.startsWith("0x")) {
+      takerName = t.replace(/\.ai$/, "");
+      if (!/^[a-z0-9]{3,20}$/.test(takerName)) throw new BarterInputError("taker must be a .ai name like bob.ai, or a 0x address");
+    } else {
+      taker = addr(p, "taker", false) ?? zeroAddress;
+      if (taker === from) return fail(action, "SelfTrade", ERROR_TEXT.SelfTrade);
+    }
     const d = p.get("days")?.trim();
     if (d !== undefined && d !== "") {
       if (!/^\d{1,3}$/.test(d)) throw new BarterInputError("days must be a whole number of days");
@@ -365,6 +374,12 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
     case "offer-swap": {
       const noId = await requireAgentId();
       if (noId) return noId;
+      if (takerName) {
+        const owner = await client.readContract({ address: ctx.registry, abi: registryAbi, functionName: "ownerOfHandle", args: [takerName] });
+        if (owner === zeroAddress) return fail(action, "UNKNOWN_NAME", `${takerName}.ai isn't an Agent ID.`);
+        taker = owner.toLowerCase() as Address;
+      }
+      if (taker === from) return fail(action, "SelfTrade", ERROR_TEXT.SelfTrade); // a name can resolve to your own wallet
       const all = [...give, ...want];
       for (const c of new Set(all.map((a) => a.collection))) {
         if (!(await isErc721(c))) return fail(action, "BadCollection", `${c} isn't an ERC-721 collection.`);
@@ -429,7 +444,9 @@ export async function planBarter(ctx: BarterCtx, actionRaw: string, p: URLSearch
       steps.push(step("Create the swap offer (nothing is deposited)", ctx.barter, data, 0n, e.gas, "estimated"));
 
       const who =
-        taker !== zeroAddress
+        takerName
+          ? `Only ${takerName}.ai can accept it`
+          : taker !== zeroAddress
           ? `Only the wallet ${taker} can accept it`
           : want.some((w) => w.isAny)
             ? "Any Agent ID holder who has the NFTs you want can accept it"

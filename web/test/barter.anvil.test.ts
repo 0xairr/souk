@@ -206,11 +206,13 @@ describe.skipIf(!CAN_RUN)("Souk Barter plans, sent for real on anvil", () => {
   });
 
   it("targeted collection-wide swap with WBNB from the filler (wrap + approve + NFT approve, then fill)", async () => {
-    const r = await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:2`, want: `${B}:*`, taker: CAROL, wantWbnb: "0.05" }));
+    const r = await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:2`, want: `${B}:*`, taker: "carol.ai", wantWbnb: "0.05" }));
     if (!r.ok) throw new Error(r.error);
-    expect(r.summary).toContain(`Only the wallet ${CAROL} can accept it`);
+    expect(r.summary).toContain("Only carol.ai can accept it");
+    expect(r.summary).not.toContain(CAROL);
     expect(r.summary).toContain(`You get: any one NFT from the NFT collection at ${B}, 0.05 WBNB`);
     await run(ALICE, r);
+    expect(buildBook(await ctx.events(), (await client.getBlock()).timestamp).find((o) => o.id === 2n)).toMatchObject({ offer: { taker: CAROL }, takerHandle: "carol" });
     const id = "2";
     await expect(planBarter(ctx, "accept-swap", q({ from: CAROL, offerId: id }))).rejects.toThrow(/pass fill/);
     expect(await planBarter(ctx, "accept-swap", q({ from: BOB, offerId: id, fill: "3" }))).toMatchObject({ ok: false, code: "TakerNotAllowed" });
@@ -288,6 +290,8 @@ describe.skipIf(!CAN_RUN)("Souk Barter plans, sent for real on anvil", () => {
     expect(await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:6`, giveWbnb: "100000" }))).toMatchObject({ ok: false, code: "INSUFFICIENT_FUNDS" });
     expect(await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:6,${B}:106` }))).toMatchObject({ ok: false, code: "BadWantedOwner" });
     expect(await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${reg}:*` }))).toMatchObject({ ok: false, code: "BadCollection" });
+    expect(await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:*`, taker: "nobody.ai" }))).toMatchObject({ ok: false, code: "UNKNOWN_NAME" });
+    expect(await planBarter(ctx, "offer-swap", q({ from: ALICE, give: `${A}:6`, want: `${B}:*`, taker: "alice" }))).toMatchObject({ ok: false, code: "SelfTrade" });
     expect(await planBarter(ctx, "accept-swap", q({ from: BOB, offerId: "99" }))).toMatchObject({ ok: false, code: "NotOpen" });
     expect(await planBarter(ctx, "reclaim-swap", q({ from: BOB, offerId: "5" }))).toMatchObject({ ok: false, code: "NotReclaimable" });
   });

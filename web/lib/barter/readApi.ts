@@ -77,6 +77,7 @@ export async function decorate(o: IndexedOffer) {
     maker: o.offer.maker,
     makerHandle: o.makerHandle,
     taker: o.offer.taker,
+    takerHandle: o.takerHandle ?? null,
     expiry: o.offer.expiry.toString(),
     /** WBNB wei (wrapped BNB): pulled maker -> filler at fill. */
     giveValueWei: o.offer.giveValue.toString(),

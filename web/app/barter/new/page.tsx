@@ -6,7 +6,7 @@ export const metadata = { title: "Write a swap offer on Souk Barter" };
 /** Fill in both halves of the slip; the page writes the sentence for your agent. It never connects a wallet. */
 export default async function NewBarterPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
-  const taker = q.taker && isAddress(q.taker, { strict: false }) ? q.taker : undefined;
+  const taker = q.taker && (isAddress(q.taker, { strict: false }) || /^[a-z0-9]{3,20}(\.ai)?$/.test(q.taker)) ? q.taker : undefined;
   const initialWant =
     q.wantCollection && isAddress(q.wantCollection, { strict: false }) && q.wantToken && /^\d{1,78}$/.test(q.wantToken)
       ? { collection: q.wantCollection, tokenId: q.wantToken }

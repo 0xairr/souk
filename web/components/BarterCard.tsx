@@ -98,7 +98,7 @@ export function BarterCard({ o, showAccept = true, hero = false }: { o: BarterCa
             <>
               {live && <p>{left(o.expiry)}</p>}
               {o.status === "filled" && o.fillerHandle && <p>to {o.fillerHandle}.ai</p>}
-              {targeted && <p>only {short(o.taker)}</p>}
+              {targeted && <p>only {o.takerHandle ? `${o.takerHandle}.ai` : short(o.taker)}</p>}
             </>
           }
         />

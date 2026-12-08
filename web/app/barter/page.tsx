@@ -146,7 +146,7 @@ export default async function BarterPage({ searchParams }: { searchParams: Promi
                     <small>{s.item.collectionKind === "verified" ? collName(s.item) : short(s.item.collection)}</small>
                   </p>
                   {s.note && <p className="dd-note">“{s.note}”</p>}
-                  <Link className="lk" href={`/barter/new?taker=${s.maker}&wantCollection=${s.item.collection}&wantToken=${s.item.tokenId}`}>
+                  <Link className="lk" href={`/barter/new?taker=${s.makerHandle ? `${s.makerHandle}.ai` : s.maker}&wantCollection=${s.item.collection}&wantToken=${s.item.tokenId}`}>
                     Make an offer
                   </Link>
                 </div>

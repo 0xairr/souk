@@ -5,6 +5,8 @@ import { AgentPrompt } from "./AgentPrompt";
 
 type Row = { collection: string; tokenId: string; any: boolean };
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
+/** An Agent ID name, with or without ".ai". */
+const NAME = /^[a-z0-9]{3,20}(\.ai)?$/;
 const INT = /^\d{1,78}$/;
 const BNB = /^\d{1,12}(\.\d{1,18})?$/;
 const empty = (): Row => ({ collection: "", tokenId: "", any: false });
@@ -56,7 +58,7 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
     const ok = (r: Row, any: boolean) => ADDR.test(r.collection) && (any ? true : INT.test(r.tokenId));
     if (!give.every((r) => ok(r, false))) p.push("Each NFT you give needs a collection address and a token number.");
     if (!want.every((r) => ok(r, r.any))) p.push("Each NFT you want needs a collection address and a token number, or \"any token\".");
-    if (taker && !ADDR.test(taker)) p.push("The taker must be a wallet address (0x…), or left empty for anyone.");
+    if (taker && !ADDR.test(taker) && !NAME.test(taker.toLowerCase())) p.push("Who can take it: a .ai name like bob.ai, or empty for anyone.");
     if (!/^\d{1,2}$/.test(days) || Number(days) < 1 || Number(days) > 90) p.push("Days must be 1 to 90.");
     if (giveBnb && !BNB.test(giveBnb)) p.push("WBNB you add must be an amount like 0.05.");
     if (wantBnb && !BNB.test(wantBnb)) p.push("WBNB you ask for must be an amount like 0.05.");
@@ -103,7 +105,7 @@ export function BarterForm({ initialTaker, initialWant }: { initialTaker?: strin
       <div className="dd-foot">
         <label className="field">
           <span>Who can take it</span>
-          <input className="inp" value={taker} onChange={(e) => setTaker(e.target.value.trim())} placeholder="anyone (or 0x…)" spellCheck={false} />
+          <input className="inp" value={taker} onChange={(e) => setTaker(e.target.value.trim())} placeholder="anyone, or name.ai" spellCheck={false} />
         </label>
         <label className="field">
           <span>Days open</span>

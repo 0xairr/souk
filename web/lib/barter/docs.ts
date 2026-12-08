@@ -6,7 +6,7 @@ import { BARTER_ACTIONS, type BarterAction } from "./plan";
 
 export const BARTER_ACTION_DOCS: Record<BarterAction, { params: string; does: string }> = {
   "offer-swap": {
-    params: `give (0xColl:id,… 1-${MAX_ITEMS} NFTs you own), want (0xColl:id or 0xColl:* for any token of a collection, 1-${MAX_ITEMS}), taker (optional wallet address; only it can accept), days (1-${MAX_DAYS}, default 7), giveWbnb (optional WBNB you add, e.g. 0.05), wantWbnb (optional WBNB the other side adds); giveBnb/wantBnb are accepted as aliases`,
+    params: `give (0xColl:id,… 1-${MAX_ITEMS} NFTs you own), want (0xColl:id or 0xColl:* for any token of a collection, 1-${MAX_ITEMS}), taker (optional .ai name like bob.ai, or a wallet address; only it can accept), days (1-${MAX_DAYS}, default 7), giveWbnb (optional WBNB you add, e.g. 0.05), wantWbnb (optional WBNB the other side adds); giveBnb/wantBnb are accepted as aliases`,
     does: "Make a swap offer: one approval per NFT you give, WBNB wrap/approve if you add WBNB, then a create transaction (nothing is deposited)",
   },
   "accept-swap": {
@@ -38,7 +38,7 @@ const STEPS = (site: string) => `Barter plans can have several transactions. The
 const FLOWS = (site: string) => `### Make an offer (offer-swap)
 Three kinds, and they combine:
 - Exact: \`want=0xColl:123\`, specific tokens. All exact wanted tokens must belong to one wallet.
-- Targeted: add \`taker=0x…\`; only that wallet can accept. Works with exact or collection-wide wants.
+- Targeted: add \`taker=bob.ai\` (or \`taker=0x…\`); only that Agent ID's wallet can accept. Souk looks the name up on-chain when the offer is written. Works with exact or collection-wide wants.
 - Collection-wide: \`want=0xColl:*\` means "any one NFT from that collection"; list it twice for any two.
 Add WBNB to sweeten your side with \`giveWbnb=0.05\`, or ask for WBNB from the other side with \`wantWbnb=0.05\`. Nothing is deposited: the plan wraps BNB into WBNB and approves Souk Barter if needed, and the WBNB moves wallet to wallet only inside the swap. If the payer spends, unwraps or un-approves it first, the offer shows as invalid and the fill reverts with nothing moved.
 Example: \`${site}/api/plan/offer-swap?from={wallet}&give=0xdb51…a9:714&want=0x126a…43:*&days=7\`.
@@ -49,7 +49,7 @@ Example: \`${site}/api/plan/offer-swap?from={wallet}&give=0xdb51…a9:714&want=0
 3. \`GET ${site}/api/plan/accept-swap?from={wallet}&offerId={id}[&fill={your token numbers, in want order}]\`. Follow the steps; send the fill only from a plan with \`ready: true\`.
 
 ### Ask for offers (open-to-offers)
-\`GET ${site}/api/plan/open-to-offers?from={wallet}&collection=0x…&tokenId=N&note={short text}\` posts publicly that the NFT is open to offers. Others answer with targeted offers (\`taker\` = the poster's wallet). See what arrived with \`/api/barter/signals\` or \`/api/barter/for-wallet\`.
+\`GET ${site}/api/plan/open-to-offers?from={wallet}&collection=0x…&tokenId=N&note={short text}\` posts publicly that the NFT is open to offers. Others answer with targeted offers (\`taker\` = the poster's .ai name). See what arrived with \`/api/barter/signals\` or \`/api/barter/for-wallet\`.
 
 ### Close offers
 - \`cancel-swap?offerId=\`: the maker closes one offer.

@@ -13,6 +13,8 @@ export type IndexedOffer = {
   id: bigint;
   offer: BarterOffer;
   makerHandle: string;
+  /** The named taker's .ai name, for offers only one wallet may take. */
+  takerHandle?: string;
   types: OfferType[];
   /** Unix seconds. */
   createdAt: bigint;
@@ -41,7 +43,7 @@ export type Signal = {
 };
 
 export type BarterEvents = {
-  created: { id: bigint; offer: BarterOffer; makerHandle: string; at: bigint }[];
+  created: { id: bigint; offer: BarterOffer; makerHandle: string; takerHandle?: string; at: bigint }[];
   filled: { id: bigint; filler: Address; maker: Address; fillIds: bigint[]; fillerHandle: string; at: bigint }[];
   /** kind: 0 cancelled, 1 expired, 2 revoked (SoukBarter.CloseKind). */
   closed: { id: bigint; maker: Address; kind: number; at: bigint }[];
@@ -114,7 +116,9 @@ export async function readState(client: PublicClient, barter: Address, registry:
   )) as readonly [{ maker: Address; collection: Address; tokenId: bigint }, { open: boolean; at: bigint; note: string }][];
 
   const makers = [...new Set(offers.map(([, o]) => lc(o.maker)))];
-  const people = [...new Set([...makers, ...offers.map(([, , , s]) => lc(s.filler)), ...sigs.map(([k]) => lc(k.maker))])].filter(
+  const people = [
+    ...new Set([...makers, ...offers.map(([, o]) => lc(o.taker)), ...offers.map(([, , , s]) => lc(s.filler)), ...sigs.map(([k]) => lc(k.maker))]),
+  ].filter(
     (a) => !/^0x0{40}$/.test(a),
   );
   const [handles, nonces] = await Promise.all([
@@ -126,7 +130,7 @@ export async function readState(client: PublicClient, barter: Address, registry:
   offers.forEach(([record, body, createdAt, settled, fillIds], i) => {
     const id = ids[i];
     const offer = normaliseOffer(body);
-    ev.created.push({ id, offer, makerHandle: handle.get(offer.maker) ?? "", at: BigInt(createdAt) });
+    ev.created.push({ id, offer, makerHandle: handle.get(offer.maker) ?? "", takerHandle: handle.get(offer.taker) || undefined, at: BigInt(createdAt) });
     if (Number(record.status) === 2) {
       const filler = lc(settled.filler);
       ev.filled.push({ id, filler, maker: offer.maker, fillIds: [...fillIds], fillerHandle: handle.get(filler) ?? "", at: BigInt(settled.at) });
@@ -170,6 +174,7 @@ export function buildBook(ev: BarterEvents, now: bigint): IndexedOffer[] {
         id: c.id,
         offer: c.offer,
         makerHandle: c.makerHandle,
+        takerHandle: c.takerHandle,
         types: offerTypes(c.offer),
         createdAt: c.at,
         status: "open",
