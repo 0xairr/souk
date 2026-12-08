@@ -110,6 +110,7 @@ docs/        research, design spec, plans, live test log
 - [contracts/README.md](contracts/README.md): flows, exact `data` encodings, powers, warnings, tests.
 - [web/README.md](web/README.md): pages, APIs, configuration, caching, design system.
 - [docs/testing/2026-12-03-live-tests.md](docs/testing/2026-12-03-live-tests.md): every mainnet test with tx hashes and timings.
+- [docs/testing/2026-12-09-barter-live.md](docs/testing/2026-12-09-barter-live.md): the swap tests on mainnet, with tx hashes.
 - [docs/design/souk-design.md](docs/design/souk-design.md): the design spec (status notes at the top).
 
 ## Tests
@@ -117,11 +118,15 @@ docs/        research, design spec, plans, live test log
 - Contracts: **285 tests pass** across 29 suites, including the swap audit's attack tests [verified:
   `forge test --no-match-contract Fork`, 2026-12-09]. Mainnet-fork suites `ForkSoukTest` 7/7 and
   `Create2KitForkTest` 1/1 [verified: 2026-12-02].
-- Web: **223 unit tests pass** [verified: `vitest run --project unit`, 2026-12-09]; typecheck clean. The swap
+- Web: **224 unit tests pass** [verified: `vitest run --project unit`, 2026-12-09]; typecheck clean. The swap
   flow (offer, take, cancel, the audit's two fixes) also runs against a mainnet fork in `test/barter.anvil.test.ts`.
 - Live on mainnet: create drop (single image and IPFS folder), mint in GTD, FCFS and public phases, list, reprice, cancel, offer, collection offer,
-  cancel offers, gift. See the [live test log](docs/testing/2026-12-03-live-tests.md). Not yet tested live:
-  buying, accepting an offer and reserved listings, which need a second person (never a second wallet of ours).
+  cancel offers, gift. See the [live test log](docs/testing/2026-12-03-live-tests.md).
+- Swaps on mainnet, 2026-12-09: offer, cancel, and two fills (one with a 0.001 WBNB top-up) [verified: tx hashes in
+  the [swap test log](docs/testing/2026-12-09-barter-live.md)]. These ran between the builders' own two wallets,
+  `airr.ai` and `washed.ai`. Both wallets are left out of every figure on `/stats`, and the swap activity table marks
+  their rows "team test", so these tests count as nobody's use.
+- Not yet tested live: buying, accepting a market offer and reserved listings.
 
 ## Run it
 
@@ -145,7 +150,8 @@ Deploy: `cd web && npx vercel deploy --prod`. Configuration is in [web/README.md
   a Souk Chest listing moves the chest into the escrow market instead. Buying sends exact BNB.
 - Risk line on every trading action ("NFT prices can go to zero. Souk promises no returns."), and the plan API
   returns warnings the agent must show.
-- Analytics (`/stats`) shows real chain data only, and leaves the builders' own wallets out of every figure.
+- Analytics (`/stats`) shows real chain data only, and leaves the builders' own wallets (`airr.ai`, `washed.ai`)
+  out of every figure.
   Collection and token pages list every on-chain sale, the builders' test trades included.
 - No "look up someone's wallet by name" feature; names are only used as the person's own identity or as a
   recipient they choose.
