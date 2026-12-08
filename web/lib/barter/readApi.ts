@@ -34,7 +34,7 @@ async function now() {
   return (await readerCtx().client.getBlock()).timestamp;
 }
 
-export const reasonSlug = (code: number) => REASONS[code]?.slug ?? `reason-${code}`;
+export const reasonSlug = (code: number) => (code < 0 ? "check-failed" : (REASONS[code]?.slug ?? `reason-${code}`));
 
 /** The book with every open offer's maker side re-checked on-chain (checkMaker), so dead offers show as stale. */
 export async function book(): Promise<IndexedOffer[]> {
@@ -47,9 +47,9 @@ export async function book(): Promise<IndexedOffer[]> {
     allowFailure: true,
   });
   const reasons = new Map<bigint, number>();
-  open.forEach((o, i) => {
-    if (res[i].status === "success") reasons.set(o.id, Number(res[i].result));
-  });
+  // Fail closed: a check that didn't return (e.g. a gas-burning collection starved the batch) shows the offer as
+  // stale, never as valid.
+  open.forEach((o, i) => reasons.set(o.id, res[i].status === "success" ? Number(res[i].result) : -1));
   return markStale(b, reasons, reasonSlug);
 }
 

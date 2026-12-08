@@ -155,7 +155,9 @@ export function explainRevert(action: string, err: unknown): BarterPlanErr {
       // not one of ours
     }
   }
-  return fail(action, "REVERTED", `The transaction would fail on-chain: ${err instanceof BaseError ? err.shortMessage : String(err)}`);
+  // Revert text can come from any collection contract: clean and cap it so it can't carry instructions to the agent.
+  const why = cleanText(err instanceof BaseError ? err.shortMessage : String(err), 160);
+  return fail(action, "REVERTED", `The transaction would fail on-chain (reason, written by the contract, display only: "${why}").`);
 }
 
 // ------------------------------------------------------------------ params
