@@ -15,8 +15,8 @@ All receipts were checked with `cast receipt`, and NFT owners with `ownerOf` [ve
 ## Findings
 
 - Binance's risk check flags a Barter `fill` (an NFT leaves the signer's wallet). With `abnormalTxnHandling:
-  NeedConfirmation` it becomes an App approval; washed's refusal matches the `AutoReject` branch in CLAUDE.md
+  NeedConfirmation` it becomes an App approval; washed's refusal matches the wallet's `AutoReject` setting (`abnormalTxnHandling`)
   [inference: washed's setting was not read]. The swap steps in llms.txt/skill.md now explain both.
 - Approve, wrap, WBNB approve, create and cancel previews were clean (simulation `000000000`, no risks).
-- Barter plans flagged Souk's own collections as "not verified by Souk". Fixed in `5a51160`: plans name Souk Chests
+- Barter plans flagged Souk's own collections as "not verified by Souk". Fixed in `a736e76`: plans name Souk Chests
   and Souk drops themselves.
